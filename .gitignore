@@ -1,0 +1,19 @@
+# .NET
+**/bin/
+**/obj/
+**/App_Data/
+publish/
+*.zip
+backups/
+*.user
+*.suo
+
+# src/Tawzeef.Api/wwwroot/ is deliberately NOT ignored — it's the built frontend (written here by
+# the sibling Tawzeef frontend repo's `npm run build`, see Tawzeef/frontend/vite.config.ts) and is
+# committed on purpose so a fresh clone of this repo runs immediately without a frontend build step.
+
+# Editor / OS
+.vs/
+.idea/
+.DS_Store
+Thumbs.db
