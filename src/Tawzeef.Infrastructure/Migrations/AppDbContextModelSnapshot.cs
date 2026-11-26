@@ -848,6 +848,12 @@ namespace Tawzeef.Infrastructure.Migrations
                     b.Property<DateTime>("CreationDate")
                         .HasColumnType("datetime2");
 
+                    b.Property<int?>("CvViewLimit")
+                        .HasColumnType("int");
+
+                    b.Property<int>("CvViewsUsed")
+                        .HasColumnType("int");
+
                     b.Property<string>("Description")
                         .HasMaxLength(4000)
                         .HasColumnType("nvarchar(4000)");
@@ -870,6 +876,9 @@ namespace Tawzeef.Infrastructure.Migrations
 
                     b.Property<bool>("IsActive")
                         .HasColumnType("bit");
+
+                    b.Property<Guid?>("JobAdvertisementPackageId")
+                        .HasColumnType("uniqueidentifier");
 
                     b.Property<Guid?>("ModifiedBy")
                         .HasColumnType("uniqueidentifier");
@@ -930,6 +939,59 @@ namespace Tawzeef.Infrastructure.Migrations
                     b.HasIndex("Status", "ExpiryReminderSentAt", "ExpiresAt");
 
                     b.ToTable("JobAdvertisements", (string)null);
+                });
+
+            modelBuilder.Entity("Tawzeef.Domain.Entities.JobAdvertisements.JobAdvertisementPackage", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid?>("CreatedBy")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTime>("CreationDate")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("Currency")
+                        .IsRequired()
+                        .HasMaxLength(3)
+                        .HasColumnType("nvarchar(3)");
+
+                    b.Property<int?>("CvViewLimit")
+                        .HasColumnType("int");
+
+                    b.Property<int>("DurationDays")
+                        .HasColumnType("int");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("bit");
+
+                    b.Property<int>("Level")
+                        .HasColumnType("int");
+
+                    b.Property<Guid?>("ModifiedBy")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTime?>("ModifiedDate")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<Guid>("OfficeId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<decimal>("Price")
+                        .HasColumnType("decimal(18,2)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("OfficeId", "IsActive", "Level");
+
+                    b.ToTable("JobAdvertisementPackages", (string)null);
                 });
 
             modelBuilder.Entity("Tawzeef.Domain.Entities.JobAdvertisements.JobCategory", b =>
@@ -1020,6 +1082,9 @@ namespace Tawzeef.Infrastructure.Migrations
                         .HasColumnType("uniqueidentifier");
 
                     b.Property<DateTime>("CreationDate")
+                        .HasColumnType("datetime2");
+
+                    b.Property<DateTime?>("CvViewedAt")
                         .HasColumnType("datetime2");
 
                     b.Property<byte>("EmployerFacingStatus")

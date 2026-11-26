@@ -16,6 +16,7 @@ public static class PermissionCatalogue
         ("jobseekers", ["view", "viewown", "viewdocuments", "editown", "uploaddocuments", "submit", "review", "approve", "reject", "suspend", "reinstate", "respondemployed"]),
         ("employers", ["view", "viewown", "viewdocuments", "editown", "uploaddocuments", "submit", "review", "approve", "reject", "suspend", "reinstate"]),
         ("jobadvertisements", ["view", "create", "edit", "submit", "review", "approve", "reject", "publish", "pause", "close", "renew"]),
+        ("jobadvertisementpackages", ["manage"]),
         ("advertisementpayments", ["view", "record", "refund"]),
         ("jobapplications", ["view", "viewown", "create", "withdraw", "updateoutcome"]),
         // ^ unchanged — already had the exact action lists job advertisements/applications need.

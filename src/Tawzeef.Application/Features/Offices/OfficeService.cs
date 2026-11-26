@@ -1,6 +1,7 @@
 using Microsoft.Extensions.Configuration;
 using Tawzeef.Application.Common;
 using Tawzeef.Domain.Contracts;
+using Tawzeef.Domain.Entities.JobAdvertisements;
 using Tawzeef.Domain.Entities.Offices;
 using Tawzeef.Domain.Enums;
 
@@ -33,10 +34,34 @@ public class OfficeService(IUnitOfWork uow, IFileStorage fileStorage, IConfigura
 
         var office = dto.ToEntity();
         await uow.Repository<EmploymentOffice>().AddAsync(office, ct);
+
+        await uow.Repository<JobAdvertisementPackage>().AddRangeAsync(DefaultJobAdvertisementPackages(office.Id), ct);
         await uow.SaveChangesAsync(ct);
 
         return ServiceResult<OfficeDto>.Success(office.ToDto());
     }
+
+    /// <summary>peppy-greeting-lighthouse.md's plan — seeded once per office at creation; the office
+    /// can freely edit/deactivate these afterward via its own package-management screen. Prices are
+    /// an initial suggestion, not a platform-enforced catalogue (packages are per-office).</summary>
+    private static JobAdvertisementPackage[] DefaultJobAdvertisementPackages(Guid officeId) =>
+    [
+        new()
+        {
+            OfficeId = officeId, Level = 1, Name = "الباقة الأساسية",
+            Price = 100m, Currency = "EGP", CvViewLimit = 15, DurationDays = 15,
+        },
+        new()
+        {
+            OfficeId = officeId, Level = 2, Name = "الباقة المتقدمة",
+            Price = 200m, Currency = "EGP", CvViewLimit = 30, DurationDays = 20,
+        },
+        new()
+        {
+            OfficeId = officeId, Level = 3, Name = "الباقة المميزة",
+            Price = 350m, Currency = "EGP", CvViewLimit = null, DurationDays = 30,
+        },
+    ];
 
     public async Task<ServiceResult<OfficeDto>> GetByIdAsync(Guid id, CancellationToken ct = default)
     {

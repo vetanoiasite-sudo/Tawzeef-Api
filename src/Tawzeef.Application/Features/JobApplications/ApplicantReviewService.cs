@@ -163,9 +163,27 @@ public class ApplicantReviewService(IUnitOfWork uow, IFileStorage fileStorage, I
         if (!isPaid)
             return ServiceResult<CvFileDto>.Forbidden("Applicant data unlocks only after this advertisement's payment is confirmed.");
 
+        // peppy-greeting-lighthouse.md's plan: "N CVs" means N distinct candidates unlocked, not N
+        // total opens — re-opening an already-unlocked candidate's CV (CvViewedAt already set) is
+        // always free and never re-checked against the quota. CvViewLimit null means unlimited.
+        var alreadyUnlocked = application!.CvViewedAt is not null;
+        if (!alreadyUnlocked && ad!.CvViewLimit is { } limit && ad.CvViewsUsed >= limit)
+            return ServiceResult<CvFileDto>.Forbidden("خلصت عدد الـCVs المتاحة في باقتك لهذا الإعلان.");
+
         var document = await uow.Repository<JobSeekerDocument>().FindAsync(
-            d => d.JobSeekerId == application!.JobSeekerId && d.DocumentType == JobSeekerDocumentType.Cv && d.IsActive, ct: ct);
+            d => d.JobSeekerId == application.JobSeekerId && d.DocumentType == JobSeekerDocumentType.Cv && d.IsActive, ct: ct);
         if (document is null) return ServiceResult<CvFileDto>.NotFound("This applicant has no CV on file.");
+
+        if (!alreadyUnlocked)
+        {
+            application.CvViewedAt = DateTime.UtcNow;
+            uow.Repository<JobApplication>().Update(application);
+
+            ad!.CvViewsUsed++;
+            uow.Repository<JobAdvertisement>().Update(ad);
+
+            await uow.SaveChangesAsync(ct);
+        }
 
         var stream = await fileStorage.OpenReadAsync(document.SecureFileReference, ct);
         return ServiceResult<CvFileDto>.Success(new CvFileDto

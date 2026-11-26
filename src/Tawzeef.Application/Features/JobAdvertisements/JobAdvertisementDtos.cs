@@ -49,13 +49,12 @@ public class JobAdvertisementReasonDto
     public string Reason { get; set; } = string.Empty;
 }
 
+/// <summary>peppy-greeting-lighthouse.md's plan — the office picks one of its own packages
+/// instead of typing an amount; price/currency/duration/CV limit all come from that package.</summary>
 public class ConfirmAdvertisementPaymentDto
 {
-    [Range(0.01, 1_000_000)]
-    public decimal Amount { get; set; }
-
-    [MaxLength(3)]
-    public string Currency { get; set; } = "EGP";
+    [Required]
+    public Guid JobAdvertisementPackageId { get; set; }
 }
 
 public class AdvertisementPaymentDto
@@ -142,6 +141,11 @@ public class JobAdvertisementDto
 
     public string? EmployerDisplayName { get; set; }
     public AdvertisementPaymentDto? Payment { get; set; }
+
+    /// <summary>Snapshotted from the package chosen at payment time — null means either not yet
+    /// paid, or paid against a package with no CV cap (unlimited). See JobAdvertisement.CvViewLimit.</summary>
+    public int? CvViewLimit { get; set; }
+    public int CvViewsUsed { get; set; }
 }
 
 public class JobAdvertisementQueryDto

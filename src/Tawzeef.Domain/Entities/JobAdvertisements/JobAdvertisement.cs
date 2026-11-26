@@ -61,6 +61,19 @@ public class JobAdvertisement : IEntity
     /// item 17: renewal always creates a new advertisement, never an extension of the old one.</summary>
     public Guid? RenewedFromAdvertisementId { get; set; }
 
+    /// <summary>Which office package this ad's payment was confirmed against — reference only, for
+    /// display/reporting (JobAdvertisementPackage's doc comment on why CvViewLimit below is a
+    /// snapshot, not a live lookup through this id).</summary>
+    public Guid? JobAdvertisementPackageId { get; set; }
+
+    /// <summary>Snapshotted from the chosen package at ConfirmPaymentAsync — null means unlimited.
+    /// A package's own CvViewLimit can change later without affecting an already-paid ad.</summary>
+    public int? CvViewLimit { get; set; }
+
+    /// <summary>How many distinct applicants have had their CV unlocked so far — see
+    /// ApplicantReviewService.GetCvAsync and JobApplication.CvViewedAt.</summary>
+    public int CvViewsUsed { get; set; }
+
     public Guid? CreatedBy { get; set; }
     public DateTime CreationDate { get; set; } = DateTime.UtcNow;
     public Guid? ModifiedBy { get; set; }

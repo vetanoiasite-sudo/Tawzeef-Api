@@ -31,7 +31,7 @@ public class TenantIsolationTests
         await uow.SaveChangesAsync();
 
         var service = new JobAdvertisementReviewService(
-            uow, new RecordingNotificationService(), new FakePlatformSettingsService(),
+            uow, new RecordingNotificationService(),
             new FakeFileStorage(), new ConfigurationBuilder().Build());
 
         var result = await service.GetByIdAsync(officeA, adInOfficeB.Id);
@@ -59,7 +59,7 @@ public class TenantIsolationTests
         await uow.SaveChangesAsync();
 
         var service = new JobAdvertisementReviewService(
-            uow, new RecordingNotificationService(), new FakePlatformSettingsService(),
+            uow, new RecordingNotificationService(),
             new FakeFileStorage(), new ConfigurationBuilder().Build());
 
         var result = await service.GetByIdAsync(officeA, ad.Id);

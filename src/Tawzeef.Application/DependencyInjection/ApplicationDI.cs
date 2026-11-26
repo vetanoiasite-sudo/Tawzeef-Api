@@ -8,6 +8,7 @@ using Tawzeef.Application.Features.Courses;
 using Tawzeef.Application.Features.Employers;
 using Tawzeef.Application.Features.Governorates;
 using Tawzeef.Application.Features.Interviews;
+using Tawzeef.Application.Features.JobAdvertisementPackages;
 using Tawzeef.Application.Features.JobAdvertisements;
 using Tawzeef.Application.Features.JobApplications;
 using Tawzeef.Application.Features.JobSeekers;
@@ -38,6 +39,7 @@ public static class ApplicationDI
         services.AddScoped<IOfficeUserService, OfficeUserService>();
         services.AddScoped<IJobAdvertisementService, JobAdvertisementService>();
         services.AddScoped<IJobAdvertisementReviewService, JobAdvertisementReviewService>();
+        services.AddScoped<IJobAdvertisementPackageService, JobAdvertisementPackageService>();
         services.AddScoped<IJobApplicationService, JobApplicationService>();
         services.AddScoped<IApplicantReviewService, ApplicantReviewService>();
         services.AddScoped<IPublicJobSearchService, PublicJobSearchService>();

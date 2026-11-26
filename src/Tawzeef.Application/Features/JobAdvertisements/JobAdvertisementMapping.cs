@@ -67,6 +67,8 @@ internal static class JobAdvertisementMapping
         OfficeId = ad.OfficeId,
         OfficeName = officeName,
         Payment = payment?.ToDto(),
+        CvViewLimit = ad.CvViewLimit,
+        CvViewsUsed = ad.CvViewsUsed,
     };
 
     public static AdvertisementPaymentDto ToDto(this AdvertisementPayment p) => new()

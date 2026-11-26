@@ -31,6 +31,12 @@ public class JobApplication : IEntity
     /// documented).</summary>
     public DateTime? HiredAt { get; set; }
 
+    /// <summary>peppy-greeting-lighthouse.md's plan — set the first time the employer opens this
+    /// specific applicant's CV. Re-opening it afterward is free (no re-check against the ad's
+    /// package quota); only the first-ever open for a given applicant consumes one unit of
+    /// JobAdvertisement.CvViewLimit — see ApplicantReviewService.GetCvAsync.</summary>
+    public DateTime? CvViewedAt { get; set; }
+
     public Guid? CreatedBy { get; set; }
     public DateTime CreationDate { get; set; } = DateTime.UtcNow;
     public Guid? ModifiedBy { get; set; }

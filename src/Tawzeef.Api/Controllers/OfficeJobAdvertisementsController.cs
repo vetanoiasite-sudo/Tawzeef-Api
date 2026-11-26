@@ -64,7 +64,7 @@ public class OfficeJobAdvertisementsController(
         if (request.File is null || request.File.Length == 0)
             return BadRequest(new { message = "صورة إيصال الدفع مطلوبة." });
 
-        var dto = new ConfirmAdvertisementPaymentDto { Amount = request.Amount, Currency = request.Currency };
+        var dto = new ConfirmAdvertisementPaymentDto { JobAdvertisementPackageId = request.JobAdvertisementPackageId };
         await using var stream = request.File.OpenReadStream();
         return Respond(await service.ConfirmPaymentAsync(
             RequireOfficeId(), RequireUserId(), id, dto,
