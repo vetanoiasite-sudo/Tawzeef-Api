@@ -99,7 +99,7 @@ public class PermissionChecker(AppDbContext context) : IPermissionChecker
             .FirstOrDefaultAsync(ct);
 
         if (membership is null) return false;
-        if (membership.Role == OfficeRole.OfficeAdmin) return true;
+        if (membership.Role.IsFullAccess()) return true;
         if (UniversalOfficeMemberPermissions.Contains(permissionCode)) return true;
 
         // RBAC_PERMISSIONS.md §0 item 8 / footnote 5: a suspension/cooperation-stop decision is

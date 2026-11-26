@@ -366,11 +366,11 @@ public class AuthService(
         };
         await uow.Repository<UserOfficeMembership>().AddAsync(membership, ct);
 
-        var permissionCodes = invite.Role == OfficeRole.OfficeAdmin
+        var permissionCodes = invite.Role.IsFullAccess()
             ? PermissionCatalogue.All.Select(p => p.Code).ToList()
             : invite.PermissionCodesCsv.Split(',', StringSplitOptions.RemoveEmptyEntries).ToList();
 
-        if (invite.Role == OfficeRole.OfficeStaff)
+        if (!invite.Role.IsFullAccess())
         {
             foreach (var code in permissionCodes)
             {
@@ -484,7 +484,7 @@ public class AuthService(
     private async Task<List<string>> ResolvePermissionCodesAsync(Tawzeef.Domain.Entities.Offices.UserOfficeMembership? membership, CancellationToken ct)
     {
         if (membership is null) return [];
-        if (membership.Role == OfficeRole.OfficeAdmin)
+        if (membership.Role.IsFullAccess())
             return Tawzeef.Domain.Common.PermissionCatalogue.All.Select(p => p.Code).ToList();
 
         var grants = await uow.Repository<Tawzeef.Domain.Entities.Offices.StaffPermissionGrant>().ListAsync(

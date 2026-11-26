@@ -41,10 +41,10 @@ public class OfficeUserService(IUnitOfWork uow, UserManager<ApplicationUser> use
             i => i.MobileNumber == phoneNumber && i.AcceptedAt == null, ct);
         if (hasPendingInvite) return ServiceResult.Conflict("This mobile number already has a pending invite.");
 
-        if (dto.Role == OfficeRole.OfficeAdmin && dto.PermissionCodes.Count > 0)
-            return ServiceResult.Invalid("An OfficeAdmin holds every permission automatically — don't pass permissionCodes.");
+        if (dto.Role.IsFullAccess() && dto.PermissionCodes.Count > 0)
+            return ServiceResult.Invalid("This role holds every permission automatically — don't pass permissionCodes.");
 
-        if (dto.Role == OfficeRole.OfficeStaff)
+        if (!dto.Role.IsFullAccess())
         {
             var invalid = ValidatePermissionCodes(dto.PermissionCodes);
             if (invalid is not null) return ServiceResult.Invalid(invalid);
@@ -101,8 +101,8 @@ public class OfficeUserService(IUnitOfWork uow, UserManager<ApplicationUser> use
     {
         var membership = await uow.Repository<UserOfficeMembership>().FindAsync(m => m.Id == membershipId && m.OfficeId == officeId, ct: ct);
         if (membership is null) return ServiceResult<OfficeUserDto>.NotFound("Office user not found.");
-        if (membership.Role != OfficeRole.OfficeStaff)
-            return ServiceResult<OfficeUserDto>.Invalid("Only an OfficeStaff member's permissions can be edited — OfficeAdmin already holds everything.");
+        if (membership.Role.IsFullAccess())
+            return ServiceResult<OfficeUserDto>.Invalid("This role already holds every permission automatically — nothing to edit.");
 
         var invalid = ValidatePermissionCodes(permissionCodes);
         if (invalid is not null) return ServiceResult<OfficeUserDto>.Invalid(invalid);
