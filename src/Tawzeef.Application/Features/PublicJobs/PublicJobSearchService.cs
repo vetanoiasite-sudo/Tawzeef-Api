@@ -12,7 +12,7 @@ namespace Tawzeef.Application.Features.PublicJobs;
 
 public class PublicJobSearchService(IUnitOfWork uow) : IPublicJobSearchService
 {
-    public async Task<ServiceResult<PagedResult<JobListItemDto>>> SearchAsync(JobSearchQueryDto query, CancellationToken ct = default)
+    public async Task<ServiceResult<PagedResult<JobListItemDto>>> SearchAsync(JobSearchQueryDto query, Guid? requestingUserId = null, CancellationToken ct = default)
     {
         var pageIndex = Math.Max(query.PageIndex, 0);
         var pageSize = query.PageSize is > 0 and <= 100 ? query.PageSize : 20;
@@ -70,13 +70,50 @@ public class PublicJobSearchService(IUnitOfWork uow) : IPublicJobSearchService
             predicate = predicate.AndAlso(keywordPredicate!);
         }
 
-        var page = await uow.Repository<JobAdvertisement>().PageAsync(
-            pageIndex,
-            pageSize,
-            predicate,
-            orderBy: a => a.PublishedAt!,
-            descending: true,
-            ct: ct);
+        // Confirmed 2026-11-26: a logged-in job seeker sees jobs matching their own profile first —
+        // same filters, same list, just re-ranked. Resolved here (not read-time on every ad) since
+        // it's one profile lookup per request. No profile, or neither signal set on it, falls
+        // straight back to the plain PublishedAt-desc order every anonymous visitor gets.
+        var jobSeekerProfile = requestingUserId.HasValue
+            ? await uow.Repository<JobSeekerProfile>().FindAsync(p => p.UserId == requestingUserId.Value, ct: ct)
+            : null;
+
+        PagedResult<JobAdvertisement> page;
+        if (jobSeekerProfile is null || (string.IsNullOrWhiteSpace(jobSeekerProfile.JobTitle) && jobSeekerProfile.DesiredCategoryId is null))
+        {
+            page = await uow.Repository<JobAdvertisement>().PageAsync(
+                pageIndex,
+                pageSize,
+                predicate,
+                orderBy: a => a.PublishedAt!,
+                descending: true,
+                ct: ct);
+        }
+        else
+        {
+            // PageAsync only sorts by one key — this ranking needs three (title match, then
+            // category match, then recency), so the matching set is paged in memory instead. Fine
+            // at this platform's scale (same trade-off JobTitleSynonyms' own doc comment makes);
+            // worth revisiting with a real DB-side rank expression if the listing ever grows large.
+            var titleTerms = string.IsNullOrWhiteSpace(jobSeekerProfile.JobTitle)
+                ? []
+                : JobTitleSynonyms.Expand(jobSeekerProfile.JobTitle);
+
+            var matching = await uow.Repository<JobAdvertisement>().ListAsync(predicate, ct: ct);
+            var ranked = matching
+                .OrderByDescending(a => titleTerms.Any(term => a.Title.Contains(term, StringComparison.OrdinalIgnoreCase)))
+                .ThenByDescending(a => jobSeekerProfile.DesiredCategoryId is not null && a.CategoryId == jobSeekerProfile.DesiredCategoryId)
+                .ThenByDescending(a => a.PublishedAt)
+                .ToList();
+
+            page = new PagedResult<JobAdvertisement>
+            {
+                Items = ranked.Skip(pageIndex * pageSize).Take(pageSize).ToList(),
+                PageIndex = pageIndex,
+                PageSize = pageSize,
+                TotalCount = ranked.Count,
+            };
+        }
 
         var employerIds = page.Items.Select(a => a.EmployerId).Distinct().ToList();
         var employers = employerIds.Count == 0 ? [] : await uow.Repository<Employer>().ListAsync(e => employerIds.Contains(e.Id), ct: ct);
