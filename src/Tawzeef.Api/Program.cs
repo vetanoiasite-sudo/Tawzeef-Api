@@ -12,6 +12,13 @@ using Tawzeef.Domain.Contracts;
 using Tawzeef.Domain.Identity;
 using Tawzeef.Infrastructure.DependencyInjection;
 
+// Set DataDirectory to %USERPROFILE% so that LocalDB AttachDBFilename=|DataDirectory|\Tawzeef.Dev.mdf
+// resolves to the same location on every developer machine (mirrors the LocalDB default path).
+// Must run before the CLI branches below too — they build their own tiny host that reads the same
+// connection string, and without this they'd resolve |DataDirectory| to the build output folder
+// instead of the real database, failing to attach a .mdf that doesn't exist there.
+AppDomain.CurrentDomain.SetData("DataDirectory", Environment.GetFolderPath(Environment.SpecialFolder.UserProfile));
+
 // One-time operator bootstrap — never an HTTP endpoint, never auto-seeded (BACKEND_GUIDELINES.md
 // §14: no placeholder credential is ever created automatically).
 // Usage: ASPNETCORE_ENVIRONMENT=Development dotnet run -- seed-superadmin <phone> <password> <full name>
@@ -31,10 +38,6 @@ if (args.Length > 0 && args[0] == "reset-password")
 }
 
 var builder = WebApplication.CreateBuilder(args);
-
-// Set DataDirectory to %USERPROFILE% so that LocalDB AttachDBFilename=|DataDirectory|\Tawzeef.Dev.mdf
-// resolves to the same location on every developer machine (mirrors the LocalDB default path).
-AppDomain.CurrentDomain.SetData("DataDirectory", Environment.GetFolderPath(Environment.SpecialFolder.UserProfile));
 
 // 1. Configuration guards — fail fast (BACKEND_GUIDELINES.md §14).
 var jwtKey = builder.Configuration["Jwt:Key"];
