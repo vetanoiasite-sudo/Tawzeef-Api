@@ -8,6 +8,7 @@ using Tawzeef.Infrastructure.Authentication;
 using Tawzeef.Infrastructure.Authorization;
 using Tawzeef.Infrastructure.BackgroundJobs;
 using Tawzeef.Infrastructure.CvParsing;
+using Tawzeef.Infrastructure.Identity;
 using Tawzeef.Infrastructure.Notifications;
 using Tawzeef.Infrastructure.Persistence;
 using Tawzeef.Infrastructure.Storage;
@@ -36,7 +37,12 @@ public static class InfrastructureDI
             options.User.RequireUniqueEmail = false;
             options.Password.RequiredLength = 8;
         })
-            .AddEntityFrameworkStores<AppDbContext>();
+            .AddEntityFrameworkStores<AppDbContext>()
+            // Confirmed 2026-11-29: every user-facing message in this app is simple Egyptian-
+            // colloquial Arabic — without this, a weak password/duplicate email at registration
+            // or staff-invite-accept time surfaces Identity's own hardcoded English straight
+            // through (ArabicIdentityErrorDescriber's own doc comment).
+            .AddErrorDescriber<ArabicIdentityErrorDescriber>();
 
         services.AddScoped<IUnitOfWork, UnitOfWork>();
         services.AddScoped<IDbInitializer, DbInitializer>();

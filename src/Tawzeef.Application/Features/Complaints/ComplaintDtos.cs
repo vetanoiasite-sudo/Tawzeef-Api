@@ -11,13 +11,13 @@ namespace Tawzeef.Application.Features.Complaints;
 /// count, is there a time window, etc.).</summary>
 public class CreateComplaintDto
 {
-    [Required]
+    [Required(ErrorMessage = "لازم تحدد نوع المشكو منه.")]
     public ComplaintSubjectType SubjectType { get; set; }
 
-    [Required]
+    [Required(ErrorMessage = "لازم تحدد المشكو منه.")]
     public Guid SubjectId { get; set; }
 
-    [Required, MaxLength(2000)]
+    [Required(ErrorMessage = "نص الشكوى مطلوب."), MaxLength(2000, ErrorMessage = "نص الشكوى طويل أكتر من اللازم.")]
     public string ComplaintText { get; set; } = string.Empty;
 }
 
@@ -49,7 +49,7 @@ public class ComplaintQueryDto
 /// implicitly, the same way a JobSeeker profile does on GetById).</summary>
 public class TriageComplaintDto
 {
-    [Required]
+    [Required(ErrorMessage = "قرار الفرز مطلوب.")]
     public ComplaintValidityDecision ValidityDecision { get; set; }
 }
 
@@ -57,19 +57,19 @@ public class ResolveComplaintDto
 {
     /// <summary>Must be Resolved or Rejected — validated in the service, not here, since "any
     /// status" isn't a valid outcome of resolving.</summary>
-    [Required]
+    [Required(ErrorMessage = "النتيجة مطلوبة.")]
     public ComplaintStatus Outcome { get; set; }
 
-    [Required, MaxLength(2000)]
+    [Required(ErrorMessage = "ملاحظات الحل مطلوبة."), MaxLength(2000, ErrorMessage = "الملاحظات طويلة أكتر من اللازم.")]
     public string ResolutionNotes { get; set; } = string.Empty;
 }
 
 public class DecideEnforcementDto
 {
-    [Required]
+    [Required(ErrorMessage = "نوع القرار مطلوب.")]
     public OfficeDecisionType DecisionType { get; set; }
 
-    [Required, MaxLength(2000)]
+    [Required(ErrorMessage = "سبب القرار مطلوب."), MaxLength(2000, ErrorMessage = "السبب طويل أكتر من اللازم.")]
     public string Reason { get; set; } = string.Empty;
 }
 

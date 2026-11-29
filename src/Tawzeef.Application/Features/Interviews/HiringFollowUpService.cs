@@ -34,10 +34,10 @@ public class HiringFollowUpService(IUnitOfWork uow) : IHiringFollowUpService
         Guid officeId, Guid reviewerId, Guid applicationId, CreateHiringFollowUpDto dto, CancellationToken ct = default)
     {
         var application = await uow.Repository<JobApplication>().FindAsync(a => a.Id == applicationId && a.OfficeId == officeId, ct: ct);
-        if (application is null) return ServiceResult<HiringFollowUpDto>.NotFound("Application not found.");
+        if (application is null) return ServiceResult<HiringFollowUpDto>.NotFound("طلب التقديم ده مش موجود.");
 
         var alreadyExists = await uow.Repository<HiringFollowUpReport>().AnyAsync(r => r.JobApplicationId == applicationId && r.IsActive, ct);
-        if (alreadyExists) return ServiceResult<HiringFollowUpDto>.Conflict("This application has already been marked hired.");
+        if (alreadyExists) return ServiceResult<HiringFollowUpDto>.Conflict("طلب التقديم ده متسجل بالفعل إنه اتوظف بيه.");
 
         var hiredAt = dto.HiredAt ?? DateTime.UtcNow;
 
@@ -65,9 +65,9 @@ public class HiringFollowUpService(IUnitOfWork uow) : IHiringFollowUpService
         Guid officeId, Guid reviewerId, Guid applicationId, CompleteHiringFollowUpDto dto, CancellationToken ct = default)
     {
         var report = await uow.Repository<HiringFollowUpReport>().FindAsync(r => r.JobApplicationId == applicationId && r.OfficeId == officeId && r.IsActive, ct: ct);
-        if (report is null) return ServiceResult<HiringFollowUpDto>.NotFound("No follow-up report exists for this application.");
+        if (report is null) return ServiceResult<HiringFollowUpDto>.NotFound("مفيش تقرير متابعة لطلب التقديم ده.");
         if (report.Status == FollowUpReportStatus.Completed)
-            return ServiceResult<HiringFollowUpDto>.Conflict("This follow-up report has already been completed.");
+            return ServiceResult<HiringFollowUpDto>.Conflict("تقرير المتابعة ده خلص بالفعل.");
 
         report.StillEmployed = dto.StillEmployed;
         report.EmployerSatisfied = dto.EmployerSatisfied;
@@ -85,7 +85,7 @@ public class HiringFollowUpService(IUnitOfWork uow) : IHiringFollowUpService
     public async Task<ServiceResult<HiringFollowUpDto>> GetAsync(Guid userId, Guid? officeId, Guid applicationId, CancellationToken ct = default)
     {
         var application = await uow.Repository<JobApplication>().GetByIdAsync(applicationId, ct);
-        if (application is null) return ServiceResult<HiringFollowUpDto>.NotFound("Application not found.");
+        if (application is null) return ServiceResult<HiringFollowUpDto>.NotFound("طلب التقديم ده مش موجود.");
 
         bool allowed;
         if (officeId.HasValue)
@@ -98,10 +98,10 @@ public class HiringFollowUpService(IUnitOfWork uow) : IHiringFollowUpService
             allowed = employer is not null && await uow.Repository<JobAdvertisement>().AnyAsync(
                 a => a.Id == application.JobAdvertisementId && a.EmployerId == employer.Id, ct);
         }
-        if (!allowed) return ServiceResult<HiringFollowUpDto>.NotFound("Application not found.");
+        if (!allowed) return ServiceResult<HiringFollowUpDto>.NotFound("طلب التقديم ده مش موجود.");
 
         var report = await uow.Repository<HiringFollowUpReport>().FindAsync(r => r.JobApplicationId == applicationId && r.IsActive, ct: ct);
-        if (report is null) return ServiceResult<HiringFollowUpDto>.NotFound("No follow-up report exists for this application.");
+        if (report is null) return ServiceResult<HiringFollowUpDto>.NotFound("مفيش تقرير متابعة لطلب التقديم ده.");
 
         return ServiceResult<HiringFollowUpDto>.Success(ToDto(report));
     }

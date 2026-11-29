@@ -30,7 +30,7 @@ public class OfficeService(IUnitOfWork uow, IFileStorage fileStorage, IConfigura
     {
         var code = dto.Code.Trim().ToUpperInvariant();
         if (await uow.Repository<EmploymentOffice>().AnyAsync(o => o.Code == code, ct))
-            return ServiceResult<OfficeDto>.Conflict($"Office code \"{code}\" is already in use.");
+            return ServiceResult<OfficeDto>.Conflict($"كود المكتب \"{code}\" مستخدم قبل كده.");
 
         var office = dto.ToEntity();
         await uow.Repository<EmploymentOffice>().AddAsync(office, ct);
@@ -66,7 +66,7 @@ public class OfficeService(IUnitOfWork uow, IFileStorage fileStorage, IConfigura
     public async Task<ServiceResult<OfficeDto>> GetByIdAsync(Guid id, CancellationToken ct = default)
     {
         var office = await uow.Repository<EmploymentOffice>().GetByIdAsync(id, ct);
-        if (office is null) return ServiceResult<OfficeDto>.NotFound("Office not found.");
+        if (office is null) return ServiceResult<OfficeDto>.NotFound("المكتب ده مش موجود.");
 
         return ServiceResult<OfficeDto>.Success(office.ToDto());
     }
@@ -74,7 +74,7 @@ public class OfficeService(IUnitOfWork uow, IFileStorage fileStorage, IConfigura
     public async Task<ServiceResult<OfficeDto>> GetPublicByIdAsync(Guid id, CancellationToken ct = default)
     {
         var office = await uow.Repository<EmploymentOffice>().FindAsync(o => o.Id == id && o.Status == OfficeStatus.Active, ct: ct);
-        if (office is null) return ServiceResult<OfficeDto>.NotFound("Office not found.");
+        if (office is null) return ServiceResult<OfficeDto>.NotFound("المكتب ده مش موجود.");
 
         return ServiceResult<OfficeDto>.Success(office.ToDto());
     }
@@ -82,7 +82,7 @@ public class OfficeService(IUnitOfWork uow, IFileStorage fileStorage, IConfigura
     public async Task<ServiceResult<OfficeDto>> UpdateAsync(Guid id, UpdateOfficeDto dto, CancellationToken ct = default)
     {
         var office = await uow.Repository<EmploymentOffice>().GetByIdAsync(id, ct);
-        if (office is null) return ServiceResult<OfficeDto>.NotFound("Office not found.");
+        if (office is null) return ServiceResult<OfficeDto>.NotFound("المكتب ده مش موجود.");
 
         office.Name = dto.Name.Trim();
         office.ArName = dto.ArName?.Trim();
@@ -106,7 +106,7 @@ public class OfficeService(IUnitOfWork uow, IFileStorage fileStorage, IConfigura
     private async Task<ServiceResult<OfficeDto>> SetStatusAsync(Guid id, OfficeStatus status, CancellationToken ct)
     {
         var office = await uow.Repository<EmploymentOffice>().GetByIdAsync(id, ct);
-        if (office is null) return ServiceResult<OfficeDto>.NotFound("Office not found.");
+        if (office is null) return ServiceResult<OfficeDto>.NotFound("المكتب ده مش موجود.");
 
         office.Status = status;
         uow.Repository<EmploymentOffice>().Update(office);
@@ -132,14 +132,14 @@ public class OfficeService(IUnitOfWork uow, IFileStorage fileStorage, IConfigura
         Guid officeId, Stream content, string originalFileName, string contentType, long fileSizeBytes, CancellationToken ct = default)
     {
         var office = await uow.Repository<EmploymentOffice>().GetByIdAsync(officeId, ct);
-        if (office is null) return ServiceResult<OfficeDto>.NotFound("Office not found.");
+        if (office is null) return ServiceResult<OfficeDto>.NotFound("المكتب ده مش موجود.");
 
         if (!LogoAllowedMimeTypes.Contains(contentType, StringComparer.OrdinalIgnoreCase))
-            return ServiceResult<OfficeDto>.Invalid("Unsupported file type — only JPG and PNG are allowed.");
+            return ServiceResult<OfficeDto>.Invalid("نوع الملف ده مش مدعوم — مسموح بس بـ JPG وPNG.");
 
         var maxSizeBytes = configuration.GetValue<long?>("Uploads:MaxFileSizeBytes") ?? DefaultMaxFileSizeBytes;
         if (fileSizeBytes <= 0 || fileSizeBytes > maxSizeBytes)
-            return ServiceResult<OfficeDto>.Invalid($"File is too large — the limit is {maxSizeBytes / (1024 * 1024)} MB.");
+            return ServiceResult<OfficeDto>.Invalid($"حجم الملف كبير جدًا — الحد الأقصى {maxSizeBytes / (1024 * 1024)} ميجابايت.");
 
         var previousStorageKey = office.LogoStorageKey;
 

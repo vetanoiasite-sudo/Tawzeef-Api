@@ -5,7 +5,7 @@ namespace Tawzeef.Application.Features.JobApplications;
 
 public class CreateJobApplicationDto
 {
-    [Required]
+    [Required(ErrorMessage = "لازم تحدد الإعلان.")]
     public Guid JobAdvertisementId { get; set; }
 }
 
@@ -54,10 +54,10 @@ public class ApplicantListItemDto
 
 public class UpdateApplicationOutcomeDto
 {
-    [Required]
+    [Required(ErrorMessage = "النتيجة مطلوبة.")]
     public EmployerApplicationOutcome Outcome { get; set; }
 
-    [MaxLength(1000)]
+    [MaxLength(1000, ErrorMessage = "الملاحظات طويلة أكتر من اللازم.")]
     public string? Notes { get; set; }
 }
 

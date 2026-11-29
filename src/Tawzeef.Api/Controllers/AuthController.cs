@@ -41,8 +41,9 @@ public class AuthController(IAuthService service) : ApiControllerBase
         => Respond(await service.RegisterEmployerAsync(dto, ct));
 
     /// <summary>Only reachable after an OfficeAdmin/SuperAdmin invite — see
-    /// OfficeUsersController.Invite. Mirrors register/job-seeker: the invitee proves their own
-    /// number with OtpPurpose.StaffInvite and sets their own password here.</summary>
+    /// OfficeUsersController.Invite. The invitee lands here from the one-time link their invite
+    /// email carried and sets their own password — email + password only, no phone number
+    /// (AcceptOfficeInviteDto's doc comment).</summary>
     [HttpPost("accept-staff-invite")]
     public async Task<IActionResult> AcceptStaffInvite([FromBody] AcceptOfficeInviteDto dto, CancellationToken ct)
         => Respond(await service.AcceptStaffInviteAsync(dto, ct));

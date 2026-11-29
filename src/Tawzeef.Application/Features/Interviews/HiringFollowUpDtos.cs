@@ -16,7 +16,7 @@ public class CompleteHiringFollowUpDto
     public bool? EmployerSatisfied { get; set; }
     public bool? JobSeekerSatisfied { get; set; }
 
-    [MaxLength(2000)]
+    [MaxLength(2000, ErrorMessage = "الملاحظات طويلة أكتر من اللازم.")]
     public string? Notes { get; set; }
 }
 

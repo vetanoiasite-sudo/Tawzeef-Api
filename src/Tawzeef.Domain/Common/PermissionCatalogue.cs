@@ -13,6 +13,9 @@ public static class PermissionCatalogue
     [
         ("offices", ["view", "create", "edit", "deactivate"]),
         ("officeusers", ["view", "invite", "edit", "deactivate"]),
+        // Own personal profile (name/photo) — every active office member, any role, no grant
+        // needed (PermissionChecker.UniversalOfficeMemberPermissions). Confirmed 2026-11-29.
+        ("officeuserprofile", ["view", "edit"]),
         ("jobseekers", ["view", "viewown", "viewdocuments", "editown", "uploaddocuments", "submit", "review", "approve", "reject", "suspend", "reinstate", "respondemployed"]),
         ("employers", ["view", "viewown", "viewdocuments", "editown", "uploaddocuments", "submit", "review", "approve", "reject", "suspend", "reinstate"]),
         ("jobadvertisements", ["view", "create", "edit", "submit", "review", "approve", "reject", "publish", "pause", "close", "renew"]),
@@ -55,5 +58,17 @@ public static class PermissionCatalogue
         // office owner publishes these personally, same reasoning as officeusers.*. (Courses used
         // to be here too, before 2026-11-25's rework into a job-seeker self-service feature.)
         "banners.view", "banners.create", "banners.pause",
+    ];
+
+    /// <summary>Every active office member holds these from membership alone, any role, no
+    /// StaffPermissionGrant row needed. Single source of truth for both
+    /// Tawzeef.Infrastructure.Authorization.PermissionChecker (what the backend actually allows)
+    /// and AuthService.ResolvePermissionCodesAsync (what the login response's permissionCodes —
+    /// the frontend's own nav/route gating — tells the client it's allowed). The two drifted once
+    /// already (officeuserprofile.*, confirmed 2026-11-29) from being hand-duplicated in each
+    /// place; reference this constant instead of retyping the list.</summary>
+    public static readonly string[] UniversalOfficeMemberPermissions =
+    [
+        "notifications.viewown", "dashboards.view", "officeuserprofile.view", "officeuserprofile.edit",
     ];
 }

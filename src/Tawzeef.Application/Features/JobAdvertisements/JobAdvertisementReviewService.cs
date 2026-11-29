@@ -69,7 +69,7 @@ public class JobAdvertisementReviewService(
     public async Task<ServiceResult<JobAdvertisementDto>> GetByIdAsync(Guid officeId, Guid id, CancellationToken ct = default)
     {
         var ad = await uow.Repository<JobAdvertisement>().FindAsync(a => a.Id == id && a.OfficeId == officeId, ct: ct);
-        if (ad is null) return ServiceResult<JobAdvertisementDto>.NotFound("Advertisement not found.");
+        if (ad is null) return ServiceResult<JobAdvertisementDto>.NotFound("الإعلان ده مش موجود.");
 
         // Same implicit-transition convention as every other review queue in this codebase.
         if (ad.Status == JobAdvertisementStatus.SubmittedForReview)
@@ -89,7 +89,7 @@ public class JobAdvertisementReviewService(
         Guid officeId, Guid id, UpdateJobAdvertisementDto dto, CancellationToken ct = default)
     {
         var ad = await uow.Repository<JobAdvertisement>().FindAsync(a => a.Id == id && a.OfficeId == officeId, ct: ct);
-        if (ad is null) return ServiceResult<JobAdvertisementDto>.NotFound("Advertisement not found.");
+        if (ad is null) return ServiceResult<JobAdvertisementDto>.NotFound("الإعلان ده مش موجود.");
 
         // Reuses the exact same field-application logic as the employer's own create/update path
         // (JobAdvertisementMapping.ApplyFrom) — deliberately no Published -> UnderReview demotion
@@ -119,13 +119,13 @@ public class JobAdvertisementReviewService(
         Guid officeId, Guid id, AssignJobCategoryDto dto, CancellationToken ct = default)
     {
         var ad = await uow.Repository<JobAdvertisement>().FindAsync(a => a.Id == id && a.OfficeId == officeId, ct: ct);
-        if (ad is null) return ServiceResult<JobAdvertisementDto>.NotFound("Advertisement not found.");
+        if (ad is null) return ServiceResult<JobAdvertisementDto>.NotFound("الإعلان ده مش موجود.");
 
         Guid categoryId;
         if (dto.ExistingCategoryId.HasValue)
         {
             var existing = await uow.Repository<JobCategory>().FindAsync(c => c.Id == dto.ExistingCategoryId.Value && c.IsActive, ct: ct);
-            if (existing is null) return ServiceResult<JobAdvertisementDto>.Invalid("That category doesn't exist.");
+            if (existing is null) return ServiceResult<JobAdvertisementDto>.Invalid("التخصص ده مش موجود.");
             categoryId = existing.Id;
         }
         else if (!string.IsNullOrWhiteSpace(dto.NewCategoryName))
@@ -147,7 +147,7 @@ public class JobAdvertisementReviewService(
         }
         else
         {
-            return ServiceResult<JobAdvertisementDto>.Invalid("Pick an existing category or name a new one.");
+            return ServiceResult<JobAdvertisementDto>.Invalid("اختار تخصص موجود أو اكتب اسم تخصص جديد.");
         }
 
         ad.CategoryId = categoryId;
@@ -169,13 +169,13 @@ public class JobAdvertisementReviewService(
     public async Task<ServiceResult<JobAdvertisementDto>> ApproveAsync(Guid officeId, Guid reviewerId, Guid id, CancellationToken ct = default)
     {
         var ad = await uow.Repository<JobAdvertisement>().FindAsync(a => a.Id == id && a.OfficeId == officeId, ct: ct);
-        if (ad is null) return ServiceResult<JobAdvertisementDto>.NotFound("Advertisement not found.");
+        if (ad is null) return ServiceResult<JobAdvertisementDto>.NotFound("الإعلان ده مش موجود.");
         if (ad.Status != JobAdvertisementStatus.UnderReview)
-            return ServiceResult<JobAdvertisementDto>.Conflict("The advertisement is not under review.");
+            return ServiceResult<JobAdvertisementDto>.Conflict("الإعلان ده مش تحت المراجعة دلوقتي.");
         // Confirmed 2026-11-23: the office must assign a real category before approving —
         // JobAdvertisement.CategoryId's doc comment.
         if (ad.CategoryId is null)
-            return ServiceResult<JobAdvertisementDto>.Invalid("Assign a category before approving this advertisement.");
+            return ServiceResult<JobAdvertisementDto>.Invalid("حدد تخصص للإعلان قبل ما توافق عليه.");
 
         ad.Status = JobAdvertisementStatus.ApprovedAwaitingPayment;
         ad.ApprovedBy = reviewerId;
@@ -195,9 +195,9 @@ public class JobAdvertisementReviewService(
     public async Task<ServiceResult<JobAdvertisementDto>> RejectAsync(Guid officeId, Guid reviewerId, Guid id, string reason, CancellationToken ct = default)
     {
         var ad = await uow.Repository<JobAdvertisement>().FindAsync(a => a.Id == id && a.OfficeId == officeId, ct: ct);
-        if (ad is null) return ServiceResult<JobAdvertisementDto>.NotFound("Advertisement not found.");
+        if (ad is null) return ServiceResult<JobAdvertisementDto>.NotFound("الإعلان ده مش موجود.");
         if (ad.Status != JobAdvertisementStatus.UnderReview)
-            return ServiceResult<JobAdvertisementDto>.Conflict("The advertisement is not under review.");
+            return ServiceResult<JobAdvertisementDto>.Conflict("الإعلان ده مش تحت المراجعة دلوقتي.");
 
         ad.Status = JobAdvertisementStatus.Rejected;
         ad.RejectionReason = reason.Trim();
@@ -249,9 +249,9 @@ public class JobAdvertisementReviewService(
     public async Task<ServiceResult<JobAdvertisementDto>> PauseAsync(Guid officeId, Guid id, CancellationToken ct = default)
     {
         var ad = await uow.Repository<JobAdvertisement>().FindAsync(a => a.Id == id && a.OfficeId == officeId, ct: ct);
-        if (ad is null) return ServiceResult<JobAdvertisementDto>.NotFound("Advertisement not found.");
+        if (ad is null) return ServiceResult<JobAdvertisementDto>.NotFound("الإعلان ده مش موجود.");
         if (ad.Status != JobAdvertisementStatus.Published)
-            return ServiceResult<JobAdvertisementDto>.Conflict("Only a published advertisement can be paused.");
+            return ServiceResult<JobAdvertisementDto>.Conflict("الإيقاف بيكون بس للإعلان المنشور.");
 
         ad.Status = JobAdvertisementStatus.Paused;
         uow.Repository<JobAdvertisement>().Update(ad);
@@ -263,9 +263,9 @@ public class JobAdvertisementReviewService(
     public async Task<ServiceResult<JobAdvertisementDto>> ResumeAsync(Guid officeId, Guid id, CancellationToken ct = default)
     {
         var ad = await uow.Repository<JobAdvertisement>().FindAsync(a => a.Id == id && a.OfficeId == officeId, ct: ct);
-        if (ad is null) return ServiceResult<JobAdvertisementDto>.NotFound("Advertisement not found.");
+        if (ad is null) return ServiceResult<JobAdvertisementDto>.NotFound("الإعلان ده مش موجود.");
         if (ad.Status != JobAdvertisementStatus.Paused)
-            return ServiceResult<JobAdvertisementDto>.Conflict("Only a paused advertisement can be resumed.");
+            return ServiceResult<JobAdvertisementDto>.Conflict("الاستئناف بيكون بس للإعلان الموقوف.");
 
         ad.Status = JobAdvertisementStatus.Published;
         uow.Repository<JobAdvertisement>().Update(ad);
@@ -280,9 +280,9 @@ public class JobAdvertisementReviewService(
         CancellationToken ct = default)
     {
         var ad = await uow.Repository<JobAdvertisement>().FindAsync(a => a.Id == id && a.OfficeId == officeId, ct: ct);
-        if (ad is null) return ServiceResult<JobAdvertisementDto>.NotFound("Advertisement not found.");
+        if (ad is null) return ServiceResult<JobAdvertisementDto>.NotFound("الإعلان ده مش موجود.");
         if (ad.Status != JobAdvertisementStatus.ApprovedAwaitingPayment)
-            return ServiceResult<JobAdvertisementDto>.Conflict("This advertisement is not awaiting payment.");
+            return ServiceResult<JobAdvertisementDto>.Conflict("الإعلان ده مش في انتظار تأكيد السداد.");
 
         // peppy-greeting-lighthouse.md's plan: the office picks one of its own packages instead of
         // typing an amount — price/duration/CV limit all come from the package, never free-typed,

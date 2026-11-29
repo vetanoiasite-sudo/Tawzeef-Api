@@ -16,4 +16,13 @@ public class ApplicationUser : IdentityUser<Guid>
     public bool IsSuperAdmin { get; set; }
 
     public AccountStatus AccountStatus { get; set; } = AccountStatus.Active;
+
+    /// <summary>Confirmed 2026-11-29: self-service personal profile for an office staff
+    /// member/admin — a name/photo they manage themselves, separate from the office's own profile
+    /// (EmploymentOffice.LogoStorageKey) and from any other account type's own photo field
+    /// (JobSeekerProfile.PhotoStorageKey). Only meaningful for an account with an active
+    /// UserOfficeMembership; null for every other account type.</summary>
+    public string? PhotoStorageKey { get; set; }
+    public string? PhotoOriginalFileName { get; set; }
+    public string? PhotoContentType { get; set; }
 }

@@ -36,10 +36,10 @@ public class ApplicantReviewService(IUnitOfWork uow, IFileStorage fileStorage, I
         Guid userId, Guid adId, JobApplicationQueryDto query, CancellationToken ct = default)
     {
         var employer = await uow.Repository<Employer>().FindAsync(e => e.UserId == userId, ct: ct);
-        if (employer is null) return ServiceResult<PagedResult<ApplicantListItemDto>>.NotFound("No employer account for this user.");
+        if (employer is null) return ServiceResult<PagedResult<ApplicantListItemDto>>.NotFound("مفيش حساب صاحب عمل مربوط بالمستخدم ده.");
 
         var ad = await uow.Repository<JobAdvertisement>().FindAsync(a => a.Id == adId && a.EmployerId == employer.Id, ct: ct);
-        if (ad is null) return ServiceResult<PagedResult<ApplicantListItemDto>>.NotFound("Advertisement not found.");
+        if (ad is null) return ServiceResult<PagedResult<ApplicantListItemDto>>.NotFound("الإعلان ده مش موجود.");
 
         // RBAC_PERMISSIONS.md §5 — the payment-gating rule, precisely.
         var isPaid = await uow.Repository<AdvertisementPayment>().AnyAsync(
@@ -52,7 +52,7 @@ public class ApplicantReviewService(IUnitOfWork uow, IFileStorage fileStorage, I
         Guid officeId, Guid adId, JobApplicationQueryDto query, CancellationToken ct = default)
     {
         var adExists = await uow.Repository<JobAdvertisement>().AnyAsync(a => a.Id == adId && a.OfficeId == officeId, ct);
-        if (!adExists) return ServiceResult<PagedResult<ApplicantListItemDto>>.NotFound("Advertisement not found.");
+        if (!adExists) return ServiceResult<PagedResult<ApplicantListItemDto>>.NotFound("الإعلان ده مش موجود.");
 
         // RBAC_PERMISSIONS.md §3 footnote on jobapplications.view: never payment-gated for office staff.
         return await BuildPageAsync(adId, query, includeGatedFields: true, ct);
@@ -161,7 +161,7 @@ public class ApplicantReviewService(IUnitOfWork uow, IFileStorage fileStorage, I
         var isPaid = await uow.Repository<AdvertisementPayment>().AnyAsync(
             p => p.JobAdvertisementId == ad!.Id && p.PaymentStatus == PaymentStatus.Paid, ct);
         if (!isPaid)
-            return ServiceResult<CvFileDto>.Forbidden("Applicant data unlocks only after this advertisement's payment is confirmed.");
+            return ServiceResult<CvFileDto>.Forbidden("بيانات المتقدم بتتفتح بس بعد تأكيد سداد الإعلان ده.");
 
         // peppy-greeting-lighthouse.md's plan: "N CVs" means N distinct candidates unlocked, not N
         // total opens — re-opening an already-unlocked candidate's CV (CvViewedAt already set) is
@@ -172,7 +172,7 @@ public class ApplicantReviewService(IUnitOfWork uow, IFileStorage fileStorage, I
 
         var document = await uow.Repository<JobSeekerDocument>().FindAsync(
             d => d.JobSeekerId == application.JobSeekerId && d.DocumentType == JobSeekerDocumentType.Cv && d.IsActive, ct: ct);
-        if (document is null) return ServiceResult<CvFileDto>.NotFound("This applicant has no CV on file.");
+        if (document is null) return ServiceResult<CvFileDto>.NotFound("المتقدم ده معهوش سيرة ذاتية مرفوعة.");
 
         if (!alreadyUnlocked)
         {
@@ -200,7 +200,7 @@ public class ApplicantReviewService(IUnitOfWork uow, IFileStorage fileStorage, I
         if (error is not null) return ServiceResult<ApplicantProfileDto>.NotFound(error);
 
         var profile = await uow.Repository<JobSeekerProfile>().FindAsync(p => p.Id == application!.JobSeekerId, ct: ct);
-        if (profile is null) return ServiceResult<ApplicantProfileDto>.NotFound("Applicant profile not found.");
+        if (profile is null) return ServiceResult<ApplicantProfileDto>.NotFound("بروفايل المتقدم ده مش موجود.");
 
         var isPaid = await uow.Repository<AdvertisementPayment>().AnyAsync(
             p => p.JobAdvertisementId == ad!.Id && p.PaymentStatus == PaymentStatus.Paid, ct);
@@ -234,7 +234,7 @@ public class ApplicantReviewService(IUnitOfWork uow, IFileStorage fileStorage, I
         if (error is not null) return ServiceResult<CvFileDto>.NotFound(error);
 
         var profile = await uow.Repository<JobSeekerProfile>().FindAsync(p => p.Id == application!.JobSeekerId, ct: ct);
-        if (profile?.PhotoStorageKey is null) return ServiceResult<CvFileDto>.NotFound("No photo on file.");
+        if (profile?.PhotoStorageKey is null) return ServiceResult<CvFileDto>.NotFound("مفيش صورة مرفوعة.");
 
         var stream = await fileStorage.OpenReadAsync(profile.PhotoStorageKey, ct);
         return ServiceResult<CvFileDto>.Success(new CvFileDto

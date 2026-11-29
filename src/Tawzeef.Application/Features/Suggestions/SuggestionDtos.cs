@@ -5,13 +5,13 @@ namespace Tawzeef.Application.Features.Suggestions;
 
 public class CreateSuggestionDto
 {
-    [Required, MaxLength(4000)]
+    [Required(ErrorMessage = "نص الاقتراح مطلوب."), MaxLength(4000, ErrorMessage = "نص الاقتراح طويل أكتر من اللازم.")]
     public string Content { get; set; } = string.Empty;
 }
 
 public class RespondSuggestionDto
 {
-    [Required, MaxLength(2000)]
+    [Required(ErrorMessage = "الرد مطلوب."), MaxLength(2000, ErrorMessage = "الرد طويل أكتر من اللازم.")]
     public string OfficeNotes { get; set; } = string.Empty;
 }
 

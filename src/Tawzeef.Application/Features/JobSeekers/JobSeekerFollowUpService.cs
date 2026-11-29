@@ -14,14 +14,14 @@ public class JobSeekerFollowUpService(IUnitOfWork uow, INotificationService noti
         Guid userId, Guid officeApplicationId, RespondEmploymentCheckDto dto, CancellationToken ct = default)
     {
         var profile = await uow.Repository<JobSeekerProfile>().FindAsync(p => p.UserId == userId, ct: ct);
-        if (profile is null) return ServiceResult.NotFound("No job seeker profile for this user.");
+        if (profile is null) return ServiceResult.NotFound("مفيش بروفايل باحث عن عمل مربوط بالمستخدم ده.");
 
         var application = await uow.Repository<JobSeekerOfficeApplication>().FindAsync(
             a => a.Id == officeApplicationId && a.JobSeekerId == profile.Id, ct: ct);
-        if (application is null) return ServiceResult.NotFound("Office application not found.");
+        if (application is null) return ServiceResult.NotFound("طلب التقديم للمكتب ده مش موجود.");
 
         if (application.EmployedAt is not null)
-            return ServiceResult.Conflict("Already marked employed.");
+            return ServiceResult.Conflict("متسجل بالفعل إنه موظف.");
 
         if (!dto.FoundJob)
         {
@@ -61,14 +61,14 @@ public class JobSeekerFollowUpService(IUnitOfWork uow, INotificationService noti
         Guid userId, Guid reportId, RespondHiringFollowUpDto dto, CancellationToken ct = default)
     {
         var profile = await uow.Repository<JobSeekerProfile>().FindAsync(p => p.UserId == userId, ct: ct);
-        if (profile is null) return ServiceResult.NotFound("No job seeker profile for this user.");
+        if (profile is null) return ServiceResult.NotFound("مفيش بروفايل باحث عن عمل مربوط بالمستخدم ده.");
 
         var report = await uow.Repository<HiringFollowUpReport>().FindAsync(r => r.Id == reportId && r.IsActive, ct: ct);
-        if (report is null) return ServiceResult.NotFound("Follow-up report not found.");
-        if (report.Status == FollowUpReportStatus.Completed) return ServiceResult.Conflict("This follow-up report has already been completed.");
+        if (report is null) return ServiceResult.NotFound("تقرير المتابعة ده مش موجود.");
+        if (report.Status == FollowUpReportStatus.Completed) return ServiceResult.Conflict("تقرير المتابعة ده خلص بالفعل.");
 
         var (ownsReport, officeApplication) = await ResolveOwnershipAsync(report, profile.Id, ct);
-        if (!ownsReport) return ServiceResult.NotFound("Follow-up report not found.");
+        if (!ownsReport) return ServiceResult.NotFound("تقرير المتابعة ده مش موجود.");
 
         report.StillEmployed = dto.StillEmployed;
         report.Notes = dto.Notes?.Trim();
@@ -96,17 +96,17 @@ public class JobSeekerFollowUpService(IUnitOfWork uow, INotificationService noti
         Guid userId, Guid interviewId, RespondInterviewFeedbackDto dto, CancellationToken ct = default)
     {
         if (dto.Outcome == InterviewSeekerFeedback.Pending)
-            return ServiceResult.Invalid("Outcome must be StillWaiting, Accepted, or Rejected.");
+            return ServiceResult.Invalid("النتيجة لازم تكون إما لسه مستني، اتقبلت، أو اترفضت.");
 
         var profile = await uow.Repository<JobSeekerProfile>().FindAsync(p => p.UserId == userId, ct: ct);
-        if (profile is null) return ServiceResult.NotFound("No job seeker profile for this user.");
+        if (profile is null) return ServiceResult.NotFound("مفيش بروفايل باحث عن عمل مربوط بالمستخدم ده.");
 
         var interview = await uow.Repository<Interview>().FindAsync(i => i.Id == interviewId && i.IsActive, ct: ct);
-        if (interview is null) return ServiceResult.NotFound("Interview not found.");
+        if (interview is null) return ServiceResult.NotFound("المقابلة دي مش موجودة.");
 
         var application = await uow.Repository<JobApplication>().FindAsync(
             a => a.Id == interview.JobApplicationId && a.JobSeekerId == profile.Id, ct: ct);
-        if (application is null) return ServiceResult.NotFound("Interview not found.");
+        if (application is null) return ServiceResult.NotFound("المقابلة دي مش موجودة.");
 
         interview.JobSeekerFeedbackOutcome = dto.Outcome;
         interview.JobSeekerFeedbackNotes = dto.Notes?.Trim();

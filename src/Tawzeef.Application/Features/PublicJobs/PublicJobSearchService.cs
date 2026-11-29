@@ -205,7 +205,7 @@ public class PublicJobSearchService(IUnitOfWork uow) : IPublicJobSearchService
         // existence to an anonymous caller — plain 404, same as "not found".
         var ad = await uow.Repository<JobAdvertisement>().FindAsync(
             a => a.Id == id && a.Status == JobAdvertisementStatus.Published && (a.ExpiresAt == null || a.ExpiresAt > now), ct: ct);
-        if (ad is null) return ServiceResult<JobDetailsDto>.NotFound("Job not found.");
+        if (ad is null) return ServiceResult<JobDetailsDto>.NotFound("الوظيفة دي مش موجودة.");
 
         var employer = await uow.Repository<Employer>().FindAsync(e => e.Id == ad.EmployerId, ct: ct);
         var category = ad.CategoryId.HasValue

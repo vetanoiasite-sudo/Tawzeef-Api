@@ -19,7 +19,7 @@ public class PlatformSettingsService(IUnitOfWork uow) : IPlatformSettingsService
     public async Task<ServiceResult<PlatformSettingDto>> UpdateAsync(string key, Guid updatedBy, UpdatePlatformSettingDto dto, CancellationToken ct = default)
     {
         var setting = await uow.Repository<PlatformSetting>().FindAsync(s => s.Key == key, ct: ct);
-        if (setting is null) return ServiceResult<PlatformSettingDto>.NotFound("Platform setting not found.");
+        if (setting is null) return ServiceResult<PlatformSettingDto>.NotFound("إعداد المنصة ده مش موجود.");
 
         setting.Value = dto.Value.Trim();
         setting.UpdatedBy = updatedBy;

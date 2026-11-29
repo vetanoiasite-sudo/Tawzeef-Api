@@ -27,7 +27,7 @@ public class InterviewService(IUnitOfWork uow, INotificationService notification
         if (error is not null) return ServiceResult<InterviewDto>.NotFound(error);
 
         var existing = await uow.Repository<Interview>().AnyAsync(i => i.JobApplicationId == applicationId && i.IsActive, ct);
-        if (existing) return ServiceResult<InterviewDto>.Conflict("An interview is already scheduled for this application.");
+        if (existing) return ServiceResult<InterviewDto>.Conflict("فيه مقابلة متحددة لطلب التقديم ده بالفعل.");
 
         var interview = new Interview
         {
@@ -61,16 +61,16 @@ public class InterviewService(IUnitOfWork uow, INotificationService notification
         if (error is not null) return ServiceResult<InterviewDto>.NotFound(error);
 
         var interview = await uow.Repository<Interview>().FindAsync(i => i.JobApplicationId == application!.Id && i.IsActive, ct: ct);
-        if (interview is null) return ServiceResult<InterviewDto>.NotFound("No interview is scheduled for this application.");
+        if (interview is null) return ServiceResult<InterviewDto>.NotFound("مفيش مقابلة متحددة لطلب التقديم ده.");
 
         if (dto.Status.HasValue)
         {
             // WORKFLOWS_AND_STATE_MACHINES.md §8: Scheduled -> one of the three terminal states; no
             // transition out of a terminal state once reached.
             if (interview.Status != InterviewStatus.Scheduled)
-                return ServiceResult<InterviewDto>.Conflict("This interview has already reached a final state.");
+                return ServiceResult<InterviewDto>.Conflict("المقابلة دي وصلت لحالة نهائية بالفعل.");
             if (dto.Status.Value == InterviewStatus.Scheduled)
-                return ServiceResult<InterviewDto>.Invalid("Status can only move to Completed, Cancelled, or NoShow.");
+                return ServiceResult<InterviewDto>.Invalid("الحالة ينفع تتغيّر بس لـ: تمت، اتلغت، أو ماحضرش.");
             interview.Status = dto.Status.Value;
 
             var jobSeeker = await uow.Repository<JobSeekerProfile>().FindAsync(p => p.Id == application!.JobSeekerId, ct: ct);
@@ -99,7 +99,7 @@ public class InterviewService(IUnitOfWork uow, INotificationService notification
         if (error is not null) return ServiceResult<InterviewDto>.NotFound(error);
 
         var interview = await uow.Repository<Interview>().FindAsync(i => i.JobApplicationId == application!.Id && i.IsActive, ct: ct);
-        if (interview is null) return ServiceResult<InterviewDto>.NotFound("No interview is scheduled for this application.");
+        if (interview is null) return ServiceResult<InterviewDto>.NotFound("مفيش مقابلة متحددة لطلب التقديم ده.");
 
         return ServiceResult<InterviewDto>.Success(interview.ToDto());
     }
@@ -113,10 +113,10 @@ public class InterviewService(IUnitOfWork uow, INotificationService notification
         // WORKFLOWS_AND_STATE_MACHINES.md §9.1: a report follows a Completed or NoShow interview.
         var interview = await uow.Repository<Interview>().FindAsync(i => i.JobApplicationId == application!.Id && i.IsActive, ct: ct);
         if (interview is null || interview.Status is not (InterviewStatus.Completed or InterviewStatus.NoShow))
-            return ServiceResult<InterviewReportDto>.Conflict("The interview must be marked Completed or NoShow before writing this report.");
+            return ServiceResult<InterviewReportDto>.Conflict("لازم المقابلة تتسجل إنها تمت أو إن المرشح ماحضرش قبل ما تكتب التقرير ده.");
 
         var alreadyExists = await uow.Repository<InterviewReport>().AnyAsync(r => r.JobApplicationId == application!.Id && r.IsActive, ct);
-        if (alreadyExists) return ServiceResult<InterviewReportDto>.Conflict("An interview report already exists for this application.");
+        if (alreadyExists) return ServiceResult<InterviewReportDto>.Conflict("فيه تقرير مقابلة لطلب التقديم ده بالفعل.");
 
         var report = new InterviewReport
         {
@@ -147,7 +147,7 @@ public class InterviewService(IUnitOfWork uow, INotificationService notification
         if (error is not null) return ServiceResult<InterviewReportDto>.NotFound(error);
 
         var report = await uow.Repository<InterviewReport>().FindAsync(r => r.JobApplicationId == application!.Id && r.IsActive, ct: ct);
-        if (report is null) return ServiceResult<InterviewReportDto>.NotFound("No interview report exists for this application.");
+        if (report is null) return ServiceResult<InterviewReportDto>.NotFound("مفيش تقرير مقابلة لطلب التقديم ده.");
 
         return ServiceResult<InterviewReportDto>.Success(report.ToDto());
     }

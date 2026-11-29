@@ -4,25 +4,25 @@ namespace Tawzeef.Application.Features.Offices;
 
 public class CreateOfficeDto
 {
-    [Required, MaxLength(200)]
+    [Required(ErrorMessage = "اسم المكتب مطلوب."), MaxLength(200, ErrorMessage = "اسم المكتب طويل أكتر من اللازم.")]
     public string Name { get; set; } = string.Empty;
 
-    [MaxLength(200)]
+    [MaxLength(200, ErrorMessage = "اسم المكتب بالعربية طويل أكتر من اللازم.")]
     public string? ArName { get; set; }
 
-    [Required, MaxLength(30)]
+    [Required(ErrorMessage = "كود المكتب مطلوب."), MaxLength(30, ErrorMessage = "كود المكتب طويل أكتر من اللازم.")]
     public string Code { get; set; } = string.Empty;
 
-    [MaxLength(300)]
+    [MaxLength(300, ErrorMessage = "العنوان طويل أكتر من اللازم.")]
     public string? Address { get; set; }
 
-    [MaxLength(100)]
+    [MaxLength(100, ErrorMessage = "اسم المدينة طويل أكتر من اللازم.")]
     public string? City { get; set; }
 
-    [MaxLength(30)]
+    [MaxLength(30, ErrorMessage = "رقم التليفون طويل أكتر من اللازم.")]
     public string? Phone { get; set; }
 
-    [MaxLength(200), EmailAddress]
+    [MaxLength(200, ErrorMessage = "البريد الإلكتروني طويل أكتر من اللازم."), EmailAddress(ErrorMessage = "البريد الإلكتروني ده غير صالح.")]
     public string? Email { get; set; }
 }
 
@@ -65,22 +65,22 @@ public class OfficeLogoFileDto
 /// <summary>Code is immutable once an office exists — it's the tenant key other records link to.</summary>
 public class UpdateOfficeDto
 {
-    [Required, MaxLength(200)]
+    [Required(ErrorMessage = "اسم المكتب مطلوب."), MaxLength(200, ErrorMessage = "اسم المكتب طويل أكتر من اللازم.")]
     public string Name { get; set; } = string.Empty;
 
-    [MaxLength(200)]
+    [MaxLength(200, ErrorMessage = "اسم المكتب بالعربية طويل أكتر من اللازم.")]
     public string? ArName { get; set; }
 
-    [MaxLength(300)]
+    [MaxLength(300, ErrorMessage = "العنوان طويل أكتر من اللازم.")]
     public string? Address { get; set; }
 
-    [MaxLength(100)]
+    [MaxLength(100, ErrorMessage = "اسم المدينة طويل أكتر من اللازم.")]
     public string? City { get; set; }
 
-    [MaxLength(30)]
+    [MaxLength(30, ErrorMessage = "رقم التليفون طويل أكتر من اللازم.")]
     public string? Phone { get; set; }
 
-    [MaxLength(200), EmailAddress]
+    [MaxLength(200, ErrorMessage = "البريد الإلكتروني طويل أكتر من اللازم."), EmailAddress(ErrorMessage = "البريد الإلكتروني ده غير صالح.")]
     public string? Email { get; set; }
 }
 

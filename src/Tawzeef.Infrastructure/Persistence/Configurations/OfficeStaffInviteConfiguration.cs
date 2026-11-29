@@ -11,11 +11,12 @@ public class OfficeStaffInviteConfiguration : IEntityTypeConfiguration<OfficeSta
         b.ToTable("OfficeStaffInvites");
         b.HasKey(x => x.Id);
 
-        b.Property(x => x.MobileNumber).IsRequired().HasMaxLength(30);
         b.Property(x => x.Email).IsRequired().HasMaxLength(200);
         b.Property(x => x.FullName).IsRequired().HasMaxLength(200);
         b.Property(x => x.PermissionCodesCsv).HasMaxLength(2000);
+        b.Property(x => x.InviteToken).IsRequired().HasMaxLength(100);
 
-        b.HasIndex(x => x.MobileNumber);
+        b.HasIndex(x => x.Email);
+        b.HasIndex(x => x.InviteToken).IsUnique();
     }
 }

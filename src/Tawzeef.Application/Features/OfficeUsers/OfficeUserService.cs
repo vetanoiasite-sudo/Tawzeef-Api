@@ -1,4 +1,6 @@
+using System.Security.Cryptography;
 using Microsoft.AspNetCore.Identity;
+using Microsoft.Extensions.Configuration;
 using Tawzeef.Application.Common;
 using Tawzeef.Domain.Common;
 using Tawzeef.Domain.Contracts;
@@ -8,15 +10,28 @@ using Tawzeef.Domain.Identity;
 
 namespace Tawzeef.Application.Features.OfficeUsers;
 
-public class OfficeUserService(IUnitOfWork uow, UserManager<ApplicationUser> userManager) : IOfficeUserService
+public class OfficeUserService(
+    IUnitOfWork uow, UserManager<ApplicationUser> userManager, IEmailSender emailSender, IConfiguration configuration)
+    : IOfficeUserService
 {
+    private const int InviteValidDays = 7;
+
+    private static readonly Dictionary<OfficeRole, string> RoleArabicLabels = new()
+    {
+        [OfficeRole.OfficeAdmin] = "مدير مكتب",
+        [OfficeRole.OfficeStaff] = "موظف مكتب",
+        [OfficeRole.Viewer] = "مشاهد",
+        [OfficeRole.FinanceAccounts] = "حسابات مالية",
+        [OfficeRole.RecruitmentOfficer] = "مسؤول توظيف",
+    };
+
     public async Task<ServiceResult> InviteAsync(
         Guid inviterId, bool inviterIsSuperAdmin, Guid? inviterOfficeId, InviteOfficeStaffDto dto, CancellationToken ct = default)
     {
         Guid officeId;
         if (inviterIsSuperAdmin)
         {
-            if (dto.OfficeId is null) return ServiceResult.Invalid("officeId is required when a SuperAdmin invites.");
+            if (dto.OfficeId is null) return ServiceResult.Invalid("لازم تحدد المكتب لما تبعت دعوة كسوبر أدمن.");
             officeId = dto.OfficeId.Value;
         }
         else
@@ -27,22 +42,18 @@ public class OfficeUserService(IUnitOfWork uow, UserManager<ApplicationUser> use
         }
 
         var office = await uow.Repository<EmploymentOffice>().FindAsync(o => o.Id == officeId && o.Status == OfficeStatus.Active, ct: ct);
-        if (office is null) return ServiceResult.Invalid("Select a valid, active office.");
-
-        var phoneNumber = dto.MobileNumber.Trim();
-        if (await userManager.FindByNameAsync(phoneNumber) is not null)
-            return ServiceResult.Conflict("This mobile number is already registered.");
+        if (office is null) return ServiceResult.Invalid("اختار مكتب فعّال وصالح.");
 
         var email = dto.Email.Trim();
         if (await userManager.FindByEmailAsync(email) is not null)
-            return ServiceResult.Conflict("This email is already registered.");
+            return ServiceResult.Conflict("البريد الإلكتروني ده متسجل بحساب تاني بالفعل.");
 
         var hasPendingInvite = await uow.Repository<OfficeStaffInvite>().AnyAsync(
-            i => i.MobileNumber == phoneNumber && i.AcceptedAt == null, ct);
-        if (hasPendingInvite) return ServiceResult.Conflict("This mobile number already has a pending invite.");
+            i => i.Email == email && i.AcceptedAt == null, ct);
+        if (hasPendingInvite) return ServiceResult.Conflict("فيه دعوة متبعتة للبريد الإلكتروني ده لسه مستنية الرد.");
 
         if (dto.Role.IsFullAccess() && dto.PermissionCodes.Count > 0)
-            return ServiceResult.Invalid("This role holds every permission automatically — don't pass permissionCodes.");
+            return ServiceResult.Invalid("الدور ده بياخد كل الصلاحيات أوتوماتيك — متبعتش صلاحيات إضافية معاه.");
 
         if (!dto.Role.IsFullAccess())
         {
@@ -54,15 +65,28 @@ public class OfficeUserService(IUnitOfWork uow, UserManager<ApplicationUser> use
         {
             Id = Guid.NewGuid(),
             OfficeId = officeId,
-            MobileNumber = phoneNumber,
             Email = email,
             FullName = dto.FullName.Trim(),
             Role = dto.Role,
             PermissionCodesCsv = string.Join(',', dto.PermissionCodes.Distinct()),
             InvitedBy = inviterId,
+            InviteToken = RandomNumberGenerator.GetHexString(48),
+            ExpiresAt = DateTime.UtcNow.AddDays(InviteValidDays),
         };
         await uow.Repository<OfficeStaffInvite>().AddAsync(invite, ct);
         await uow.SaveChangesAsync(ct);
+
+        var frontendBaseUrl = (configuration["App:FrontendBaseUrl"] ?? string.Empty).TrimEnd('/');
+        var acceptLink = $"{frontendBaseUrl}/accept-invite?token={invite.InviteToken}";
+        var roleLabel = RoleArabicLabels.GetValueOrDefault(dto.Role, dto.Role.ToString());
+        var officeName = office.ArName ?? office.Name;
+        await emailSender.SendAsync(
+            email,
+            "تمت دعوتك للانضمام إلى تطوزيف",
+            $"تم دعوتك كـ \"{roleLabel}\" في \"{officeName}\" على منصة تطوزيف.\n\n" +
+            $"لإكمال حسابك وتحديد كلمة المرور الخاصة بك، افتح الرابط التالي:\n{acceptLink}\n\n" +
+            $"هذا الرابط صالح لمدة {InviteValidDays} أيام.",
+            ct);
 
         return ServiceResult.Success();
     }
@@ -100,9 +124,9 @@ public class OfficeUserService(IUnitOfWork uow, UserManager<ApplicationUser> use
         Guid officeId, Guid membershipId, List<string> permissionCodes, CancellationToken ct = default)
     {
         var membership = await uow.Repository<UserOfficeMembership>().FindAsync(m => m.Id == membershipId && m.OfficeId == officeId, ct: ct);
-        if (membership is null) return ServiceResult<OfficeUserDto>.NotFound("Office user not found.");
+        if (membership is null) return ServiceResult<OfficeUserDto>.NotFound("المستخدم ده مش موجود في المكتب.");
         if (membership.Role.IsFullAccess())
-            return ServiceResult<OfficeUserDto>.Invalid("This role already holds every permission automatically — nothing to edit.");
+            return ServiceResult<OfficeUserDto>.Invalid("الدور ده بياخد كل الصلاحيات أوتوماتيك بالفعل — مفيش حاجة تتعدّل.");
 
         var invalid = ValidatePermissionCodes(permissionCodes);
         if (invalid is not null) return ServiceResult<OfficeUserDto>.Invalid(invalid);
@@ -139,10 +163,10 @@ public class OfficeUserService(IUnitOfWork uow, UserManager<ApplicationUser> use
     public async Task<ServiceResult> DeactivateAsync(Guid officeId, Guid actingUserId, Guid membershipId, CancellationToken ct = default)
     {
         var membership = await uow.Repository<UserOfficeMembership>().FindAsync(m => m.Id == membershipId && m.OfficeId == officeId, ct: ct);
-        if (membership is null) return ServiceResult.NotFound("Office user not found.");
+        if (membership is null) return ServiceResult.NotFound("المستخدم ده مش موجود في المكتب.");
 
         if (membership.UserId == actingUserId)
-            return ServiceResult.Invalid("You cannot revoke your own access.");
+            return ServiceResult.Invalid("مينفعش تلغي صلاحيتك إنت نفسك.");
 
         if (membership.Role == OfficeRole.OfficeAdmin)
         {
@@ -151,7 +175,7 @@ public class OfficeUserService(IUnitOfWork uow, UserManager<ApplicationUser> use
                     && m.MembershipStatus == MembershipStatus.Active && m.Id != membershipId,
                 ct);
             if (otherActiveAdmins == 0)
-                return ServiceResult.Invalid("This is the office's only administrator — invite another OfficeAdmin before revoking this one.");
+                return ServiceResult.Invalid("ده آخر مدير في المكتب — ادعي مدير تاني قبل ما تلغي صلاحية ده.");
         }
 
         membership.MembershipStatus = MembershipStatus.Revoked;

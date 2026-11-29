@@ -7,18 +7,16 @@ namespace Tawzeef.Application.Features.OfficeUsers;
 /// OfficeAdmin always invites into their own office regardless of what's sent here.</summary>
 public class InviteOfficeStaffDto
 {
-    [Required, MaxLength(200)]
+    [Required(ErrorMessage = "الاسم الكامل مطلوب."), MaxLength(200, ErrorMessage = "الاسم طويل أكتر من اللازم.")]
     public string FullName { get; set; } = string.Empty;
 
-    [Required, MaxLength(30)]
-    public string MobileNumber { get; set; } = string.Empty;
-
-    /// <summary>Set by the inviter, not the invitee — login is by email for every account now
-    /// (office staff included), and there's no OTP step left to verify an invitee-entered one.</summary>
-    [Required, MaxLength(200), EmailAddress]
+    /// <summary>The invite's one and only identifier — OfficeUserService.InviteAsync emails a
+    /// one-time accept link here. The invitee provides their own mobile number later, at accept
+    /// time (AcceptOfficeInviteDto's doc comment).</summary>
+    [Required(ErrorMessage = "البريد الإلكتروني مطلوب."), MaxLength(200, ErrorMessage = "البريد الإلكتروني طويل أكتر من اللازم."), EmailAddress(ErrorMessage = "البريد الإلكتروني ده غير صالح.")]
     public string Email { get; set; } = string.Empty;
 
-    [Required]
+    [Required(ErrorMessage = "لازم تحدد الدور.")]
     public OfficeRole Role { get; set; }
 
     /// <summary>Only meaningful when Role is OfficeStaff — an OfficeAdmin invite must leave this

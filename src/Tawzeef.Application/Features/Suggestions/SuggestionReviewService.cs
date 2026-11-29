@@ -31,7 +31,7 @@ public class SuggestionReviewService(IUnitOfWork uow, INotificationService notif
     public async Task<ServiceResult<SuggestionDto>> GetByIdAsync(Guid officeId, Guid id, CancellationToken ct = default)
     {
         var suggestion = await uow.Repository<Suggestion>().FindAsync(s => s.Id == id && s.OfficeId == officeId, ct: ct);
-        if (suggestion is null) return ServiceResult<SuggestionDto>.NotFound("Suggestion not found.");
+        if (suggestion is null) return ServiceResult<SuggestionDto>.NotFound("الاقتراح ده مش موجود.");
 
         // Same implicit-transition convention as Complaints: opening a New suggestion is
         // "Office opens it" (WORKFLOWS_AND_STATE_MACHINES.md §10.2).
@@ -48,10 +48,10 @@ public class SuggestionReviewService(IUnitOfWork uow, INotificationService notif
     public async Task<ServiceResult<SuggestionDto>> RespondAsync(Guid officeId, Guid id, string officeNotes, CancellationToken ct = default)
     {
         var suggestion = await uow.Repository<Suggestion>().FindAsync(s => s.Id == id && s.OfficeId == officeId, ct: ct);
-        if (suggestion is null) return ServiceResult<SuggestionDto>.NotFound("Suggestion not found.");
+        if (suggestion is null) return ServiceResult<SuggestionDto>.NotFound("الاقتراح ده مش موجود.");
 
         if (suggestion.Status is not (SuggestionStatus.New or SuggestionStatus.UnderReview))
-            return ServiceResult<SuggestionDto>.Conflict("This suggestion has already been responded to.");
+            return ServiceResult<SuggestionDto>.Conflict("تم الرد على الاقتراح ده بالفعل.");
 
         suggestion.Status = SuggestionStatus.Responded;
         suggestion.OfficeNotes = officeNotes.Trim();

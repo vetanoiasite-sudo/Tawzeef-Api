@@ -34,7 +34,7 @@ public class NotificationService(
     public async Task<ServiceResult> MarkReadAsync(Guid userId, Guid id, CancellationToken ct = default)
     {
         var notification = await uow.Repository<Notification>().FindAsync(n => n.Id == id && n.RecipientUserId == userId, ct: ct);
-        if (notification is null) return ServiceResult.NotFound("Notification not found.");
+        if (notification is null) return ServiceResult.NotFound("الإشعار ده مش موجود.");
 
         if (notification.ReadAt is null)
         {

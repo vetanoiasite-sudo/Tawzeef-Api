@@ -15,11 +15,11 @@ public class JobApplicationService(IUnitOfWork uow, INotificationService notific
     public async Task<ServiceResult<JobApplicationIdDto>> CreateAsync(Guid userId, CreateJobApplicationDto dto, CancellationToken ct = default)
     {
         var profile = await uow.Repository<JobSeekerProfile>().FindAsync(p => p.UserId == userId, ct: ct);
-        if (profile is null) return ServiceResult<JobApplicationIdDto>.NotFound("No job seeker profile for this user.");
+        if (profile is null) return ServiceResult<JobApplicationIdDto>.NotFound("مفيش بروفايل باحث عن عمل مربوط بالمستخدم ده.");
 
         var ad = await uow.Repository<JobAdvertisement>().FindAsync(a => a.Id == dto.JobAdvertisementId, ct: ct);
         if (ad is null || ad.Status != JobAdvertisementStatus.Published)
-            return ServiceResult<JobApplicationIdDto>.NotFound("This advertisement is not available.");
+            return ServiceResult<JobApplicationIdDto>.NotFound("الإعلان ده مش متاح.");
 
         // API_DOCUMENTATION.md §3.8, confirmed §0 item 13, tightened 2026-11-24: a job seeker may
         // only apply through an office that has approved them specifically — no longer "approved
@@ -27,7 +27,7 @@ public class JobApplicationService(IUnitOfWork uow, INotificationService notific
         var officeApplication = await uow.Repository<JobSeekerOfficeApplication>().FindAsync(
             a => a.JobSeekerId == profile.Id && a.OfficeId == ad.OfficeId, ct: ct);
         if (officeApplication is null || officeApplication.ReviewStatus != JobSeekerReviewStatus.Approved)
-            return ServiceResult<JobApplicationIdDto>.Forbidden("Your profile must be approved by this advertisement's office before you can apply.");
+            return ServiceResult<JobApplicationIdDto>.Forbidden("لازم بروفايلك يكون متوافق عليه من مكتب الإعلان ده قبل ما تقدر تقدّم.");
 
         // Added 2026-11-26: once employed (self-reported or office-recorded, through any office)
         // this job seeker is off the market everywhere, not just the office that heard about it —
@@ -35,12 +35,12 @@ public class JobApplicationService(IUnitOfWork uow, INotificationService notific
         var isEmployed = await uow.Repository<JobSeekerOfficeApplication>().AnyAsync(
             a => a.JobSeekerId == profile.Id && a.EmployedAt != null && a.LeftJobAt == null, ct);
         if (isEmployed)
-            return ServiceResult<JobApplicationIdDto>.Forbidden("You are currently marked as employed — you can't apply to a new job until you report leaving your job.");
+            return ServiceResult<JobApplicationIdDto>.Forbidden("إنت مسجل إنك موظف دلوقتي — مينفعش تقدّم على وظيفة جديدة غير لو تبلّغ إنك سبت شغلك.");
 
         var hasActiveApplication = await uow.Repository<JobApplication>().AnyAsync(
             a => a.JobAdvertisementId == ad.Id && a.JobSeekerId == profile.Id && a.WithdrawnAt == null, ct);
         if (hasActiveApplication)
-            return ServiceResult<JobApplicationIdDto>.Conflict("You have already applied to this advertisement.");
+            return ServiceResult<JobApplicationIdDto>.Conflict("إنت قدّمت على الإعلان ده قبل كده.");
 
         // The ad's own office administers this application — DATABASE_DOCUMENTATION.md §6. Always
         // the same office that just approved this job seeker above (tightened 2026-11-24).
@@ -71,7 +71,7 @@ public class JobApplicationService(IUnitOfWork uow, INotificationService notific
         Guid userId, JobApplicationQueryDto query, CancellationToken ct = default)
     {
         var profile = await uow.Repository<JobSeekerProfile>().FindAsync(p => p.UserId == userId, ct: ct);
-        if (profile is null) return ServiceResult<PagedResult<MyApplicationListItemDto>>.NotFound("No job seeker profile for this user.");
+        if (profile is null) return ServiceResult<PagedResult<MyApplicationListItemDto>>.NotFound("مفيش بروفايل باحث عن عمل مربوط بالمستخدم ده.");
 
         var pageIndex = Math.Max(query.PageIndex, 0);
         var pageSize = query.PageSize is > 0 and <= 100 ? query.PageSize : 20;
@@ -113,11 +113,11 @@ public class JobApplicationService(IUnitOfWork uow, INotificationService notific
     public async Task<ServiceResult> WithdrawAsync(Guid userId, Guid id, CancellationToken ct = default)
     {
         var profile = await uow.Repository<JobSeekerProfile>().FindAsync(p => p.UserId == userId, ct: ct);
-        if (profile is null) return ServiceResult.NotFound("No job seeker profile for this user.");
+        if (profile is null) return ServiceResult.NotFound("مفيش بروفايل باحث عن عمل مربوط بالمستخدم ده.");
 
         var application = await uow.Repository<JobApplication>().FindAsync(a => a.Id == id && a.JobSeekerId == profile.Id, ct: ct);
-        if (application is null) return ServiceResult.NotFound("Application not found.");
-        if (application.WithdrawnAt is not null) return ServiceResult.Conflict("This application has already been withdrawn.");
+        if (application is null) return ServiceResult.NotFound("طلب التقديم ده مش موجود.");
+        if (application.WithdrawnAt is not null) return ServiceResult.Conflict("طلب التقديم ده اتسحب بالفعل.");
 
         application.WithdrawnAt = DateTime.UtcNow;
         uow.Repository<JobApplication>().Update(application);

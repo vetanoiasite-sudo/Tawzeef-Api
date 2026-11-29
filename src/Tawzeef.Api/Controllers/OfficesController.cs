@@ -118,7 +118,7 @@ public class OfficesController(IOfficeService service, ICurrentUser currentUser)
     public async Task<IActionResult> UploadLogo(Guid id, IFormFile file, CancellationToken ct)
     {
         if (file is null || file.Length == 0)
-            return BadRequest(new { message = "A file is required." });
+            return BadRequest(new { message = "الملف مطلوب." });
 
         await using var stream = file.OpenReadStream();
         return Respond(await service.UploadLogoAsync(id, stream, file.FileName, file.ContentType, file.Length, ct));

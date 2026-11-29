@@ -13,5 +13,8 @@ public class ApplicationUserConfiguration : IEntityTypeConfiguration<Application
         // Confirmed login identifier (RBAC_PERMISSIONS.md §0 item 10). IdentityUser has no
         // NormalizedPhoneNumber counterpart, so PhoneNumber itself carries the unique constraint.
         b.HasIndex(x => x.PhoneNumber).IsUnique();
+
+        b.Property(x => x.PhotoOriginalFileName).HasMaxLength(260);
+        b.Property(x => x.PhotoContentType).HasMaxLength(100);
     }
 }

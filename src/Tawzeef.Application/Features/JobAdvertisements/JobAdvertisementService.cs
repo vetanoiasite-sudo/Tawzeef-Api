@@ -15,7 +15,7 @@ public class JobAdvertisementService(IUnitOfWork uow, INotificationService notif
         Guid userId, JobAdvertisementQueryDto query, CancellationToken ct = default)
     {
         var employer = await uow.Repository<Employer>().FindAsync(e => e.UserId == userId, ct: ct);
-        if (employer is null) return ServiceResult<PagedResult<JobAdvertisementListItemDto>>.NotFound("No employer account for this user.");
+        if (employer is null) return ServiceResult<PagedResult<JobAdvertisementListItemDto>>.NotFound("مفيش حساب صاحب عمل مربوط بالمستخدم ده.");
 
         var pageIndex = Math.Max(query.PageIndex, 0);
         var pageSize = query.PageSize is > 0 and <= 100 ? query.PageSize : 20;
@@ -58,7 +58,7 @@ public class JobAdvertisementService(IUnitOfWork uow, INotificationService notif
     public async Task<ServiceResult<JobAdvertisementDto>> CreateAsync(Guid userId, CreateJobAdvertisementDto dto, CancellationToken ct = default)
     {
         var employer = await uow.Repository<Employer>().FindAsync(e => e.UserId == userId, ct: ct);
-        if (employer is null) return ServiceResult<JobAdvertisementDto>.NotFound("No employer account for this user.");
+        if (employer is null) return ServiceResult<JobAdvertisementDto>.NotFound("مفيش حساب صاحب عمل مربوط بالمستخدم ده.");
 
         // Can't even start a draft ad until the employer has at least applied to the specific
         // office it would post through (confirmed 2026-11-24: an employer may be approved at
@@ -84,7 +84,7 @@ public class JobAdvertisementService(IUnitOfWork uow, INotificationService notif
 
         // API_DOCUMENTATION.md §3.6: edit is allowed on Draft, Rejected, or a live Published ad.
         if (ad!.Status is not (JobAdvertisementStatus.Draft or JobAdvertisementStatus.Rejected or JobAdvertisementStatus.Published))
-            return ServiceResult<JobAdvertisementDto>.Conflict("This advertisement cannot be edited in its current state.");
+            return ServiceResult<JobAdvertisementDto>.Conflict("الإعلان ده مينفعش يتعدّل في حالته الحالية.");
 
         ad.ApplyFrom(dto);
 
@@ -115,13 +115,13 @@ public class JobAdvertisementService(IUnitOfWork uow, INotificationService notif
     public async Task<ServiceResult<JobAdvertisementDto>> SubmitForReviewAsync(Guid userId, Guid id, CancellationToken ct = default)
     {
         var employer = await uow.Repository<Employer>().FindAsync(e => e.UserId == userId, ct: ct);
-        if (employer is null) return ServiceResult<JobAdvertisementDto>.NotFound("No employer account for this user.");
+        if (employer is null) return ServiceResult<JobAdvertisementDto>.NotFound("مفيش حساب صاحب عمل مربوط بالمستخدم ده.");
 
         var ad = await uow.Repository<JobAdvertisement>().FindAsync(a => a.Id == id && a.EmployerId == employer.Id, ct: ct);
-        if (ad is null) return ServiceResult<JobAdvertisementDto>.NotFound("Advertisement not found.");
+        if (ad is null) return ServiceResult<JobAdvertisementDto>.NotFound("الإعلان ده مش موجود.");
 
         if (ad.Status != JobAdvertisementStatus.Draft)
-            return ServiceResult<JobAdvertisementDto>.Conflict("Only a draft advertisement can be submitted.");
+            return ServiceResult<JobAdvertisementDto>.Conflict("التقديم للمراجعة بيكون بس للإعلان اللي لسه مسودة.");
 
         // WORKFLOWS_AND_STATE_MACHINES.md §5 transition table row 1 — checked against this specific
         // ad's own office (confirmed 2026-11-24: an employer may be Approved at one office and not
@@ -131,7 +131,7 @@ public class JobAdvertisementService(IUnitOfWork uow, INotificationService notif
         if (officeApplication is null
             || officeApplication.VerificationStatus != EmployerVerificationStatus.Approved
             || officeApplication.CooperationStatus != EmployerCooperationStatus.Active)
-            return ServiceResult<JobAdvertisementDto>.Forbidden("Your company must be approved and cooperation must be active before posting advertisements.");
+            return ServiceResult<JobAdvertisementDto>.Forbidden("لازم شركتك تكون متوافق عليها والتعاون شغال قبل ما تنشر إعلانات.");
 
         ad.Status = JobAdvertisementStatus.SubmittedForReview;
         ad.SubmittedAt = DateTime.UtcNow;
@@ -152,7 +152,7 @@ public class JobAdvertisementService(IUnitOfWork uow, INotificationService notif
         if (error is not null) return ServiceResult<JobAdvertisementDto>.NotFound(error);
 
         if (ad!.Status != JobAdvertisementStatus.Published)
-            return ServiceResult<JobAdvertisementDto>.Conflict("Only a published advertisement can be closed.");
+            return ServiceResult<JobAdvertisementDto>.Conflict("الإغلاق بيكون بس للإعلان المنشور.");
 
         ad.Status = JobAdvertisementStatus.Closed;
         ad.ClosedAt = DateTime.UtcNow;
@@ -171,7 +171,7 @@ public class JobAdvertisementService(IUnitOfWork uow, INotificationService notif
         // pre-filled from the expired one, never an update to it — a fresh payment follows the
         // normal submit -> approve -> payment flow on this new row.
         if (ad!.Status != JobAdvertisementStatus.Expired)
-            return ServiceResult<JobAdvertisementDto>.Conflict("Only an expired advertisement can be renewed.");
+            return ServiceResult<JobAdvertisementDto>.Conflict("التجديد بيكون بس للإعلان المنتهي.");
 
         var renewed = new JobAdvertisement
         {

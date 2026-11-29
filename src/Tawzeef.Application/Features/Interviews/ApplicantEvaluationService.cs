@@ -21,13 +21,13 @@ public class ApplicantEvaluationService(IUnitOfWork uow) : IApplicantEvaluationS
         Guid userId, Guid applicationId, CreateApplicantEvaluationDto dto, CancellationToken ct = default)
     {
         var employer = await uow.Repository<Employer>().FindAsync(e => e.UserId == userId, ct: ct);
-        if (employer is null) return ServiceResult<ApplicantEvaluationDto>.NotFound("No employer account for this user.");
+        if (employer is null) return ServiceResult<ApplicantEvaluationDto>.NotFound("مفيش حساب صاحب عمل مربوط بالمستخدم ده.");
 
         var application = await uow.Repository<JobApplication>().GetByIdAsync(applicationId, ct);
-        if (application is null) return ServiceResult<ApplicantEvaluationDto>.NotFound("Application not found.");
+        if (application is null) return ServiceResult<ApplicantEvaluationDto>.NotFound("طلب التقديم ده مش موجود.");
 
         var ownsAd = await uow.Repository<JobAdvertisement>().AnyAsync(a => a.Id == application.JobAdvertisementId && a.EmployerId == employer.Id, ct);
-        if (!ownsAd) return ServiceResult<ApplicantEvaluationDto>.NotFound("Application not found.");
+        if (!ownsAd) return ServiceResult<ApplicantEvaluationDto>.NotFound("طلب التقديم ده مش موجود.");
 
         var existing = await uow.Repository<ApplicantEvaluationReport>().FindAsync(r => r.JobApplicationId == applicationId && r.IsActive, ct: ct);
         if (existing is not null)
@@ -65,7 +65,7 @@ public class ApplicantEvaluationService(IUnitOfWork uow) : IApplicantEvaluationS
     public async Task<ServiceResult<ApplicantEvaluationDto>> GetAsync(Guid userId, Guid? officeId, Guid applicationId, CancellationToken ct = default)
     {
         var application = await uow.Repository<JobApplication>().GetByIdAsync(applicationId, ct);
-        if (application is null) return ServiceResult<ApplicantEvaluationDto>.NotFound("Application not found.");
+        if (application is null) return ServiceResult<ApplicantEvaluationDto>.NotFound("طلب التقديم ده مش موجود.");
 
         bool allowed;
         if (officeId.HasValue)
@@ -78,10 +78,10 @@ public class ApplicantEvaluationService(IUnitOfWork uow) : IApplicantEvaluationS
             allowed = employer is not null && await uow.Repository<JobAdvertisement>().AnyAsync(
                 a => a.Id == application.JobAdvertisementId && a.EmployerId == employer.Id, ct);
         }
-        if (!allowed) return ServiceResult<ApplicantEvaluationDto>.NotFound("Application not found.");
+        if (!allowed) return ServiceResult<ApplicantEvaluationDto>.NotFound("طلب التقديم ده مش موجود.");
 
         var report = await uow.Repository<ApplicantEvaluationReport>().FindAsync(r => r.JobApplicationId == applicationId && r.IsActive, ct: ct);
-        if (report is null) return ServiceResult<ApplicantEvaluationDto>.NotFound("No evaluation exists for this application.");
+        if (report is null) return ServiceResult<ApplicantEvaluationDto>.NotFound("مفيش تقييم مكتوب لطلب التقديم ده.");
 
         return ServiceResult<ApplicantEvaluationDto>.Success(ToDto(report));
     }

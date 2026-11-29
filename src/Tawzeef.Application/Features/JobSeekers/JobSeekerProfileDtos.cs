@@ -73,29 +73,29 @@ public class JobSeekerProfileDto
 /// FullName/MobileNumber come from registration and change there, not here.</summary>
 public class UpdateJobSeekerProfileDto
 {
-    [MaxLength(200), EmailAddress]
+    [MaxLength(200, ErrorMessage = "البريد الإلكتروني طويل أكتر من اللازم."), EmailAddress(ErrorMessage = "البريد الإلكتروني ده غير صالح.")]
     public string? Email { get; set; }
 
-    [MaxLength(300)]
+    [MaxLength(300, ErrorMessage = "العنوان طويل أكتر من اللازم.")]
     public string? Address { get; set; }
 
-    [MaxLength(100)]
+    [MaxLength(100, ErrorMessage = "اسم المدينة طويل أكتر من اللازم.")]
     public string? City { get; set; }
 
     public DateOnly? DateOfBirth { get; set; }
 
-    [MaxLength(200)]
+    [MaxLength(200, ErrorMessage = "المؤهل الدراسي طويل أكتر من اللازم.")]
     public string? Education { get; set; }
 
     public byte? YearsOfExperience { get; set; }
 
-    [MaxLength(1000)]
+    [MaxLength(1000, ErrorMessage = "المهارات طويلة أكتر من اللازم.")]
     public string? Skills { get; set; }
 
-    [MaxLength(2000)]
+    [MaxLength(2000, ErrorMessage = "الملخص المهني طويل أكتر من اللازم.")]
     public string? CareerSummary { get; set; }
 
-    [MaxLength(150)]
+    [MaxLength(150, ErrorMessage = "المسمى الوظيفي طويل أكتر من اللازم.")]
     public string? JobTitle { get; set; }
 }
 

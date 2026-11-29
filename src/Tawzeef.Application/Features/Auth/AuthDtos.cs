@@ -5,7 +5,7 @@ namespace Tawzeef.Application.Features.Auth;
 
 public class RequestOtpDto
 {
-    [Required, MaxLength(30)]
+    [Required(ErrorMessage = "رقم الهاتف مطلوب."), MaxLength(30, ErrorMessage = "رقم الهاتف طويل أكتر من اللازم.")]
     public string PhoneNumber { get; set; } = string.Empty;
 
     public OtpPurpose Purpose { get; set; } = OtpPurpose.Registration;
@@ -13,10 +13,10 @@ public class RequestOtpDto
 
 public class VerifyOtpDto
 {
-    [Required, MaxLength(30)]
+    [Required(ErrorMessage = "رقم الهاتف مطلوب."), MaxLength(30, ErrorMessage = "رقم الهاتف طويل أكتر من اللازم.")]
     public string PhoneNumber { get; set; } = string.Empty;
 
-    [Required, MaxLength(10)]
+    [Required(ErrorMessage = "كود التحقق مطلوب."), MaxLength(10, ErrorMessage = "كود التحقق طويل أكتر من اللازم.")]
     public string Code { get; set; } = string.Empty;
 
     public OtpPurpose Purpose { get; set; } = OtpPurpose.Registration;
@@ -31,7 +31,7 @@ public class OtpVerifiedDto
 /// before the account is created (RegisterJobSeekerDto.OtpToken's doc comment).</summary>
 public class RequestEmailOtpDto
 {
-    [Required, MaxLength(200), EmailAddress]
+    [Required(ErrorMessage = "البريد الإلكتروني مطلوب."), MaxLength(200, ErrorMessage = "البريد الإلكتروني طويل أكتر من اللازم."), EmailAddress(ErrorMessage = "البريد الإلكتروني ده غير صالح.")]
     public string Email { get; set; } = string.Empty;
 
     public OtpPurpose Purpose { get; set; } = OtpPurpose.Registration;
@@ -39,10 +39,10 @@ public class RequestEmailOtpDto
 
 public class VerifyEmailOtpDto
 {
-    [Required, MaxLength(200), EmailAddress]
+    [Required(ErrorMessage = "البريد الإلكتروني مطلوب."), MaxLength(200, ErrorMessage = "البريد الإلكتروني طويل أكتر من اللازم."), EmailAddress(ErrorMessage = "البريد الإلكتروني ده غير صالح.")]
     public string Email { get; set; } = string.Empty;
 
-    [Required, MaxLength(10)]
+    [Required(ErrorMessage = "كود التحقق مطلوب."), MaxLength(10, ErrorMessage = "كود التحقق طويل أكتر من اللازم.")]
     public string Code { get; set; } = string.Empty;
 
     public OtpPurpose Purpose { get; set; } = OtpPurpose.Registration;
@@ -57,41 +57,41 @@ public class VerifyEmailOtpDto
 /// UserManager's own GeneratePasswordResetTokenAsync/ResetPasswordAsync aren't available.</summary>
 public class ResetPasswordDto
 {
-    [Required, MaxLength(200), EmailAddress]
+    [Required(ErrorMessage = "البريد الإلكتروني مطلوب."), MaxLength(200, ErrorMessage = "البريد الإلكتروني طويل أكتر من اللازم."), EmailAddress(ErrorMessage = "البريد الإلكتروني ده غير صالح.")]
     public string Email { get; set; } = string.Empty;
 
-    [Required]
+    [Required(ErrorMessage = "كود تأكيد الإيميل ناقص.")]
     public string OtpToken { get; set; } = string.Empty;
 
-    [Required, MinLength(8)]
+    [Required(ErrorMessage = "كلمة المرور الجديدة مطلوبة."), MinLength(8, ErrorMessage = "كلمة المرور لازم تكون 8 حروف/أرقام على الأقل.")]
     public string NewPassword { get; set; } = string.Empty;
 }
 
 public class RegisterJobSeekerDto
 {
-    [Required, MaxLength(200)]
+    [Required(ErrorMessage = "الاسم الكامل مطلوب."), MaxLength(200, ErrorMessage = "الاسم طويل أكتر من اللازم.")]
     public string FullName { get; set; } = string.Empty;
 
     /// <summary>Egyptian national ID — exactly 14 digits, unique per job seeker (added 2026-11-23
     /// on explicit product request: a job seeker must not be able to register with the same name
     /// as another's company/identity with nothing distinguishing the two records).</summary>
-    [Required, RegularExpression(@"^\d{14}$", ErrorMessage = "National ID must be exactly 14 digits.")]
+    [Required(ErrorMessage = "الرقم القومي مطلوب."), RegularExpression(@"^\d{14}$", ErrorMessage = "الرقم القومي لازم يكون 14 رقم بالظبط.")]
     public string NationalId { get; set; } = string.Empty;
 
-    [Required, MaxLength(30)]
+    [Required(ErrorMessage = "رقم الموبايل مطلوب."), MaxLength(30, ErrorMessage = "رقم الموبايل طويل أكتر من اللازم.")]
     public string MobileNumber { get; set; } = string.Empty;
 
     /// <summary>Login is by email for every account now (temporary product decision — see
     /// LoginDto's doc comment). MobileNumber is still collected but never phone-verified.</summary>
-    [Required, MaxLength(200), EmailAddress]
+    [Required(ErrorMessage = "البريد الإلكتروني مطلوب."), MaxLength(200, ErrorMessage = "البريد الإلكتروني طويل أكتر من اللازم."), EmailAddress(ErrorMessage = "البريد الإلكتروني ده غير صالح.")]
     public string Email { get; set; } = string.Empty;
 
     /// <summary>The opaque token VerifyEmailOtpAsync returned for this same Email — proves the
     /// email was actually verified before the account gets created (added 2026-11-23).</summary>
-    [Required]
+    [Required(ErrorMessage = "كود تأكيد الإيميل ناقص.")]
     public string OtpToken { get; set; } = string.Empty;
 
-    [Required, MinLength(8)]
+    [Required(ErrorMessage = "كلمة المرور مطلوبة."), MinLength(8, ErrorMessage = "كلمة المرور لازم تكون 8 حروف/أرقام على الأقل.")]
     public string Password { get; set; } = string.Empty;
 
     /// <summary>At least one office, or AllOffices — confirmed 2026-11-24: a job seeker may submit
@@ -105,27 +105,27 @@ public class RegisterJobSeekerDto
 
 public class RegisterEmployerDto
 {
-    [Required, MaxLength(200)]
+    [Required(ErrorMessage = "اسم ممثل الشركة مطلوب."), MaxLength(200, ErrorMessage = "الاسم طويل أكتر من اللازم.")]
     public string RepresentativeName { get; set; } = string.Empty;
 
-    [Required, MaxLength(30)]
+    [Required(ErrorMessage = "رقم الموبايل مطلوب."), MaxLength(30, ErrorMessage = "رقم الموبايل طويل أكتر من اللازم.")]
     public string MobileNumber { get; set; } = string.Empty;
 
     /// <summary>Required — same reasoning as RegisterJobSeekerDto.Email.</summary>
-    [Required, MaxLength(200), EmailAddress]
+    [Required(ErrorMessage = "البريد الإلكتروني مطلوب."), MaxLength(200, ErrorMessage = "البريد الإلكتروني طويل أكتر من اللازم."), EmailAddress(ErrorMessage = "البريد الإلكتروني ده غير صالح.")]
     public string Email { get; set; } = string.Empty;
 
     /// <summary>Same as RegisterJobSeekerDto.OtpToken — proves this Email was verified.</summary>
-    [Required]
+    [Required(ErrorMessage = "كود تأكيد الإيميل ناقص.")]
     public string OtpToken { get; set; } = string.Empty;
 
-    [Required, MinLength(8)]
+    [Required(ErrorMessage = "كلمة المرور مطلوبة."), MinLength(8, ErrorMessage = "كلمة المرور لازم تكون 8 حروف/أرقام على الأقل.")]
     public string Password { get; set; } = string.Empty;
 
-    [Required, MaxLength(250)]
+    [Required(ErrorMessage = "الاسم القانوني للشركة مطلوب."), MaxLength(250, ErrorMessage = "الاسم طويل أكتر من اللازم.")]
     public string LegalName { get; set; } = string.Empty;
 
-    [Required, MaxLength(250)]
+    [Required(ErrorMessage = "اسم الشركة مطلوب."), MaxLength(250, ErrorMessage = "الاسم طويل أكتر من اللازم.")]
     public string DisplayName { get; set; } = string.Empty;
 
     /// <summary>At least one office, or AllOffices — same reasoning as RegisterJobSeekerDto's own
@@ -136,16 +136,18 @@ public class RegisterEmployerDto
     public bool AllOffices { get; set; }
 }
 
-/// <summary>The invitee sets their own password here — the inviting OfficeAdmin/SuperAdmin never
-/// sets or sees it (OfficeStaffInvite doc comment). No OTP step (removed 2026-11-23, temporary —
-/// see OfficeStaffInvite's doc comment): MobileNumber alone identifies which pending invite this
-/// is accepting, matching the invite the inviter created.</summary>
+/// <summary>Confirmed 2026-11-29, revised same day: email + password only, no phone number
+/// collected anywhere in this flow — InviteToken (from the emailed accept link) identifies which
+/// invite this is, and the invitee sets their own Password here, which the inviting
+/// OfficeAdmin/SuperAdmin never sees (OfficeStaffInvite doc comment). AuthService.AcceptStaffInviteAsync
+/// uses the invite's own Email as both ApplicationUser.Email and UserName (PhoneNumber stays null
+/// — IdentityUser.PhoneNumber is nullable, login was already by email for every account type).</summary>
 public class AcceptOfficeInviteDto
 {
-    [Required, MaxLength(30)]
-    public string MobileNumber { get; set; } = string.Empty;
+    [Required(ErrorMessage = "لينك الدعوة ناقص.")]
+    public string InviteToken { get; set; } = string.Empty;
 
-    [Required, MinLength(8)]
+    [Required(ErrorMessage = "كلمة المرور مطلوبة."), MinLength(8, ErrorMessage = "كلمة المرور لازم تكون 8 حروف/أرقام على الأقل.")]
     public string Password { get; set; } = string.Empty;
 }
 
@@ -156,10 +158,10 @@ public class AcceptOfficeInviteDto
 /// office-staff invite, seed-superadmin) specifically so this holds with no exceptions.</summary>
 public class LoginDto
 {
-    [Required]
+    [Required(ErrorMessage = "البريد الإلكتروني مطلوب.")]
     public string Identifier { get; set; } = string.Empty;
 
-    [Required]
+    [Required(ErrorMessage = "كلمة المرور مطلوبة.")]
     public string Password { get; set; } = string.Empty;
 }
 

@@ -7,7 +7,7 @@ public class CreateInterviewDto
 {
     public DateTime? ScheduledAt { get; set; }
 
-    [MaxLength(500)]
+    [MaxLength(500, ErrorMessage = "تفاصيل المكان أو الاجتماع طويلة أكتر من اللازم.")]
     public string? LocationOrMeetingDetails { get; set; }
 }
 
@@ -15,7 +15,7 @@ public class UpdateInterviewDto
 {
     public DateTime? ScheduledAt { get; set; }
 
-    [MaxLength(500)]
+    [MaxLength(500, ErrorMessage = "تفاصيل المكان أو الاجتماع طويلة أكتر من اللازم.")]
     public string? LocationOrMeetingDetails { get; set; }
 
     /// <summary>Null keeps the current status (a plain reschedule); otherwise must be one of the
@@ -33,25 +33,25 @@ public class InterviewDto
 
 public class CreateInterviewReportDto
 {
-    [Required]
+    [Required(ErrorMessage = "لازم تحدد الحضور.")]
     public AttendanceResult Attendance { get; set; }
 
-    [MaxLength(100)]
+    [MaxLength(100, ErrorMessage = "نتيجة المقابلة طويلة أكتر من اللازم.")]
     public string? InterviewResult { get; set; }
 
-    [MaxLength(2000)]
+    [MaxLength(2000, ErrorMessage = "تقييم صاحب العمل طويل أكتر من اللازم.")]
     public string? EmployerEvaluation { get; set; }
 
-    [MaxLength(1000)]
+    [MaxLength(1000, ErrorMessage = "نقاط القوة طويلة أكتر من اللازم.")]
     public string? Strengths { get; set; }
 
-    [MaxLength(1000)]
+    [MaxLength(1000, ErrorMessage = "الملاحظات على المرشح طويلة أكتر من اللازم.")]
     public string? Concerns { get; set; }
 
-    [MaxLength(1000)]
+    [MaxLength(1000, ErrorMessage = "التوصية طويلة أكتر من اللازم.")]
     public string? Recommendation { get; set; }
 
-    [MaxLength(2000)]
+    [MaxLength(2000, ErrorMessage = "الملاحظات طويلة أكتر من اللازم.")]
     public string? Notes { get; set; }
 }
 

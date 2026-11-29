@@ -264,10 +264,10 @@ public class EmployerProfileService(
     {
         var cooperatingEmployerIds = await GetCooperatingEmployerIdsAsync(ct);
         if (!cooperatingEmployerIds.Contains(id))
-            return ServiceResult<PublicEmployerDetailDto>.NotFound("Company not found.");
+            return ServiceResult<PublicEmployerDetailDto>.NotFound("الشركة دي مش موجودة.");
 
         var employer = await uow.Repository<Employer>().FindAsync(e => e.Id == id, ct: ct);
-        if (employer is null) return ServiceResult<PublicEmployerDetailDto>.NotFound("Company not found.");
+        if (employer is null) return ServiceResult<PublicEmployerDetailDto>.NotFound("الشركة دي مش موجودة.");
 
         return ServiceResult<PublicEmployerDetailDto>.Success(new PublicEmployerDetailDto
         {

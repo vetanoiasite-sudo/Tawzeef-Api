@@ -37,6 +37,7 @@ public static class ApplicationDI
         services.AddScoped<IComplaintService, ComplaintService>();
         services.AddScoped<IComplaintReviewService, ComplaintReviewService>();
         services.AddScoped<IOfficeUserService, OfficeUserService>();
+        services.AddScoped<IOfficeUserProfileService, OfficeUserProfileService>();
         services.AddScoped<IJobAdvertisementService, JobAdvertisementService>();
         services.AddScoped<IJobAdvertisementReviewService, JobAdvertisementReviewService>();
         services.AddScoped<IJobAdvertisementPackageService, JobAdvertisementPackageService>();

@@ -68,7 +68,7 @@ public class AccountsService(IUnitOfWork uow, IFileStorage fileStorage) : IAccou
         Guid officeId, Guid paymentId, CancellationToken ct = default)
     {
         var payment = await uow.Repository<AdvertisementPayment>().FindAsync(p => p.Id == paymentId && p.OfficeId == officeId, ct: ct);
-        if (payment is null) return ServiceResult<AccountsReceiptFileDto>.NotFound("Payment not found.");
+        if (payment is null) return ServiceResult<AccountsReceiptFileDto>.NotFound("الدفعة دي مش موجودة.");
 
         var content = await fileStorage.OpenReadAsync(payment.ReceiptStorageKey, ct);
         return ServiceResult<AccountsReceiptFileDto>.Success(new AccountsReceiptFileDto

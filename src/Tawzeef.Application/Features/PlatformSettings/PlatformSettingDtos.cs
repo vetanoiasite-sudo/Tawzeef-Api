@@ -12,6 +12,6 @@ public class PlatformSettingDto
 
 public class UpdatePlatformSettingDto
 {
-    [Required, MaxLength(500)]
+    [Required(ErrorMessage = "القيمة مطلوبة."), MaxLength(500, ErrorMessage = "القيمة طويلة أكتر من اللازم.")]
     public string Value { get; set; } = string.Empty;
 }

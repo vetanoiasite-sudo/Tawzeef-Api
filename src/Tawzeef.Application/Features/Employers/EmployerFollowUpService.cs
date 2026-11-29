@@ -13,17 +13,17 @@ public class EmployerFollowUpService(IUnitOfWork uow) : IEmployerFollowUpService
         Guid userId, Guid reportId, RespondEmployerHiringFollowUpDto dto, CancellationToken ct = default)
     {
         var employer = await uow.Repository<Employer>().FindAsync(e => e.UserId == userId, ct: ct);
-        if (employer is null) return ServiceResult.NotFound("No employer account for this user.");
+        if (employer is null) return ServiceResult.NotFound("مفيش حساب صاحب عمل مربوط بالمستخدم ده.");
 
         var report = await uow.Repository<HiringFollowUpReport>().FindAsync(r => r.Id == reportId && r.IsActive, ct: ct);
-        if (report is null || report.JobApplicationId is null) return ServiceResult.NotFound("Follow-up report not found.");
+        if (report is null || report.JobApplicationId is null) return ServiceResult.NotFound("تقرير المتابعة ده مش موجود.");
 
         var application = await uow.Repository<JobApplication>().FindAsync(a => a.Id == report.JobApplicationId.Value, ct: ct);
-        if (application is null) return ServiceResult.NotFound("Follow-up report not found.");
+        if (application is null) return ServiceResult.NotFound("تقرير المتابعة ده مش موجود.");
 
         var ad = await uow.Repository<JobAdvertisement>().FindAsync(
             a => a.Id == application.JobAdvertisementId && a.EmployerId == employer.Id, ct: ct);
-        if (ad is null) return ServiceResult.NotFound("Follow-up report not found.");
+        if (ad is null) return ServiceResult.NotFound("تقرير المتابعة ده مش موجود.");
 
         report.EmployerSatisfied = dto.Satisfied;
         report.EmployerNotes = dto.Notes?.Trim();

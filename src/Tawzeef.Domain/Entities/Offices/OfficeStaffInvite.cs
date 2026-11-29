@@ -7,20 +7,28 @@ namespace Tawzeef.Domain.Entities.Offices;
 /// OfficeAdmin invites the rest. The invitee sets their own password on accept
 /// (AuthService.AcceptStaffInviteAsync) and the real ApplicationUser/UserOfficeMembership rows are
 /// created then, never here. Nobody but the invitee ever sets or sees their password.
-/// <para>OTP phone verification was removed from this flow 2026-11-23 — a temporary product
-/// decision, not a redesign (OtpPurpose.StaffInvite and the whole OTP request/verify endpoint
-/// pair are untouched and still work, just unused here for now — see LoginDto's doc comment for
-/// the matching login-side change). Email is required here (set by the inviter, not the invitee)
-/// because login is by email for every account now, office staff included.</para></summary>
+/// <para>Confirmed 2026-11-29, revised same day: the invite is identified by
+/// <see cref="InviteToken"/>, emailed to the invitee as a one-time accept link
+/// (OfficeUserService.InviteAsync) — not by mobile number. No phone number is collected anywhere
+/// in this flow; Email doubles as both the notification target and the account's own login
+/// username (AuthService.AcceptStaffInviteAsync sets ApplicationUser.UserName = Email,
+/// PhoneNumber stays null — login was already by email for every account type).</para></summary>
 public class OfficeStaffInvite : IEntity
 {
     public Guid Id { get; set; }
 
     public Guid OfficeId { get; set; }
-    public string MobileNumber { get; set; } = string.Empty;
     public string Email { get; set; } = string.Empty;
     public string FullName { get; set; } = string.Empty;
     public OfficeRole Role { get; set; }
+
+    /// <summary>A long random, URL-safe secret — the only thing that identifies this invite from
+    /// the accept-invite link. Never guessable, never reused.</summary>
+    public string InviteToken { get; set; } = string.Empty;
+
+    /// <summary>One-time link, so it doesn't stay valid forever — 7 days from creation
+    /// (OfficeUserService.InviteAsync).</summary>
+    public DateTime ExpiresAt { get; set; }
 
     /// <summary>Comma-separated PermissionCatalogue codes — only meaningful for OfficeStaff;
     /// empty for OfficeAdmin, who holds every permission automatically.</summary>

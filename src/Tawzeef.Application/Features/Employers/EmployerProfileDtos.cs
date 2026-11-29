@@ -88,24 +88,24 @@ public class EmployerProfileDto
 /// registration and change there, not here (same exclusion rule as JobSeeker's FullName/MobileNumber).</summary>
 public class UpdateEmployerProfileDto
 {
-    [MaxLength(200)]
+    [MaxLength(200, ErrorMessage = "النشاط التجاري طويل أكتر من اللازم.")]
     public string? BusinessActivity { get; set; }
 
-    [MaxLength(300)]
+    [MaxLength(300, ErrorMessage = "العنوان طويل أكتر من اللازم.")]
     public string? Address { get; set; }
 
-    [MaxLength(100)]
+    [MaxLength(100, ErrorMessage = "اسم المدينة طويل أكتر من اللازم.")]
     public string? City { get; set; }
 
-    [MaxLength(200), EmailAddress]
+    [MaxLength(200, ErrorMessage = "البريد الإلكتروني طويل أكتر من اللازم."), EmailAddress(ErrorMessage = "البريد الإلكتروني ده غير صالح.")]
     public string? CompanyEmail { get; set; }
 
-    [MaxLength(30)]
+    [MaxLength(30, ErrorMessage = "رقم التليفون طويل أكتر من اللازم.")]
     public string? CompanyPhone { get; set; }
 
-    [MaxLength(200)]
+    [MaxLength(200, ErrorMessage = "الاسم طويل أكتر من اللازم.")]
     public string? RepresentativeName { get; set; }
 
-    [MaxLength(100)]
+    [MaxLength(100, ErrorMessage = "المنصب الوظيفي طويل أكتر من اللازم.")]
     public string? RepresentativeRole { get; set; }
 }

@@ -5,10 +5,10 @@ namespace Tawzeef.Application.Features.Interviews;
 
 public class CreateApplicantEvaluationDto
 {
-    [Required]
+    [Required(ErrorMessage = "نتيجة التقييم مطلوبة.")]
     public ApplicantEvaluationOutcome Outcome { get; set; }
 
-    [MaxLength(2000)]
+    [MaxLength(2000, ErrorMessage = "الملاحظات طويلة أكتر من اللازم.")]
     public string? Notes { get; set; }
 }
 

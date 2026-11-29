@@ -9,28 +9,28 @@ public class CreateJobAdvertisementDto
     /// since an employer may now be approved at several offices (confirmed 2026-11-24,
     /// EmployerOfficeApplication's doc comment); a single-office employer still has to pass their
     /// one office's id, the frontend just doesn't need to show a picker for it.</summary>
-    [Required]
+    [Required(ErrorMessage = "لازم تحدد المكتب.")]
     public Guid OfficeId { get; set; }
 
-    [Required, MaxLength(200)]
+    [Required(ErrorMessage = "عنوان الوظيفة مطلوب."), MaxLength(200, ErrorMessage = "عنوان الوظيفة طويل أكتر من اللازم.")]
     public string Title { get; set; } = string.Empty;
 
-    [MaxLength(4000)]
+    [MaxLength(4000, ErrorMessage = "وصف الوظيفة طويل أكتر من اللازم.")]
     public string? Description { get; set; }
 
-    [MaxLength(200)]
+    [MaxLength(200, ErrorMessage = "متطلبات الخبرة طويلة أكتر من اللازم.")]
     public string? ExperienceRequirement { get; set; }
 
-    [MaxLength(100)]
+    [MaxLength(100, ErrorMessage = "ساعات العمل طويلة أكتر من اللازم.")]
     public string? WorkingHours { get; set; }
 
-    [MaxLength(300)]
+    [MaxLength(300, ErrorMessage = "العنوان طويل أكتر من اللازم.")]
     public string? Address { get; set; }
 
-    [MaxLength(100)]
+    [MaxLength(100, ErrorMessage = "التخصص طويل أكتر من اللازم.")]
     public string? Category { get; set; }
 
-    [MaxLength(100)]
+    [MaxLength(100, ErrorMessage = "اسم المدينة طويل أكتر من اللازم.")]
     public string? City { get; set; }
 
     public EmploymentType? EmploymentType { get; set; }
@@ -45,7 +45,7 @@ public class UpdateJobAdvertisementDto : CreateJobAdvertisementDto;
 
 public class JobAdvertisementReasonDto
 {
-    [Required, MaxLength(1000)]
+    [Required(ErrorMessage = "السبب مطلوب."), MaxLength(1000, ErrorMessage = "السبب طويل أكتر من اللازم.")]
     public string Reason { get; set; } = string.Empty;
 }
 
@@ -53,7 +53,7 @@ public class JobAdvertisementReasonDto
 /// instead of typing an amount; price/currency/duration/CV limit all come from that package.</summary>
 public class ConfirmAdvertisementPaymentDto
 {
-    [Required]
+    [Required(ErrorMessage = "لازم تحدد الباقة.")]
     public Guid JobAdvertisementPackageId { get; set; }
 }
 
@@ -168,6 +168,6 @@ public class AssignJobCategoryDto
 {
     public Guid? ExistingCategoryId { get; set; }
 
-    [MaxLength(100)]
+    [MaxLength(100, ErrorMessage = "اسم التخصص طويل أكتر من اللازم.")]
     public string? NewCategoryName { get; set; }
 }

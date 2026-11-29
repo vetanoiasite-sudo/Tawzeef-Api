@@ -4,13 +4,13 @@ namespace Tawzeef.Application.Features.JobSeekers;
 
 public class CreateJobSeekerCourseDto
 {
-    [Required, MaxLength(200)]
+    [Required(ErrorMessage = "اسم الدورة مطلوب."), MaxLength(200, ErrorMessage = "اسم الدورة طويل أكتر من اللازم.")]
     public string Title { get; set; } = string.Empty;
 
-    [Required, MaxLength(200)]
+    [Required(ErrorMessage = "اسم الجهة المنظمة مطلوب."), MaxLength(200, ErrorMessage = "اسم الجهة طويل أكتر من اللازم.")]
     public string Institution { get; set; } = string.Empty;
 
-    [MaxLength(2000)]
+    [MaxLength(2000, ErrorMessage = "وصف ما تم تعلمه طويل أكتر من اللازم.")]
     public string? WhatLearned { get; set; }
 }
 

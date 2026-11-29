@@ -330,24 +330,27 @@ public class AuthService(
 
     public async Task<ServiceResult<AuthResultDto>> AcceptStaffInviteAsync(AcceptOfficeInviteDto dto, CancellationToken ct = default)
     {
-        var phoneNumber = dto.MobileNumber.Trim();
+        // Confirmed 2026-11-29, revised same day: InviteToken (from the emailed accept link)
+        // identifies the invite — no phone number anywhere in this flow (AcceptOfficeInviteDto's
+        // doc comment).
+        var invite = await uow.Repository<OfficeStaffInvite>().FindAsync(
+            i => i.InviteToken == dto.InviteToken && i.AcceptedAt == null, ct: ct);
+        if (invite is null) return ServiceResult<AuthResultDto>.NotFound("دعوة غير صالحة أو تم قبولها بالفعل.");
+        if (invite.ExpiresAt < DateTime.UtcNow)
+            return ServiceResult<AuthResultDto>.Invalid("انتهت صلاحية رابط الدعوة — اطلب من مدير المكتب دعوة جديدة.");
 
-        // No OTP verification step here — removed 2026-11-23, temporary (LoginDto's doc comment).
-        // MobileNumber alone identifies which pending invite this is (OfficeStaffInvite doc comment).
-        var pendingInvites = await uow.Repository<OfficeStaffInvite>().ListAsync(
-            i => i.MobileNumber == phoneNumber && i.AcceptedAt == null, ct: ct);
-        var invite = pendingInvites.OrderByDescending(i => i.CreationDate).FirstOrDefault();
-        if (invite is null) return ServiceResult<AuthResultDto>.NotFound("لا توجد دعوة معلّقة لهذا الرقم.");
-
-        if (await userManager.FindByNameAsync(phoneNumber) is not null)
-            return ServiceResult<AuthResultDto>.Conflict("رقم الهاتف هذا مسجل بالفعل.");
+        // Re-check (InviteAsync already checked this when the invite was created, up to 7 days
+        // ago — someone else could have registered with this email in the meantime).
+        if (await userManager.FindByEmailAsync(invite.Email) is not null)
+            return ServiceResult<AuthResultDto>.Conflict("هذا البريد الإلكتروني مسجل بالفعل.");
 
         var user = new ApplicationUser
         {
             Id = Guid.NewGuid(),
-            UserName = phoneNumber,
-            PhoneNumber = phoneNumber,
-            PhoneNumberConfirmed = false, // no OTP step anymore — unverified until that comes back
+            // UserName = Email, not a phone number — this account type never collects one
+            // (IdentityUser.PhoneNumber stays null, which the schema already allows). Login was
+            // already by email for every account type, so nothing downstream needs a phone.
+            UserName = invite.Email,
             Email = invite.Email, // set by the inviter — see InviteOfficeStaffDto's doc comment
             FullName = invite.FullName,
         };
@@ -490,13 +493,13 @@ public class AuthService(
         var grants = await uow.Repository<Tawzeef.Domain.Entities.Offices.StaffPermissionGrant>().ListAsync(
             g => g.UserOfficeMembershipId == membership.Id, ct: ct);
 
-        // Mirrors PermissionChecker.UniversalOfficeMemberPermissions — codes OfficeStaff holds
-        // from active membership alone, with no StaffPermissionGrant row. Without this, the login
-        // response's permissionCodes (what the frontend's useAccess reads) would omit them for a
-        // zero-grant staff member even though the backend's own filter already allows the call.
+        // Tawzeef.Domain.Common.PermissionCatalogue.UniversalOfficeMemberPermissions — codes
+        // OfficeStaff holds from active membership alone, with no StaffPermissionGrant row.
+        // Without this, the login response's permissionCodes (what the frontend's useAccess
+        // reads) would omit them for a zero-grant staff member even though
+        // PermissionChecker.HasOfficeMembershipPermissionAsync already allows the call.
         return grants.Select(g => g.PermissionCode)
-            .Append("notifications.viewown")
-            .Append("dashboards.view")
+            .Concat(Tawzeef.Domain.Common.PermissionCatalogue.UniversalOfficeMemberPermissions)
             .Distinct()
             .ToList();
     }

@@ -89,7 +89,8 @@ public class PermissionChecker(AppDbContext context) : IPermissionChecker
     /// because the office overview page (counts drawn from whatever queues the viewer already has
     /// access to) is baseline for any active office member, not a selectively-grantable review
     /// permission.</summary>
-    private static readonly HashSet<string> UniversalOfficeMemberPermissions = ["notifications.viewown", "dashboards.view"];
+    private static readonly HashSet<string> UniversalOfficeMemberPermissions =
+        [.. PermissionCatalogue.UniversalOfficeMemberPermissions];
 
     private async Task<bool> HasOfficeMembershipPermissionAsync(Guid userId, Guid officeId, string permissionCode, CancellationToken ct)
     {

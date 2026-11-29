@@ -34,7 +34,7 @@ public class JobSeekerReviewListItemDto
 /// just need "why", nothing else.</summary>
 public class ReasonDto
 {
-    [Required, MaxLength(1000)]
+    [Required(ErrorMessage = "السبب مطلوب."), MaxLength(1000, ErrorMessage = "السبب طويل أكتر من اللازم.")]
     public string Reason { get; set; } = string.Empty;
 }
 

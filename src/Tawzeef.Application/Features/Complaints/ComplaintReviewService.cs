@@ -46,7 +46,7 @@ public class ComplaintReviewService(
     public async Task<ServiceResult<ComplaintDto>> GetByIdAsync(Guid officeId, Guid id, CancellationToken ct = default)
     {
         var complaint = await uow.Repository<Complaint>().FindAsync(c => c.Id == id && c.OfficeId == officeId, ct: ct);
-        if (complaint is null) return ServiceResult<ComplaintDto>.NotFound("Complaint not found.");
+        if (complaint is null) return ServiceResult<ComplaintDto>.NotFound("الشكوى دي مش موجودة.");
 
         // Same implicit-transition convention as the job seeker review queue: opening a New
         // complaint is "Office opens it" (WORKFLOWS_AND_STATE_MACHINES.md §10.1) — no separate
@@ -66,13 +66,13 @@ public class ComplaintReviewService(
         Guid officeId, Guid reviewerId, Guid id, ComplaintValidityDecision validityDecision, CancellationToken ct = default)
     {
         if (validityDecision == ComplaintValidityDecision.Pending)
-            return ServiceResult<ComplaintDto>.Invalid("A triage decision must be Valid or Invalid.");
+            return ServiceResult<ComplaintDto>.Invalid("قرار الفرز لازم يكون إما صحيحة أو غير صحيحة.");
 
         var complaint = await uow.Repository<Complaint>().FindAsync(c => c.Id == id && c.OfficeId == officeId, ct: ct);
-        if (complaint is null) return ServiceResult<ComplaintDto>.NotFound("Complaint not found.");
+        if (complaint is null) return ServiceResult<ComplaintDto>.NotFound("الشكوى دي مش موجودة.");
 
         if (complaint.Status is not (ComplaintStatus.UnderReview or ComplaintStatus.WaitingForInformation))
-            return ServiceResult<ComplaintDto>.Conflict("Only a complaint under review can be triaged.");
+            return ServiceResult<ComplaintDto>.Conflict("الفرز بيكون بس للشكوى اللي لسه تحت المراجعة.");
 
         complaint.ValidityDecision = validityDecision;
         complaint.ReviewedBy = reviewerId;
@@ -110,13 +110,13 @@ public class ComplaintReviewService(
         Guid officeId, Guid reviewerId, Guid id, ComplaintStatus outcome, string resolutionNotes, CancellationToken ct = default)
     {
         if (outcome is not (ComplaintStatus.Resolved or ComplaintStatus.Rejected))
-            return ServiceResult<ComplaintDto>.Invalid("The outcome must be Resolved or Rejected.");
+            return ServiceResult<ComplaintDto>.Invalid("النتيجة لازم تكون إما تم حلها أو مرفوضة.");
 
         var complaint = await uow.Repository<Complaint>().FindAsync(c => c.Id == id && c.OfficeId == officeId, ct: ct);
-        if (complaint is null) return ServiceResult<ComplaintDto>.NotFound("Complaint not found.");
+        if (complaint is null) return ServiceResult<ComplaintDto>.NotFound("الشكوى دي مش موجودة.");
 
         if (complaint.Status is not (ComplaintStatus.UnderReview or ComplaintStatus.WaitingForInformation))
-            return ServiceResult<ComplaintDto>.Conflict("Only a complaint under review can be resolved.");
+            return ServiceResult<ComplaintDto>.Conflict("الحل بيكون بس للشكوى اللي لسه تحت المراجعة.");
 
         complaint.Status = outcome;
         complaint.ResolutionNotes = resolutionNotes.Trim();
@@ -142,12 +142,12 @@ public class ComplaintReviewService(
         Guid officeId, Guid reviewerId, Guid id, OfficeDecisionType decisionType, string reason, CancellationToken ct = default)
     {
         var complaint = await uow.Repository<Complaint>().FindAsync(c => c.Id == id && c.OfficeId == officeId, ct: ct);
-        if (complaint is null) return ServiceResult<DecideResultDto>.NotFound("Complaint not found.");
+        if (complaint is null) return ServiceResult<DecideResultDto>.NotFound("الشكوى دي مش موجودة.");
 
         // BUSINESS_REQUIREMENTS.md §11.5 step 3/RBAC_PERMISSIONS.md §0 item 5: only a
         // confirmed-valid complaint may lead to an enforcement decision.
         if (complaint.ValidityDecision != ComplaintValidityDecision.Valid)
-            return ServiceResult<DecideResultDto>.Invalid("Only a complaint confirmed valid can lead to an enforcement decision.");
+            return ServiceResult<DecideResultDto>.Invalid("القرار التأديبي بيتاخد بس لو تم تأكيد إن الشكوى صحيحة.");
 
         // Reuses JobSeekerReviewService.Suspend/ReinstateAsync and EmployerReviewService.Stop/
         // ResumeCooperationAsync exactly — those are where the real status transition happens and
@@ -161,7 +161,7 @@ public class ComplaintReviewService(
             {
                 OfficeDecisionType.Suspend => await jobSeekerReviewService.SuspendAsync(officeId, reviewerId, complaint.SubjectId, reason, ct),
                 OfficeDecisionType.Reinstate => await jobSeekerReviewService.ReinstateAsync(officeId, reviewerId, complaint.SubjectId, reason, ct),
-                _ => ServiceResult<JobSeekerProfileDto>.Invalid("That decision type doesn't apply to a Job Seeker subject."),
+                _ => ServiceResult<JobSeekerProfileDto>.Invalid("نوع القرار ده مش ينطبق على باحث عن عمل."),
             };
             if (!result.IsSuccess) return PropagateError<JobSeekerProfileDto>(result);
             return ServiceResult<DecideResultDto>.Success(new DecideResultDto
@@ -177,7 +177,7 @@ public class ComplaintReviewService(
             {
                 OfficeDecisionType.StopCooperation => await employerReviewService.StopCooperationAsync(officeId, reviewerId, complaint.SubjectId, reason, ct),
                 OfficeDecisionType.ResumeCooperation => await employerReviewService.ResumeCooperationAsync(officeId, reviewerId, complaint.SubjectId, reason, ct),
-                _ => ServiceResult<EmployerProfileDto>.Invalid("That decision type doesn't apply to an Employer subject."),
+                _ => ServiceResult<EmployerProfileDto>.Invalid("نوع القرار ده مش ينطبق على صاحب عمل."),
             };
             if (!result.IsSuccess) return PropagateError<EmployerProfileDto>(result);
             return ServiceResult<DecideResultDto>.Success(new DecideResultDto
