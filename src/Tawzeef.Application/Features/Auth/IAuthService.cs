@@ -11,6 +11,7 @@ public interface IAuthService
     Task<ServiceResult> ResetPasswordAsync(ResetPasswordDto dto, CancellationToken ct = default);
     Task<ServiceResult<AuthResultDto>> RegisterJobSeekerAsync(RegisterJobSeekerDto dto, CancellationToken ct = default);
     Task<ServiceResult<AuthResultDto>> RegisterEmployerAsync(RegisterEmployerDto dto, CancellationToken ct = default);
+    Task<ServiceResult<AuthResultDto>> RegisterAdvertiserAsync(RegisterAdvertiserDto dto, CancellationToken ct = default);
     Task<ServiceResult<AuthResultDto>> AcceptStaffInviteAsync(AcceptOfficeInviteDto dto, CancellationToken ct = default);
     Task<ServiceResult<AuthResultDto>> LoginAsync(LoginDto dto, CancellationToken ct = default);
 }

@@ -40,6 +40,10 @@ public class AuthController(IAuthService service) : ApiControllerBase
     public async Task<IActionResult> RegisterEmployer([FromBody] RegisterEmployerDto dto, CancellationToken ct)
         => Respond(await service.RegisterEmployerAsync(dto, ct));
 
+    [HttpPost("register/advertiser")]
+    public async Task<IActionResult> RegisterAdvertiser([FromBody] RegisterAdvertiserDto dto, CancellationToken ct)
+        => Respond(await service.RegisterAdvertiserAsync(dto, ct));
+
     /// <summary>Only reachable after an OfficeAdmin/SuperAdmin invite — see
     /// OfficeUsersController.Invite. The invitee lands here from the one-time link their invite
     /// email carried and sets their own password — email + password only, no phone number

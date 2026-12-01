@@ -19,6 +19,11 @@ public class JobSeekerApplicationsController(IJobApplicationService service, ICu
     public async Task<IActionResult> List([FromQuery] JobApplicationQueryDto query, CancellationToken ct)
         => RespondPaged(await service.ListMineAsync(RequireUserId(), query, ct));
 
+    [HttpGet("{id:guid}")]
+    [RequiresPermission("jobapplications.viewown")]
+    public async Task<IActionResult> GetById(Guid id, CancellationToken ct)
+        => Respond(await service.GetMineByIdAsync(RequireUserId(), id, ct));
+
     [HttpPost("{id:guid}/withdraw")]
     [RequiresPermission("jobapplications.withdraw")]
     public async Task<IActionResult> Withdraw(Guid id, CancellationToken ct)

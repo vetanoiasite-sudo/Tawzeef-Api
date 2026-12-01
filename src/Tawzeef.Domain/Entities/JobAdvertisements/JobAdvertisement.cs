@@ -28,6 +28,14 @@ public class JobAdvertisement : IEntity
     /// used for search/display once <see cref="CategoryId"/> is assigned. See the class doc comment.</summary>
     public string? Category { get; set; }
 
+    /// <summary>Confirmed 2026-11-30: which real <see cref="JobCategory"/> the employer picked from
+    /// a search/autocomplete when what they typed matched one exactly — reference only, for the
+    /// office's review screen to pre-fill and confirm in one click. Never applied to
+    /// <see cref="CategoryId"/> automatically; the office still always makes the real assignment
+    /// (JobAdvertisementReviewService.AssignCategoryAsync). Null when the employer's text didn't
+    /// match anything (a genuinely new category suggestion — <see cref="Category"/> carries that case).</summary>
+    public Guid? SuggestedCategoryId { get; set; }
+
     /// <summary>Office-assigned, set during review (JobAdvertisementReviewService.AssignCategoryAsync)
     /// — required before <see cref="JobAdvertisementStatus.UnderReview"/> can move to Approved.</summary>
     public Guid? CategoryId { get; set; }

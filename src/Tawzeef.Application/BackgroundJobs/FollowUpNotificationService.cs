@@ -1,6 +1,7 @@
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
+using Tawzeef.Application.Common;
 using Tawzeef.Application.Features.Notifications;
 using Tawzeef.Domain.Contracts;
 using Tawzeef.Domain.Entities.Employers;
@@ -209,18 +210,23 @@ public class FollowUpNotificationService(
         {
             if (!context.TryGetValue(interview.Id, out var c)) continue;
 
-            var when = interview.ScheduledAt!.Value.ToString("yyyy-MM-dd HH:mm");
+            // Confirmed 2026-12-02 (real complaint): this used to omit the location/meeting
+            // details entirely and print the raw sortable date format.
+            var when = ArabicDateFormatter.FormatDateTime(interview.ScheduledAt!.Value);
+            var whereSuffix = string.IsNullOrWhiteSpace(interview.LocationOrMeetingDetails)
+                ? string.Empty
+                : $" في {interview.LocationOrMeetingDetails}";
 
             await notificationService.CreateAsync(
                 interview.OfficeId, c.Profile.UserId, "Interview.ReminderDayBefore",
-                $"تذكير: عندك مقابلة بكرة مع \"{c.Employer?.DisplayName}\" لوظيفة \"{c.AdTitle}\" الساعة {when}.",
+                $"تذكير: عندك مقابلة بكرة مع \"{c.Employer?.DisplayName}\" لوظيفة \"{c.AdTitle}\" الساعة {when}{whereSuffix}.",
                 nameof(Interview), interview.Id, ct);
 
             if (c.Employer is not null)
             {
                 await notificationService.CreateAsync(
                     interview.OfficeId, c.Employer.UserId, "Interview.ReminderDayBefore",
-                    $"تذكير: عندك مقابلة بكرة مع \"{c.Profile.FullName}\" لوظيفة \"{c.AdTitle}\" الساعة {when}.",
+                    $"تذكير: عندك مقابلة بكرة مع \"{c.Profile.FullName}\" لوظيفة \"{c.AdTitle}\" الساعة {when}{whereSuffix}.",
                     nameof(Interview), interview.Id, ct);
             }
 

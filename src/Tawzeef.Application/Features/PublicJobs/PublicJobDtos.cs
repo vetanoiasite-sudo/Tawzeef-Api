@@ -82,4 +82,10 @@ public class JobDetailsDto
     public DateTime? PublishedAt { get; set; }
     public DateTime? ExpiresAt { get; set; }
     public string ContactNote { get; set; } = "التواصل يتم من خلال مكتب التوظيف فقط.";
+    /// <summary>Confirmed 2026-12-01: the requesting job seeker's own active (non-withdrawn)
+    /// application id for this ad, when one exists — null for an anonymous caller, an employer
+    /// viewing their own ad preview, or a job seeker who hasn't applied (or withdrew). Lets the
+    /// frontend replace the "apply" button with a link to the existing application instead of
+    /// letting the apply call fail with a "already applied" conflict.</summary>
+    public Guid? MyApplicationId { get; set; }
 }

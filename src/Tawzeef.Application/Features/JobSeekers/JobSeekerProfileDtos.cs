@@ -106,3 +106,12 @@ public class UpdateDesiredCategoryDto
 {
     public Guid? DesiredCategoryId { get; set; }
 }
+
+/// <summary>Confirmed 2026-11-30: the lightweight path when the job seeker's desired category isn't
+/// in the list — just a notification to their own offices, no new entity, no review queue (unlike
+/// the employer job-ad side's SuggestedCategoryId, which blocks approval and needs a real decision).</summary>
+public class SuggestJobCategoryDto
+{
+    [Required(ErrorMessage = "اسم التخصص مطلوب."), MaxLength(100, ErrorMessage = "اسم التخصص طويل أكتر من اللازم.")]
+    public string Name { get; set; } = string.Empty;
+}

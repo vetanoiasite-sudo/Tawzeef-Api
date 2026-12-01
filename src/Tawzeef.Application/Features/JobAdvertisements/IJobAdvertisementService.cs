@@ -1,4 +1,5 @@
 using Tawzeef.Application.Common;
+using Tawzeef.Application.Features.JobAdvertisementPackages;
 using Tawzeef.Domain.Common;
 
 namespace Tawzeef.Application.Features.JobAdvertisements;
@@ -7,6 +8,11 @@ namespace Tawzeef.Application.Features.JobAdvertisements;
 public interface IJobAdvertisementService
 {
     Task<ServiceResult<PagedResult<JobAdvertisementListItemDto>>> ListMineAsync(Guid userId, JobAdvertisementQueryDto query, CancellationToken ct = default);
+
+    /// <summary>Confirmed 2026-11-30: the employer picks the package themselves while creating the
+    /// ad — not the office at payment-confirm time. Active packages only, for whichever office the
+    /// employer is currently choosing.</summary>
+    Task<ServiceResult<IReadOnlyList<JobAdvertisementPackageDto>>> ListActivePackagesForOfficeAsync(Guid officeId, CancellationToken ct = default);
     Task<ServiceResult<JobAdvertisementDto>> GetMineByIdAsync(Guid userId, Guid id, CancellationToken ct = default);
     Task<ServiceResult<JobAdvertisementDto>> CreateAsync(Guid userId, CreateJobAdvertisementDto dto, CancellationToken ct = default);
     Task<ServiceResult<JobAdvertisementDto>> UpdateAsync(Guid userId, Guid id, UpdateJobAdvertisementDto dto, CancellationToken ct = default);

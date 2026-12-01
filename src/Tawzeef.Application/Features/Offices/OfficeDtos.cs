@@ -36,6 +36,10 @@ public class OfficeDto
     public string? City { get; set; }
     public string? Phone { get; set; }
     public string? Email { get; set; }
+
+    /// <summary>EmploymentOffice.PaymentContactPhone's doc comment.</summary>
+    public string? PaymentContactPhone { get; set; }
+
     public string Status { get; set; } = string.Empty;
 
     /// <summary>A relative API path (e.g. /api/offices/{id}/logo), never the raw storage key —
@@ -82,6 +86,10 @@ public class UpdateOfficeDto
 
     [MaxLength(200, ErrorMessage = "البريد الإلكتروني طويل أكتر من اللازم."), EmailAddress(ErrorMessage = "البريد الإلكتروني ده غير صالح.")]
     public string? Email { get; set; }
+
+    /// <summary>EmploymentOffice.PaymentContactPhone's doc comment.</summary>
+    [MaxLength(30, ErrorMessage = "رقم التليفون طويل أكتر من اللازم.")]
+    public string? PaymentContactPhone { get; set; }
 }
 
 public class OfficePlatformStatsDto

@@ -124,12 +124,15 @@ public class ComplaintReviewService(
         complaint.ReviewedAt = DateTime.UtcNow;
         uow.Repository<Complaint>().Update(complaint);
 
+        // Confirmed 2026-12-02 (real complaint): this used to say only "تمت المراجعة" with no
+        // indication of what the office actually decided — the complainant had to click through
+        // to find out. ResolutionNotes is exactly the office's own explanation for them.
         await notificationService.CreateAsync(
             officeId, complaint.SubmittedByUserId,
             outcome == ComplaintStatus.Resolved ? "Complaint.Resolved" : "Complaint.Rejected",
             outcome == ComplaintStatus.Resolved
-                ? "تمت مراجعة شكواك واتخاذ الإجراء اللازم بشأنها."
-                : "تمت مراجعة شكواك ولم تثبت صحتها.",
+                ? $"تمت مراجعة شكواك واتخاذ الإجراء اللازم بشأنها: {complaint.ResolutionNotes}"
+                : $"تمت مراجعة شكواك ولم تثبت صحتها: {complaint.ResolutionNotes}",
             nameof(Complaint), complaint.Id, ct);
 
         await uow.SaveChangesAsync(ct);

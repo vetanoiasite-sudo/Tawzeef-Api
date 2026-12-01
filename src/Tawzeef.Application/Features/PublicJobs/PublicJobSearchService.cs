@@ -4,6 +4,7 @@ using Tawzeef.Domain.Common;
 using Tawzeef.Domain.Contracts;
 using Tawzeef.Domain.Entities.Employers;
 using Tawzeef.Domain.Entities.JobAdvertisements;
+using Tawzeef.Domain.Entities.JobApplications;
 using Tawzeef.Domain.Entities.JobSeekers;
 using Tawzeef.Domain.Entities.Offices;
 using Tawzeef.Domain.Enums;
@@ -198,7 +199,7 @@ public class PublicJobSearchService(IUnitOfWork uow) : IPublicJobSearchService
         return ServiceResult<List<CityCountDto>>.Success(cities);
     }
 
-    public async Task<ServiceResult<JobDetailsDto>> GetByIdAsync(Guid id, CancellationToken ct = default)
+    public async Task<ServiceResult<JobDetailsDto>> GetByIdAsync(Guid id, Guid? requestingUserId = null, CancellationToken ct = default)
     {
         var now = DateTime.UtcNow;
         // API_DOCUMENTATION.md §3.7: a non-Published (or expired) id must not even confirm its own
@@ -212,6 +213,21 @@ public class PublicJobSearchService(IUnitOfWork uow) : IPublicJobSearchService
             ? await uow.Repository<JobCategory>().FindAsync(c => c.Id == ad.CategoryId.Value, ct: ct)
             : null;
         var office = await uow.Repository<EmploymentOffice>().FindAsync(o => o.Id == ad.OfficeId, ct: ct);
+
+        // Confirmed 2026-12-01: same "active application" definition as JobApplicationService's
+        // own duplicate-apply check (WithdrawnAt == null) — a withdrawn application leaves the
+        // seeker free to apply again, so it must not show here as "already applied".
+        Guid? myApplicationId = null;
+        if (requestingUserId.HasValue)
+        {
+            var profile = await uow.Repository<JobSeekerProfile>().FindAsync(p => p.UserId == requestingUserId.Value, ct: ct);
+            if (profile is not null)
+            {
+                var activeApplication = await uow.Repository<JobApplication>().FindAsync(
+                    a => a.JobAdvertisementId == ad.Id && a.JobSeekerId == profile.Id && a.WithdrawnAt == null, ct: ct);
+                myApplicationId = activeApplication?.Id;
+            }
+        }
 
         return ServiceResult<JobDetailsDto>.Success(new JobDetailsDto
         {
@@ -232,6 +248,7 @@ public class PublicJobSearchService(IUnitOfWork uow) : IPublicJobSearchService
             OfficeName = office?.ArName ?? office?.Name ?? string.Empty,
             PublishedAt = ad.PublishedAt,
             ExpiresAt = ad.ExpiresAt,
+            MyApplicationId = myApplicationId,
         });
     }
 }

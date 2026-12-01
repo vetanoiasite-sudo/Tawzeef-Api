@@ -20,6 +20,12 @@ public class EmployerJobAdvertisementsController(
     public async Task<IActionResult> GetById(Guid id, CancellationToken ct)
         => Respond(await service.GetMineByIdAsync(RequireUserId(), id, ct));
 
+    /// <summary>What the create/edit-ad form's package picker shows — active packages for the
+    /// office the employer is currently choosing.</summary>
+    [HttpGet("packages")]
+    public async Task<IActionResult> ListPackages([FromQuery] Guid officeId, CancellationToken ct)
+        => Respond(await service.ListActivePackagesForOfficeAsync(officeId, ct));
+
     [HttpPost]
     public async Task<IActionResult> Create([FromBody] CreateJobAdvertisementDto dto, CancellationToken ct)
         => Respond(await service.CreateAsync(RequireUserId(), dto, ct));

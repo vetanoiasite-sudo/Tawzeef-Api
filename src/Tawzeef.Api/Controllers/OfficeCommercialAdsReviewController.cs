@@ -1,0 +1,71 @@
+using Microsoft.AspNetCore.Mvc;
+using Tawzeef.Api.Authorization;
+using Tawzeef.Api.Common;
+using Tawzeef.Application.Features.CommercialAds;
+using Tawzeef.Domain.Contracts;
+
+namespace Tawzeef.Api.Controllers;
+
+/// <summary>Office review queue + manual payment confirmation — mirrors
+/// OfficeJobAdvertisementsController, minus the category-assignment action this feature doesn't
+/// have.</summary>
+[Route("api/office/commercial-ads")]
+public class OfficeCommercialAdsReviewController(ICommercialAdReviewService service, ICurrentUser currentUser) : ApiControllerBase
+{
+    [HttpGet]
+    [RequiresPermission("commercialads.review")]
+    public async Task<IActionResult> ListQueue([FromQuery] CommercialAdQueryDto query, CancellationToken ct)
+        => RespondPaged(await service.ListQueueAsync(RequireOfficeId(), query, ct));
+
+    [HttpGet("{id:guid}")]
+    [RequiresPermission("commercialads.review")]
+    public async Task<IActionResult> GetById(Guid id, CancellationToken ct)
+        => Respond(await service.GetByIdAsync(RequireOfficeId(), id, ct));
+
+    [HttpPost("{id:guid}/approve")]
+    [RequiresPermission("commercialads.approve")]
+    public async Task<IActionResult> Approve(Guid id, CancellationToken ct)
+        => Respond(await service.ApproveAsync(RequireOfficeId(), RequireUserId(), id, ct));
+
+    [HttpPost("{id:guid}/reject")]
+    [RequiresPermission("commercialads.reject")]
+    public async Task<IActionResult> Reject(Guid id, [FromBody] CommercialAdReasonDto dto, CancellationToken ct)
+        => Respond(await service.RejectAsync(RequireOfficeId(), RequireUserId(), id, dto.Reason, ct));
+
+    [HttpPost("{id:guid}/pause")]
+    [RequiresPermission("commercialads.pause")]
+    public async Task<IActionResult> Pause(Guid id, CancellationToken ct)
+        => Respond(await service.PauseAsync(RequireOfficeId(), id, ct));
+
+    [HttpPost("{id:guid}/resume")]
+    [RequiresPermission("commercialads.pause")]
+    public async Task<IActionResult> Resume(Guid id, CancellationToken ct)
+        => Respond(await service.ResumeAsync(RequireOfficeId(), id, ct));
+
+    [HttpPost("{id:guid}/payment/confirm")]
+    [RequiresPermission("commercialads.publish")]
+    public async Task<IActionResult> ConfirmPayment(Guid id, [FromForm] ConfirmCommercialAdPaymentRequest request, CancellationToken ct)
+    {
+        if (request.File is null || request.File.Length == 0)
+            return BadRequest(new { message = "صورة إيصال الدفع مطلوبة." });
+
+        await using var stream = request.File.OpenReadStream();
+        return Respond(await service.ConfirmPaymentAsync(
+            RequireOfficeId(), RequireUserId(), id,
+            stream, request.File.FileName, request.File.ContentType, request.File.Length, ct));
+    }
+
+    [HttpGet("payments/{paymentId:guid}/receipt")]
+    [RequiresPermission("commercialads.review")]
+    public async Task<IActionResult> GetReceipt(Guid paymentId, CancellationToken ct)
+    {
+        var result = await service.GetReceiptAsync(RequireOfficeId(), paymentId, ct);
+        if (!result.IsSuccess) return Respond(result);
+
+        var file = result.Data!;
+        return File(file.Content, string.IsNullOrWhiteSpace(file.ContentType) ? "application/octet-stream" : file.ContentType, file.FileName);
+    }
+
+    private Guid RequireUserId() => currentUser.Id ?? throw new UnauthorizedAccessException();
+    private Guid RequireOfficeId() => currentUser.OfficeId ?? throw new UnauthorizedAccessException();
+}

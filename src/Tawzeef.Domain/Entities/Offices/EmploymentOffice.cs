@@ -15,6 +15,14 @@ public class EmploymentOffice : IEntity
     public string? City { get; set; }
     public string? Phone { get; set; }
     public string? Email { get; set; }
+
+    /// <summary>Confirmed 2026-12-01: a number specifically for ad-payment inquiries, separate
+    /// from the office's general <see cref="Phone"/> (front desk vs. accounts) — shown to the
+    /// employer/advertiser once their ad is approved and awaiting payment, both in the approval
+    /// notification text and on the ad's own detail page. Optional: an office that hasn't set one
+    /// yet just gets the plain approval message, no broken placeholder.</summary>
+    public string? PaymentContactPhone { get; set; }
+
     public OfficeStatus Status { get; set; } = OfficeStatus.Active;
 
     /// <summary>Office photo/logo — public, no review workflow, same reasoning as

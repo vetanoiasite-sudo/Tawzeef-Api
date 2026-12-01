@@ -31,10 +31,21 @@ public class JobAdvertisementReviewService(
         var pageIndex = Math.Max(query.PageIndex, 0);
         var pageSize = query.PageSize is > 0 and <= 100 ? query.PageSize : 20;
 
+        // Confirmed 2026-11-30: "awaiting payment" is no longer a status (approval publishes
+        // directly) — it's Published ads with no Paid AdvertisementPayment yet. Compute the paid
+        // ad-id set once, up front, so it can be plugged into the same paged predicate below.
+        var paidAdIds = query.AwaitingPaymentOnly == true
+            ? (await uow.Repository<AdvertisementPayment>().ListAsync(
+                p => p.OfficeId == officeId && p.PaymentStatus == PaymentStatus.Paid, ct: ct))
+                .Select(p => p.JobAdvertisementId).ToHashSet()
+            : null;
+
         var page = await uow.Repository<JobAdvertisement>().PageAsync(
             pageIndex,
             pageSize,
-            a => a.OfficeId == officeId && (!query.Status.HasValue || a.Status == query.Status.Value),
+            a => a.OfficeId == officeId
+                && (!query.Status.HasValue || a.Status == query.Status.Value)
+                && (paidAdIds == null || !paidAdIds.Contains(a.Id)),
             orderBy: a => a.CreationDate,
             descending: true,
             ct: ct);
@@ -45,13 +56,21 @@ public class JobAdvertisementReviewService(
             : await uow.Repository<Employer>().ListAsync(e => employerIds.Contains(e.Id), ct: ct);
         var namesByEmployer = employers.ToDictionary(e => e.Id, e => e.DisplayName);
 
-        var categoryNamesById = await GetCategoryNamesByIdAsync(page.Items.Select(a => a.CategoryId), ct);
+        var categoryNamesById = await GetCategoryNamesByIdAsync(
+            page.Items.SelectMany(a => new[] { a.CategoryId, a.SuggestedCategoryId }), ct);
+
+        var packageIds = page.Items.Where(a => a.JobAdvertisementPackageId.HasValue).Select(a => a.JobAdvertisementPackageId!.Value).Distinct().ToList();
+        var packagesById = packageIds.Count == 0
+            ? new Dictionary<Guid, JobAdvertisementPackage>()
+            : (await uow.Repository<JobAdvertisementPackage>().ListAsync(p => packageIds.Contains(p.Id), ct: ct)).ToDictionary(p => p.Id);
 
         return ServiceResult<PagedResult<JobAdvertisementListItemDto>>.Success(new PagedResult<JobAdvertisementListItemDto>
         {
             Items = page.Items.Select(a => a.ToListItemDto(
                 namesByEmployer.GetValueOrDefault(a.EmployerId),
-                a.CategoryId.HasValue ? categoryNamesById.GetValueOrDefault(a.CategoryId.Value) : null)).ToList(),
+                a.CategoryId.HasValue ? categoryNamesById.GetValueOrDefault(a.CategoryId.Value) : null,
+                suggestedCategoryName: a.SuggestedCategoryId.HasValue ? categoryNamesById.GetValueOrDefault(a.SuggestedCategoryId.Value) : null,
+                package: a.JobAdvertisementPackageId.HasValue ? packagesById.GetValueOrDefault(a.JobAdvertisementPackageId.Value) : null)).ToList(),
             PageIndex = page.PageIndex,
             PageSize = page.PageSize,
             TotalCount = page.TotalCount,
@@ -82,7 +101,10 @@ public class JobAdvertisementReviewService(
         var employer = await uow.Repository<Employer>().FindAsync(e => e.Id == ad.EmployerId, ct: ct);
         var payment = await uow.Repository<AdvertisementPayment>().FindAsync(p => p.JobAdvertisementId == ad.Id, ct: ct);
         var categoryName = await GetCategoryNameAsync(ad.CategoryId, ct);
-        return ServiceResult<JobAdvertisementDto>.Success(ad.ToDto(payment, employer?.DisplayName, categoryName));
+        var suggestedCategoryName = await GetCategoryNameAsync(ad.SuggestedCategoryId, ct);
+        var package = await LoadPackageAsync(ad.JobAdvertisementPackageId, ct);
+        return ServiceResult<JobAdvertisementDto>.Success(
+            ad.ToDto(payment, employer?.DisplayName, categoryName, suggestedCategoryName: suggestedCategoryName, package: package));
     }
 
     public async Task<ServiceResult<JobAdvertisementDto>> UpdateAsync(
@@ -96,14 +118,22 @@ public class JobAdvertisementReviewService(
         // here (this method's own doc comment on the interface explains why). ApplyFrom only ever
         // touches the employer's free-text Category suggestion, never CategoryId — the office's
         // own category assignment is untouched by this action, use AssignCategoryAsync for that.
+        // The office's own edit form never sends a package choice (that's the employer's call,
+        // made once at creation — confirmed 2026-11-30), so preserve whatever package the ad
+        // already carries instead of letting ApplyFrom zero it out from dto's empty Guid.
+        var existingPackageId = ad.JobAdvertisementPackageId;
         ad.ApplyFrom(dto);
+        ad.JobAdvertisementPackageId = existingPackageId;
         uow.Repository<JobAdvertisement>().Update(ad);
         await uow.SaveChangesAsync(ct);
 
         var employer = await uow.Repository<Employer>().FindAsync(e => e.Id == ad.EmployerId, ct: ct);
         var payment = await uow.Repository<AdvertisementPayment>().FindAsync(p => p.JobAdvertisementId == ad.Id, ct: ct);
         var categoryName = await GetCategoryNameAsync(ad.CategoryId, ct);
-        return ServiceResult<JobAdvertisementDto>.Success(ad.ToDto(payment, employer?.DisplayName, categoryName));
+        var suggestedCategoryName = await GetCategoryNameAsync(ad.SuggestedCategoryId, ct);
+        var package = await LoadPackageAsync(ad.JobAdvertisementPackageId, ct);
+        return ServiceResult<JobAdvertisementDto>.Success(
+            ad.ToDto(payment, employer?.DisplayName, categoryName, suggestedCategoryName: suggestedCategoryName, package: package));
     }
 
     public async Task<ServiceResult<List<JobCategoryDto>>> ListCategoriesAsync(CancellationToken ct = default)
@@ -156,7 +186,9 @@ public class JobAdvertisementReviewService(
 
         var employer = await uow.Repository<Employer>().FindAsync(e => e.Id == ad.EmployerId, ct: ct);
         var categoryName = await GetCategoryNameAsync(ad.CategoryId, ct);
-        return ServiceResult<JobAdvertisementDto>.Success(ad.ToDto(employerDisplayName: employer?.DisplayName, categoryName: categoryName));
+        var package = await LoadPackageAsync(ad.JobAdvertisementPackageId, ct);
+        return ServiceResult<JobAdvertisementDto>.Success(
+            ad.ToDto(employerDisplayName: employer?.DisplayName, categoryName: categoryName, package: package));
     }
 
     private async Task<string?> GetCategoryNameAsync(Guid? categoryId, CancellationToken ct)
@@ -177,19 +209,41 @@ public class JobAdvertisementReviewService(
         if (ad.CategoryId is null)
             return ServiceResult<JobAdvertisementDto>.Invalid("حدد تخصص للإعلان قبل ما توافق عليه.");
 
-        ad.Status = JobAdvertisementStatus.ApprovedAwaitingPayment;
+        // Confirmed 2026-11-30 (real behavior change, reported by the user): approval publishes the
+        // ad immediately — job seekers can see and apply right away — instead of waiting for
+        // payment. Payment only unlocks the employer's view of applicant contact info/CV
+        // (ApplicantReviewService's own payment gate, untouched and still fully correct on its own,
+        // independent of ad.Status). The employer already picked a package at creation time
+        // (JobAdvertisement.JobAdvertisementPackageId), so duration/CV-limit are known now, not at
+        // a later payment-confirm step — JobAdvertisementStatus.ApprovedAwaitingPayment is no
+        // longer reached by this transition (kept in the enum for old data, never produced again).
+        var package = await LoadPackageAsync(ad.JobAdvertisementPackageId, ct);
+        if (package is null) return ServiceResult<JobAdvertisementDto>.Invalid("الإعلان ده مفيهوش باقة محددة.");
+
+        ad.Status = JobAdvertisementStatus.Published;
         ad.ApprovedBy = reviewerId;
         ad.ApprovedAt = DateTime.UtcNow;
         ad.RejectionReason = null;
+        ad.PublishedAt = DateTime.UtcNow;
+        ad.ExpiresAt = ad.PublishedAt.Value.AddDays(package.DurationDays);
         uow.Repository<JobAdvertisement>().Update(ad);
 
-        // WORKFLOWS_AND_STATE_MACHINES.md §5 transition table: "Notification -> Employer with
-        // payment instructions".
-        await NotifyEmployerAsync(ad, "JobAdvertisement.Approved", $"تمت الموافقة على إعلان \"{ad.Title}\" — برجاء إتمام السداد لنشره.", ct);
+        // Confirmed 2026-12-01: the approval message tells the employer who to pay, when the
+        // office has set one — EmploymentOffice.PaymentContactPhone's doc comment. Silently
+        // omitted (no broken placeholder) for an office that hasn't set one yet.
+        var office = await uow.Repository<EmploymentOffice>().FindAsync(o => o.Id == officeId, ct: ct);
+        var paymentContactSuffix = string.IsNullOrWhiteSpace(office?.PaymentContactPhone)
+            ? string.Empty
+            : $" برجاء سداد مستحقات الإعلان من خلال التواصل مع {office.PaymentContactPhone}.";
+
+        await NotifyEmployerAsync(
+            ad, "JobAdvertisement.Approved",
+            $"تم نشر إعلانك \"{ad.Title}\" — الباحثين عن عمل يقدروا يقدّموا عليه دلوقتي. أكّد السداد عشان تقدر تشوف بيانات المتقدمين.{paymentContactSuffix}", ct);
+        await NotifyMatchingJobSeekersAsync(ad, ct);
 
         await uow.SaveChangesAsync(ct);
 
-        return ServiceResult<JobAdvertisementDto>.Success(ad.ToDto());
+        return ServiceResult<JobAdvertisementDto>.Success(ad.ToDto(package: package));
     }
 
     public async Task<ServiceResult<JobAdvertisementDto>> RejectAsync(Guid officeId, Guid reviewerId, Guid id, string reason, CancellationToken ct = default)
@@ -257,7 +311,7 @@ public class JobAdvertisementReviewService(
         uow.Repository<JobAdvertisement>().Update(ad);
         await uow.SaveChangesAsync(ct);
 
-        return ServiceResult<JobAdvertisementDto>.Success(ad.ToDto());
+        return ServiceResult<JobAdvertisementDto>.Success(ad.ToDto(package: await LoadPackageAsync(ad.JobAdvertisementPackageId, ct)));
     }
 
     public async Task<ServiceResult<JobAdvertisementDto>> ResumeAsync(Guid officeId, Guid id, CancellationToken ct = default)
@@ -271,26 +325,29 @@ public class JobAdvertisementReviewService(
         uow.Repository<JobAdvertisement>().Update(ad);
         await uow.SaveChangesAsync(ct);
 
-        return ServiceResult<JobAdvertisementDto>.Success(ad.ToDto());
+        return ServiceResult<JobAdvertisementDto>.Success(ad.ToDto(package: await LoadPackageAsync(ad.JobAdvertisementPackageId, ct)));
     }
 
     public async Task<ServiceResult<JobAdvertisementDto>> ConfirmPaymentAsync(
-        Guid officeId, Guid reviewerId, Guid id, ConfirmAdvertisementPaymentDto dto,
+        Guid officeId, Guid reviewerId, Guid id,
         Stream receiptContent, string receiptFileName, string receiptContentType, long receiptFileSizeBytes,
         CancellationToken ct = default)
     {
         var ad = await uow.Repository<JobAdvertisement>().FindAsync(a => a.Id == id && a.OfficeId == officeId, ct: ct);
         if (ad is null) return ServiceResult<JobAdvertisementDto>.NotFound("الإعلان ده مش موجود.");
-        if (ad.Status != JobAdvertisementStatus.ApprovedAwaitingPayment)
-            return ServiceResult<JobAdvertisementDto>.Conflict("الإعلان ده مش في انتظار تأكيد السداد.");
+        if (ad.Status != JobAdvertisementStatus.Published)
+            return ServiceResult<JobAdvertisementDto>.Conflict("تأكيد السداد بيكون بس للإعلان المنشور.");
 
-        // peppy-greeting-lighthouse.md's plan: the office picks one of its own packages instead of
-        // typing an amount — price/duration/CV limit all come from the package, never free-typed,
-        // so a confirmed payment always matches exactly what that package promises.
-        var package = await uow.Repository<JobAdvertisementPackage>().FindAsync(
-            p => p.Id == dto.JobAdvertisementPackageId && p.OfficeId == officeId, ct: ct);
+        var existingPayment = await uow.Repository<AdvertisementPayment>().FindAsync(p => p.JobAdvertisementId == ad.Id, ct: ct);
+        if (existingPayment is not null) return ServiceResult<JobAdvertisementDto>.Conflict("الإعلان ده اتدفع بالفعل.");
+
+        // Confirmed 2026-11-30: no package choice here anymore — the employer already picked one at
+        // creation (JobAdvertisement.JobAdvertisementPackageId), this just confirms payment against
+        // it. IsActive isn't re-checked: the employer committed to it while it was active, the
+        // office deactivating it later shouldn't block them getting what they already agreed to pay
+        // for (same reasoning as the commercial-ads feature's own ConfirmPaymentAsync).
+        var package = await LoadPackageAsync(ad.JobAdvertisementPackageId, ct);
         if (package is null) return ServiceResult<JobAdvertisementDto>.NotFound("الباقة غير موجودة.");
-        if (!package.IsActive) return ServiceResult<JobAdvertisementDto>.Invalid("هذه الباقة متوقفة ولا يمكن استخدامها حاليًا.");
 
         if (!ReceiptAllowedMimeTypes.Contains(receiptContentType, StringComparer.OrdinalIgnoreCase))
             return ServiceResult<JobAdvertisementDto>.Invalid("نوع الملف غير مدعوم — يُسمح فقط بـ PDF وJPG وPNG.");
@@ -323,21 +380,19 @@ public class JobAdvertisementReviewService(
         };
         await uow.Repository<AdvertisementPayment>().AddAsync(payment, ct);
 
-        // WORKFLOWS_AND_STATE_MACHINES.md §5 confirmed item 15: the clock anchors on publish time.
-        // Duration now comes from the chosen package, not the old platform-wide setting.
-        ad.Status = JobAdvertisementStatus.Published;
-        ad.PublishedAt = DateTime.UtcNow;
-        ad.ExpiresAt = ad.PublishedAt.Value.AddDays(package.DurationDays);
-        ad.JobAdvertisementPackageId = package.Id;
-        ad.CvViewLimit = package.CvViewLimit;
-        ad.CvViewsUsed = 0;
-        uow.Repository<JobAdvertisement>().Update(ad);
-
-        await NotifyEmployerAsync(ad, "JobAdvertisement.Published", $"تم نشر إعلانك \"{ad.Title}\" بنجاح.", ct);
-        await NotifyMatchingJobSeekersAsync(ad, ct);
+        // Confirmed 2026-11-30: Status/PublishedAt/ExpiresAt/CvViewLimit are NOT touched here
+        // anymore — they were already set at ApproveAsync (the ad has been live since approval).
+        // This action only records the payment, which is what unlocks the employer's view of
+        // applicant contact info/CV (ApplicantReviewService's own payment gate).
+        await NotifyEmployerAsync(ad, "JobAdvertisement.Published", $"تم تأكيد سداد إعلانك \"{ad.Title}\" — بيانات المتقدمين بقت متاحة لك دلوقتي.", ct);
 
         await uow.SaveChangesAsync(ct);
 
-        return ServiceResult<JobAdvertisementDto>.Success(ad.ToDto(payment));
+        return ServiceResult<JobAdvertisementDto>.Success(ad.ToDto(payment, package: package));
     }
+
+    private Task<JobAdvertisementPackage?> LoadPackageAsync(Guid? packageId, CancellationToken ct) =>
+        packageId.HasValue
+            ? uow.Repository<JobAdvertisementPackage>().FindAsync(p => p.Id == packageId.Value, ct: ct)
+            : Task.FromResult<JobAdvertisementPackage?>(null);
 }

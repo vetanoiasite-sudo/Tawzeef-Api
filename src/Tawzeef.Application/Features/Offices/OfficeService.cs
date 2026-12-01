@@ -1,6 +1,7 @@
 using Microsoft.Extensions.Configuration;
 using Tawzeef.Application.Common;
 using Tawzeef.Domain.Contracts;
+using Tawzeef.Domain.Entities.CommercialAds;
 using Tawzeef.Domain.Entities.JobAdvertisements;
 using Tawzeef.Domain.Entities.Offices;
 using Tawzeef.Domain.Enums;
@@ -36,6 +37,7 @@ public class OfficeService(IUnitOfWork uow, IFileStorage fileStorage, IConfigura
         await uow.Repository<EmploymentOffice>().AddAsync(office, ct);
 
         await uow.Repository<JobAdvertisementPackage>().AddRangeAsync(DefaultJobAdvertisementPackages(office.Id), ct);
+        await uow.Repository<CommercialAdPackage>().AddRangeAsync(DefaultCommercialAdPackages(office.Id), ct);
         await uow.SaveChangesAsync(ct);
 
         return ServiceResult<OfficeDto>.Success(office.ToDto());
@@ -60,6 +62,29 @@ public class OfficeService(IUnitOfWork uow, IFileStorage fileStorage, IConfigura
         {
             OfficeId = officeId, Level = 3, Name = "الباقة المميزة",
             Price = 350m, Currency = "EGP", CvViewLimit = null, DurationDays = 30,
+        },
+    ];
+
+    /// <summary>peppy-greeting-lighthouse.md's plan §2 — the 3 levels map to cumulative public
+    /// placements (Common.CommercialAdPlacementRules): Level 1 shows in the jobs section only,
+    /// Level 2 adds the home page, Level 3 adds the job-seeker pages too. Prices are an initial
+    /// suggestion, fully editable from the office's own package-management screen afterward.</summary>
+    private static CommercialAdPackage[] DefaultCommercialAdPackages(Guid officeId) =>
+    [
+        new()
+        {
+            OfficeId = officeId, Level = 1, Name = "أساسية — قسم الإعلانات",
+            Price = 150m, Currency = "EGP", DurationDays = 15,
+        },
+        new()
+        {
+            OfficeId = officeId, Level = 2, Name = "متقدمة — + الصفحة الرئيسية",
+            Price = 300m, Currency = "EGP", DurationDays = 20,
+        },
+        new()
+        {
+            OfficeId = officeId, Level = 3, Name = "مميزة — + صفحات الباحثين عن عمل",
+            Price = 500m, Currency = "EGP", DurationDays = 30,
         },
     ];
 
@@ -90,6 +115,7 @@ public class OfficeService(IUnitOfWork uow, IFileStorage fileStorage, IConfigura
         office.City = dto.City?.Trim();
         office.Phone = dto.Phone?.Trim();
         office.Email = dto.Email?.Trim();
+        office.PaymentContactPhone = dto.PaymentContactPhone?.Trim();
 
         uow.Repository<EmploymentOffice>().Update(office);
         await uow.SaveChangesAsync(ct);

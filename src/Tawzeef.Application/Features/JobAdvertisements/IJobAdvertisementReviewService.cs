@@ -34,9 +34,11 @@ public interface IJobAdvertisementReviewService
     Task<ServiceResult<JobAdvertisementDto>> PauseAsync(Guid officeId, Guid id, CancellationToken ct = default);
     Task<ServiceResult<JobAdvertisementDto>> ResumeAsync(Guid officeId, Guid id, CancellationToken ct = default);
     /// <summary>The receipt photo is required (2026-11-25 product decision) — a payment can't be
-    /// confirmed without one.</summary>
+    /// confirmed without one. No package parameter (confirmed 2026-11-30): the employer already
+    /// picked the package at ad-creation time, and the ad must already be Published (ApproveAsync
+    /// sets that directly now) — this call only records the payment and unlocks contact info/CV.</summary>
     Task<ServiceResult<JobAdvertisementDto>> ConfirmPaymentAsync(
-        Guid officeId, Guid reviewerId, Guid id, ConfirmAdvertisementPaymentDto dto,
+        Guid officeId, Guid reviewerId, Guid id,
         Stream receiptContent, string receiptFileName, string receiptContentType, long receiptFileSizeBytes,
         CancellationToken ct = default);
 }

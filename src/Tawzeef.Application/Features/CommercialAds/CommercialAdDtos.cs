@@ -1,0 +1,142 @@
+using System.ComponentModel.DataAnnotations;
+using Tawzeef.Application.Features.CommercialAdPackages;
+using Tawzeef.Domain.Enums;
+
+namespace Tawzeef.Application.Features.CommercialAds;
+
+public class CreateCommercialAdDto
+{
+    /// <summary>Which of the advertiser's own Approved offices this ad runs through — same
+    /// reasoning as CreateJobAdvertisementDto.OfficeId.</summary>
+    [Required(ErrorMessage = "لازم تحدد المكتب.")]
+    public Guid OfficeId { get; set; }
+
+    /// <summary>Confirmed 2026-11-30: the advertiser picks the package themselves while filling in
+    /// the ad's own details — not the office at payment-confirm time (the job-ad-packages flow's
+    /// pattern, reversed on purpose for this feature per explicit product decision). Must belong to
+    /// the chosen OfficeId and be IsActive (CommercialAdService.CreateAsync).</summary>
+    [Required(ErrorMessage = "لازم تختار باقة.")]
+    public Guid CommercialAdPackageId { get; set; }
+
+    [Required(ErrorMessage = "عنوان الإعلان مطلوب."), MaxLength(200, ErrorMessage = "عنوان الإعلان طويل أكتر من اللازم.")]
+    public string Title { get; set; } = string.Empty;
+
+    [MaxLength(2000, ErrorMessage = "الرابط طويل أكتر من اللازم."), Url(ErrorMessage = "الرابط ده غير صالح.")]
+    public string? ClickThroughUrl { get; set; }
+}
+
+/// <summary>Full-replace PUT, same convention as every other profile-update DTO in this
+/// codebase. Only reachable while the ad is still Draft/Rejected (CommercialAdService.UpdateAsync),
+/// so re-picking the package here is still "before submission", not after.</summary>
+public class UpdateCommercialAdDto
+{
+    [Required(ErrorMessage = "لازم تختار باقة.")]
+    public Guid CommercialAdPackageId { get; set; }
+
+    [Required(ErrorMessage = "عنوان الإعلان مطلوب."), MaxLength(200, ErrorMessage = "عنوان الإعلان طويل أكتر من اللازم.")]
+    public string Title { get; set; } = string.Empty;
+
+    [MaxLength(2000, ErrorMessage = "الرابط طويل أكتر من اللازم."), Url(ErrorMessage = "الرابط ده غير صالح.")]
+    public string? ClickThroughUrl { get; set; }
+}
+
+public class CommercialAdReasonDto
+{
+    [Required(ErrorMessage = "السبب مطلوب."), MaxLength(1000, ErrorMessage = "السبب طويل أكتر من اللازم.")]
+    public string Reason { get; set; } = string.Empty;
+}
+
+public class CommercialAdPaymentDto
+{
+    public Guid Id { get; set; }
+    public string PaymentStatus { get; set; } = string.Empty;
+    public decimal Amount { get; set; }
+    public string Currency { get; set; } = string.Empty;
+    public string PaymentMethod { get; set; } = string.Empty;
+    public DateTime? PaidAt { get; set; }
+    public string ReceiptUrl { get; set; } = string.Empty;
+}
+
+public class CommercialAdListItemDto
+{
+    public Guid Id { get; set; }
+    public string Title { get; set; } = string.Empty;
+    public string Status { get; set; } = string.Empty;
+    public DateTime? SubmittedAt { get; set; }
+    public DateTime? PublishedAt { get; set; }
+    public DateTime? ExpiresAt { get; set; }
+
+    /// <summary>Only populated on the office review queue — the advertiser's own list already
+    /// knows whose ads they are.</summary>
+    public string? AdvertiserDisplayName { get; set; }
+
+    public Guid OfficeId { get; set; }
+    public string? OfficeName { get; set; }
+
+    /// <summary>The package the advertiser picked at creation — set from the moment the ad is a
+    /// Draft, long before any payment (CommercialAd.CommercialAdPackageId's doc comment).</summary>
+    public CommercialAdPackageDto? Package { get; set; }
+}
+
+public class CommercialAdDto
+{
+    public Guid Id { get; set; }
+    public string Title { get; set; } = string.Empty;
+    public string ImageUrl { get; set; } = string.Empty;
+    public string? ClickThroughUrl { get; set; }
+
+    public string Status { get; set; } = string.Empty;
+    public DateTime? SubmittedAt { get; set; }
+    public DateTime? ApprovedAt { get; set; }
+    public string? RejectionReason { get; set; }
+    public DateTime? PublishedAt { get; set; }
+    public DateTime? ExpiresAt { get; set; }
+
+    public Guid OfficeId { get; set; }
+    public string? OfficeName { get; set; }
+    public string? AdvertiserDisplayName { get; set; }
+
+    public CommercialAdPaymentDto? Payment { get; set; }
+
+    /// <summary>EmploymentOffice.PaymentContactPhone's doc comment — lets the advertiser's own ad
+    /// detail page show who to pay while the ad is approved and awaiting payment, not just in the
+    /// one-time approval notification.</summary>
+    public string? OfficePaymentContactPhone { get; set; }
+
+    /// <summary>The package the advertiser picked at creation — present from the Draft stage
+    /// onward, independent of payment status.</summary>
+    public CommercialAdPackageDto? Package { get; set; }
+
+    /// <summary>Snapshotted from Package.Level at payment-confirm time — null until paid/published,
+    /// and frozen from then on even if the office later edits/deactivates the package (same
+    /// snapshot principle as JobAdvertisement.CvViewLimit).</summary>
+    public int? PlacementLevel { get; set; }
+}
+
+public class PublicCommercialAdDto
+{
+    public Guid Id { get; set; }
+    public string ImageUrl { get; set; } = string.Empty;
+    public string? ClickThroughUrl { get; set; }
+}
+
+public class CommercialAdQueryDto
+{
+    public CommercialAdStatus? Status { get; set; }
+    public int PageIndex { get; set; }
+    public int PageSize { get; set; } = 20;
+}
+
+public class CommercialAdImageFileDto
+{
+    public Stream Content { get; set; } = Stream.Null;
+    public string FileName { get; set; } = string.Empty;
+    public string ContentType { get; set; } = string.Empty;
+}
+
+public class CommercialAdReceiptFileDto
+{
+    public Stream Content { get; set; } = Stream.Null;
+    public string FileName { get; set; } = string.Empty;
+    public string ContentType { get; set; } = string.Empty;
+}

@@ -75,6 +75,36 @@ public class JobSeekerProfileService(
         return ServiceResult<JobSeekerProfileDto>.Success(profile.ToDto(updatedDocuments));
     }
 
+    /// <summary>Confirmed 2026-11-30: just a one-way notification to the job seeker's own Approved
+    /// offices — no new entity, no review queue (unlike SuggestedCategoryId on the employer job-ad
+    /// side, this never gates anything, DesiredCategoryId itself is untouched).</summary>
+    public async Task<ServiceResult> SuggestCategoryAsync(Guid userId, SuggestJobCategoryDto dto, CancellationToken ct = default)
+    {
+        var profile = await uow.Repository<JobSeekerProfile>().FindAsync(p => p.UserId == userId, ct: ct);
+        if (profile is null) return ServiceResult.NotFound("لا يوجد ملف باحث عن عمل لهذا المستخدم.");
+
+        var name = dto.Name.Trim();
+
+        var approvedOfficeIds = (await uow.Repository<JobSeekerOfficeApplication>().ListAsync(
+            a => a.JobSeekerId == profile.Id && a.ReviewStatus == JobSeekerReviewStatus.Approved, ct: ct))
+            .Select(a => a.OfficeId)
+            .Distinct();
+
+        foreach (var officeId in approvedOfficeIds)
+        {
+            await notificationService.CreateForAllOfficeStaffAsync(
+                officeId, "JobSeekerCategorySuggestion.Submitted",
+                $"باحث عن عمل اقترح تخصص جديد: \"{name}\".", nameof(JobSeekerProfile), profile.Id, ct);
+        }
+
+        // CreateForAllOfficeStaffAsync only adds to the change tracker — every other call site in
+        // this codebase commits itself afterward (JobAdvertisementService.SubmitForReviewAsync's
+        // own pattern); missed this the first time, caught live (no notification actually landed).
+        await uow.SaveChangesAsync(ct);
+
+        return ServiceResult.Success();
+    }
+
     public async Task<ServiceResult<JobSeekerDocumentDto>> UploadDocumentAsync(
         Guid userId,
         JobSeekerDocumentType documentType,

@@ -32,6 +32,12 @@ public class JobSeekersController(
     public async Task<IActionResult> UpdateDesiredCategory([FromBody] UpdateDesiredCategoryDto dto, CancellationToken ct)
         => Respond(await service.UpdateDesiredCategoryAsync(RequireUserId(), dto, ct));
 
+    /// <summary>Confirmed 2026-11-30 — just notifies the job seeker's own offices, no gating.</summary>
+    [HttpPost("me/suggest-category")]
+    [RequiresPermission("jobseekers.editown")]
+    public async Task<IActionResult> SuggestCategory([FromBody] SuggestJobCategoryDto dto, CancellationToken ct)
+        => Respond(await service.SuggestCategoryAsync(RequireUserId(), dto, ct));
+
     [HttpPost("me/documents")]
     [RequiresPermission("jobseekers.uploaddocuments")]
     public async Task<IActionResult> UploadDocument([FromForm] UploadJobSeekerDocumentRequest request, CancellationToken ct)

@@ -1,8 +1,11 @@
 using Microsoft.Extensions.DependencyInjection;
 using Tawzeef.Application.BackgroundJobs;
 using Tawzeef.Application.Features.Accounts;
+using Tawzeef.Application.Features.Advertisers;
 using Tawzeef.Application.Features.AuditLog;
 using Tawzeef.Application.Features.Auth;
+using Tawzeef.Application.Features.CommercialAdPackages;
+using Tawzeef.Application.Features.CommercialAds;
 using Tawzeef.Application.Features.Complaints;
 using Tawzeef.Application.Features.Courses;
 using Tawzeef.Application.Features.Employers;
@@ -55,6 +58,10 @@ public static class ApplicationDI
         services.AddScoped<IGovernorateService, GovernorateService>();
         services.AddScoped<IBannerService, BannerService>();
         services.AddScoped<IAccountsService, AccountsService>();
+        services.AddScoped<IAdvertiserProfileService, AdvertiserProfileService>();
+        services.AddScoped<ICommercialAdPackageService, CommercialAdPackageService>();
+        services.AddScoped<ICommercialAdService, CommercialAdService>();
+        services.AddScoped<ICommercialAdReviewService, CommercialAdReviewService>();
         services.AddHostedService<FollowUpNotificationService>();
         return services;
     }

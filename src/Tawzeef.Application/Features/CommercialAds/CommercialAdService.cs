@@ -1,0 +1,212 @@
+using Microsoft.Extensions.Configuration;
+using Tawzeef.Application.Common;
+using Tawzeef.Application.Features.CommercialAdPackages;
+using Tawzeef.Application.Features.Notifications;
+using Tawzeef.Domain.Common;
+using Tawzeef.Domain.Contracts;
+using Tawzeef.Domain.Entities.Advertisers;
+using Tawzeef.Domain.Entities.CommercialAds;
+using Tawzeef.Domain.Entities.Offices;
+using Tawzeef.Domain.Enums;
+
+namespace Tawzeef.Application.Features.CommercialAds;
+
+public class CommercialAdService(IUnitOfWork uow, IFileStorage fileStorage, IConfiguration configuration, INotificationService notificationService) : ICommercialAdService
+{
+    private static readonly string[] ImageAllowedMimeTypes = ["image/jpeg", "image/png"];
+    private const long DefaultMaxFileSizeBytes = 2 * 1024 * 1024;
+
+    public async Task<ServiceResult<PagedResult<CommercialAdListItemDto>>> ListMineAsync(
+        Guid userId, CommercialAdQueryDto query, CancellationToken ct = default)
+    {
+        var advertiser = await uow.Repository<Advertiser>().FindAsync(a => a.UserId == userId, ct: ct);
+        if (advertiser is null) return ServiceResult<PagedResult<CommercialAdListItemDto>>.NotFound("مفيش حساب معلن مربوط بالمستخدم ده.");
+
+        var pageIndex = Math.Max(query.PageIndex, 0);
+        var pageSize = query.PageSize is > 0 and <= 100 ? query.PageSize : 20;
+
+        var page = await uow.Repository<CommercialAd>().PageAsync(
+            pageIndex,
+            pageSize,
+            a => a.AdvertiserId == advertiser.Id && (!query.Status.HasValue || a.Status == query.Status.Value),
+            orderBy: a => a.CreationDate,
+            descending: true,
+            ct: ct);
+
+        var officeIds = page.Items.Select(a => a.OfficeId).Distinct().ToList();
+        var officeNamesById = officeIds.Count == 0
+            ? new Dictionary<Guid, string>()
+            : (await uow.Repository<EmploymentOffice>().ListAsync(o => officeIds.Contains(o.Id), ct: ct))
+                .ToDictionary(o => o.Id, o => o.ArName ?? o.Name);
+
+        var packageIds = page.Items.Where(a => a.CommercialAdPackageId.HasValue).Select(a => a.CommercialAdPackageId!.Value).Distinct().ToList();
+        var packagesById = packageIds.Count == 0
+            ? new Dictionary<Guid, CommercialAdPackage>()
+            : (await uow.Repository<CommercialAdPackage>().ListAsync(p => packageIds.Contains(p.Id), ct: ct))
+                .ToDictionary(p => p.Id);
+
+        return ServiceResult<PagedResult<CommercialAdListItemDto>>.Success(new PagedResult<CommercialAdListItemDto>
+        {
+            Items = page.Items.Select(a => a.ToListItemDto(
+                officeName: officeNamesById.GetValueOrDefault(a.OfficeId),
+                package: a.CommercialAdPackageId.HasValue ? packagesById.GetValueOrDefault(a.CommercialAdPackageId.Value) : null)).ToList(),
+            PageIndex = page.PageIndex,
+            PageSize = page.PageSize,
+            TotalCount = page.TotalCount,
+        });
+    }
+
+    public async Task<ServiceResult<CommercialAdDto>> GetMineByIdAsync(Guid userId, Guid id, CancellationToken ct = default)
+    {
+        var (ad, error) = await LoadMineAsync(userId, id, ct);
+        if (error is not null) return ServiceResult<CommercialAdDto>.NotFound(error);
+
+        var payment = await uow.Repository<CommercialAdPayment>().FindAsync(p => p.CommercialAdId == ad!.Id, ct: ct);
+        var office = await uow.Repository<EmploymentOffice>().FindAsync(o => o.Id == ad!.OfficeId, ct: ct);
+        var package = await LoadPackageAsync(ad!.CommercialAdPackageId, ct);
+        return ServiceResult<CommercialAdDto>.Success(ad!.ToDto(
+            payment, officeName: office?.ArName ?? office?.Name, package: package,
+            officePaymentContactPhone: office?.PaymentContactPhone));
+    }
+
+    public async Task<ServiceResult<IReadOnlyList<CommercialAdPackageDto>>> ListActivePackagesForOfficeAsync(Guid officeId, CancellationToken ct = default)
+    {
+        var packages = await uow.Repository<CommercialAdPackage>().ListAsync(p => p.OfficeId == officeId && p.IsActive, ct: ct);
+        return ServiceResult<IReadOnlyList<CommercialAdPackageDto>>.Success(
+            packages.OrderBy(p => p.Level).Select(p => p.ToDto()).ToList());
+    }
+
+    private Task<CommercialAdPackage?> LoadPackageAsync(Guid? packageId, CancellationToken ct) =>
+        packageId.HasValue
+            ? uow.Repository<CommercialAdPackage>().FindAsync(p => p.Id == packageId.Value, ct: ct)
+            : Task.FromResult<CommercialAdPackage?>(null);
+
+    public async Task<ServiceResult<CommercialAdDto>> CreateAsync(
+        Guid userId, CreateCommercialAdDto dto, Stream imageContent, string imageFileName, string imageContentType, long imageFileSizeBytes, CancellationToken ct = default)
+    {
+        var advertiser = await uow.Repository<Advertiser>().FindAsync(a => a.UserId == userId, ct: ct);
+        if (advertiser is null) return ServiceResult<CommercialAdDto>.NotFound("مفيش حساب معلن مربوط بالمستخدم ده.");
+
+        // Same gate as JobAdvertisementService.CreateAsync — can't start a draft ad until the
+        // advertiser has an Approved relationship with the chosen office. Unlike Employer, this is
+        // never Draft/Submitted in practice (AdvertiserOfficeApplication's doc comment — rows are
+        // auto-approved at registration), so this also catches "picked an office never applied to".
+        var officeApplication = await uow.Repository<AdvertiserOfficeApplication>().FindAsync(
+            a => a.AdvertiserId == advertiser.Id && a.OfficeId == dto.OfficeId && a.VerificationStatus == AdvertiserVerificationStatus.Approved, ct: ct);
+        if (officeApplication is null)
+            return ServiceResult<CommercialAdDto>.Forbidden("لازم تضيف المكتب ده لحسابك الأول قبل ما تنشر إعلانات تجارية من خلاله.");
+
+        var package = await uow.Repository<CommercialAdPackage>().FindAsync(
+            p => p.Id == dto.CommercialAdPackageId && p.OfficeId == dto.OfficeId, ct: ct);
+        if (package is null) return ServiceResult<CommercialAdDto>.NotFound("الباقة غير موجودة.");
+        if (!package.IsActive) return ServiceResult<CommercialAdDto>.Invalid("هذه الباقة متوقفة ولا يمكن استخدامها حاليًا.");
+
+        if (!ImageAllowedMimeTypes.Contains(imageContentType, StringComparer.OrdinalIgnoreCase))
+            return ServiceResult<CommercialAdDto>.Invalid("نوع الملف غير مدعوم — يُسمح فقط بـ JPG وPNG.");
+
+        var maxSizeBytes = configuration.GetValue<long?>("Uploads:MaxFileSizeBytes") ?? DefaultMaxFileSizeBytes;
+        if (imageFileSizeBytes <= 0 || imageFileSizeBytes > maxSizeBytes)
+            return ServiceResult<CommercialAdDto>.Invalid($"حجم الملف كبير جدًا — الحد الأقصى {maxSizeBytes / (1024 * 1024)} ميجابايت.");
+
+        var storageKey = await fileStorage.SaveAsync(imageContent, imageFileName, imageContentType, ct);
+
+        var ad = new CommercialAd
+        {
+            Id = Guid.NewGuid(),
+            OfficeId = dto.OfficeId,
+            AdvertiserId = advertiser.Id,
+            ImageStorageKey = storageKey,
+            ImageOriginalFileName = imageFileName,
+            ImageContentType = imageContentType,
+        }.ApplyFrom(dto);
+        await uow.Repository<CommercialAd>().AddAsync(ad, ct);
+        await uow.SaveChangesAsync(ct);
+
+        return ServiceResult<CommercialAdDto>.Success(ad.ToDto(package: package));
+    }
+
+    public async Task<ServiceResult<CommercialAdDto>> UpdateAsync(Guid userId, Guid id, UpdateCommercialAdDto dto, CancellationToken ct = default)
+    {
+        var (ad, error) = await LoadMineAsync(userId, id, ct);
+        if (error is not null) return ServiceResult<CommercialAdDto>.NotFound(error);
+
+        if (ad!.Status is not (CommercialAdStatus.Draft or CommercialAdStatus.Rejected))
+            return ServiceResult<CommercialAdDto>.Conflict("الإعلان ده مينفعش يتعدّل في حالته الحالية.");
+
+        var package = await uow.Repository<CommercialAdPackage>().FindAsync(
+            p => p.Id == dto.CommercialAdPackageId && p.OfficeId == ad.OfficeId, ct: ct);
+        if (package is null) return ServiceResult<CommercialAdDto>.NotFound("الباقة غير موجودة.");
+        if (!package.IsActive) return ServiceResult<CommercialAdDto>.Invalid("هذه الباقة متوقفة ولا يمكن استخدامها حاليًا.");
+
+        ad.ApplyFrom(dto);
+        if (ad.Status == CommercialAdStatus.Rejected)
+        {
+            ad.Status = CommercialAdStatus.Draft;
+            ad.RejectionReason = null;
+        }
+
+        uow.Repository<CommercialAd>().Update(ad);
+        await uow.SaveChangesAsync(ct);
+
+        return ServiceResult<CommercialAdDto>.Success(ad.ToDto(package: package));
+    }
+
+    public async Task<ServiceResult<CommercialAdDto>> SubmitForReviewAsync(Guid userId, Guid id, CancellationToken ct = default)
+    {
+        var advertiser = await uow.Repository<Advertiser>().FindAsync(a => a.UserId == userId, ct: ct);
+        if (advertiser is null) return ServiceResult<CommercialAdDto>.NotFound("مفيش حساب معلن مربوط بالمستخدم ده.");
+
+        var ad = await uow.Repository<CommercialAd>().FindAsync(a => a.Id == id && a.AdvertiserId == advertiser.Id, ct: ct);
+        if (ad is null) return ServiceResult<CommercialAdDto>.NotFound("الإعلان ده مش موجود.");
+
+        if (ad.Status != CommercialAdStatus.Draft)
+            return ServiceResult<CommercialAdDto>.Conflict("التقديم للمراجعة بيكون بس للإعلان اللي لسه مسودة.");
+
+        ad.Status = CommercialAdStatus.SubmittedForReview;
+        ad.SubmittedAt = DateTime.UtcNow;
+        uow.Repository<CommercialAd>().Update(ad);
+
+        await notificationService.CreateForAllOfficeStaffAsync(
+            ad.OfficeId, "CommercialAd.Submitted", $"إعلان تجاري جديد قُدّم للمراجعة: \"{ad.Title}\".", nameof(CommercialAd), ad.Id, ct);
+
+        await uow.SaveChangesAsync(ct);
+
+        return ServiceResult<CommercialAdDto>.Success(ad.ToDto(package: await LoadPackageAsync(ad.CommercialAdPackageId, ct)));
+    }
+
+    public async Task<ServiceResult<List<PublicCommercialAdDto>>> ListPublicAsync(CommercialAdPlacement placement, CancellationToken ct = default)
+    {
+        var now = DateTime.UtcNow;
+        var ads = await uow.Repository<CommercialAd>().ListAsync(
+            a => a.Status == CommercialAdStatus.Published && a.ExpiresAt != null && a.ExpiresAt > now, ct: ct);
+
+        return ServiceResult<List<PublicCommercialAdDto>>.Success(
+            ads.Where(a => CommercialAdPlacementRules.LevelCoversPlacement(a.PlacementLevel ?? 0, placement))
+                .OrderByDescending(a => a.PublishedAt)
+                .Select(a => a.ToPublicDto())
+                .ToList());
+    }
+
+    public async Task<CommercialAdImageFileDto?> GetImageFileAsync(Guid id, CancellationToken ct = default)
+    {
+        var ad = await uow.Repository<CommercialAd>().FindAsync(a => a.Id == id, ct: ct);
+        if (ad is null) return null;
+
+        var content = await fileStorage.OpenReadAsync(ad.ImageStorageKey, ct);
+        return new CommercialAdImageFileDto
+        {
+            Content = content,
+            FileName = ad.ImageOriginalFileName,
+            ContentType = ad.ImageContentType,
+        };
+    }
+
+    private async Task<(CommercialAd? Ad, string? Error)> LoadMineAsync(Guid userId, Guid id, CancellationToken ct)
+    {
+        var advertiser = await uow.Repository<Advertiser>().FindAsync(a => a.UserId == userId, ct: ct);
+        if (advertiser is null) return (null, "مفيش حساب معلن مربوط بالمستخدم ده.");
+
+        var ad = await uow.Repository<CommercialAd>().FindAsync(a => a.Id == id && a.AdvertiserId == advertiser.Id, ct: ct);
+        return ad is null ? (null, "الإعلان ده مش موجود.") : (ad, null);
+    }
+}

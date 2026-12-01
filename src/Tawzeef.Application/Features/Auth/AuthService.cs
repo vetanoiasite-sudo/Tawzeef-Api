@@ -4,6 +4,7 @@ using Microsoft.AspNetCore.Identity;
 using Tawzeef.Application.Common;
 using Tawzeef.Domain.Common;
 using Tawzeef.Domain.Contracts;
+using Tawzeef.Domain.Entities.Advertisers;
 using Tawzeef.Domain.Entities.Auth;
 using Tawzeef.Domain.Entities.Employers;
 using Tawzeef.Domain.Entities.JobSeekers;
@@ -191,6 +192,11 @@ public class AuthService(
             : await uow.Repository<EmploymentOffice>().ListAsync(o => dto.OfficeIds.Contains(o.Id) && o.Status == OfficeStatus.Active, ct: ct);
         if (offices.Count == 0) return ServiceResult<AuthResultDto>.Invalid("اختر مكتب توظيف صالح واحدًا على الأقل.");
 
+        // [Required] on a bool never rejects false, so this is checked here instead — added
+        // 2026-12-01: registration now gates on explicit terms/privacy-policy acceptance.
+        if (!dto.AcceptTerms)
+            return ServiceResult<AuthResultDto>.Invalid("لازم توافق على الشروط والأحكام وسياسة الخصوصية.");
+
         if (await userManager.FindByNameAsync(phoneNumber) is not null)
             return ServiceResult<AuthResultDto>.Conflict("رقم الهاتف هذا مسجل بالفعل.");
 
@@ -213,6 +219,7 @@ public class AuthService(
             PhoneNumberConfirmed = false, // no OTP step anymore — unverified until that comes back
             Email = email,
             FullName = dto.FullName.Trim(),
+            AcceptedTermsAt = DateTime.UtcNow,
         };
 
         var createResult = await userManager.CreateAsync(user, dto.Password);
@@ -268,6 +275,10 @@ public class AuthService(
             : await uow.Repository<EmploymentOffice>().ListAsync(o => dto.OfficeIds.Contains(o.Id) && o.Status == OfficeStatus.Active, ct: ct);
         if (offices.Count == 0) return ServiceResult<AuthResultDto>.Invalid("اختر مكتب توظيف صالح واحدًا على الأقل.");
 
+        // Same as RegisterJobSeekerAsync's own check — see its comment.
+        if (!dto.AcceptTerms)
+            return ServiceResult<AuthResultDto>.Invalid("لازم توافق على الشروط والأحكام وسياسة الخصوصية.");
+
         if (await userManager.FindByNameAsync(phoneNumber) is not null)
             return ServiceResult<AuthResultDto>.Conflict("رقم الهاتف هذا مسجل بالفعل.");
 
@@ -286,6 +297,7 @@ public class AuthService(
             PhoneNumberConfirmed = false, // no OTP step anymore — unverified until that comes back
             Email = email,
             FullName = dto.RepresentativeName.Trim(),
+            AcceptedTermsAt = DateTime.UtcNow,
         };
 
         var createResult = await userManager.CreateAsync(user, dto.Password);
@@ -323,6 +335,86 @@ public class AuthService(
             FullName = user.FullName,
             EmployerId = employer.Id,
             Role = "Employer",
+            AccessToken = accessToken,
+            ExpiresAt = expiresAt,
+        });
+    }
+
+    /// <summary>peppy-greeting-lighthouse.md's plan — mirrors RegisterEmployerAsync exactly, except
+    /// every AdvertiserOfficeApplication row is created Approved directly (no document/KYC review
+    /// step exists for this account type, unlike Employer — AdvertiserOfficeApplication's doc
+    /// comment), so the advertiser can start a draft commercial ad against any office they just
+    /// registered with immediately.</summary>
+    public async Task<ServiceResult<AuthResultDto>> RegisterAdvertiserAsync(RegisterAdvertiserDto dto, CancellationToken ct = default)
+    {
+        var phoneNumber = dto.MobileNumber.Trim();
+
+        var offices = dto.AllOffices
+            ? await uow.Repository<EmploymentOffice>().ListAsync(o => o.Status == OfficeStatus.Active, ct: ct)
+            : await uow.Repository<EmploymentOffice>().ListAsync(o => dto.OfficeIds.Contains(o.Id) && o.Status == OfficeStatus.Active, ct: ct);
+        if (offices.Count == 0) return ServiceResult<AuthResultDto>.Invalid("اختر مكتب توظيف صالح واحدًا على الأقل.");
+
+        // Same as RegisterJobSeekerAsync's own check — see its comment.
+        if (!dto.AcceptTerms)
+            return ServiceResult<AuthResultDto>.Invalid("لازم توافق على الشروط والأحكام وسياسة الخصوصية.");
+
+        if (await userManager.FindByNameAsync(phoneNumber) is not null)
+            return ServiceResult<AuthResultDto>.Conflict("رقم الهاتف هذا مسجل بالفعل.");
+
+        var email = dto.Email.Trim();
+        if (await userManager.FindByEmailAsync(email) is not null)
+            return ServiceResult<AuthResultDto>.Conflict("هذا البريد الإلكتروني مسجل بالفعل.");
+
+        var otpError = await ConsumeEmailOtpTokenAsync(email, dto.OtpToken.Trim(), ct);
+        if (otpError is not null) return ServiceResult<AuthResultDto>.Invalid(otpError);
+
+        var user = new ApplicationUser
+        {
+            Id = Guid.NewGuid(),
+            UserName = phoneNumber,
+            PhoneNumber = phoneNumber,
+            PhoneNumberConfirmed = false,
+            Email = email,
+            FullName = dto.RepresentativeName?.Trim() is { Length: > 0 } rep ? rep : dto.DisplayName.Trim(),
+            AcceptedTermsAt = DateTime.UtcNow,
+        };
+
+        var createResult = await userManager.CreateAsync(user, dto.Password);
+        if (!createResult.Succeeded)
+            return ServiceResult<AuthResultDto>.Invalid(createResult.Errors.Select(e => e.Description));
+
+        var advertiser = new Advertiser
+        {
+            Id = Guid.NewGuid(),
+            UserId = user.Id,
+            DisplayName = dto.DisplayName.Trim(),
+            RepresentativeName = dto.RepresentativeName?.Trim(),
+            CompanyEmail = email,
+            CompanyPhone = phoneNumber,
+        };
+        await uow.Repository<Advertiser>().AddAsync(advertiser, ct);
+
+        foreach (var office in offices)
+        {
+            await uow.Repository<AdvertiserOfficeApplication>().AddAsync(new AdvertiserOfficeApplication
+            {
+                Id = Guid.NewGuid(),
+                AdvertiserId = advertiser.Id,
+                OfficeId = office.Id,
+                VerificationStatus = AdvertiserVerificationStatus.Approved,
+                ApprovedAt = DateTime.UtcNow,
+            }, ct);
+        }
+
+        await uow.SaveChangesAsync(ct);
+
+        var (accessToken, expiresAt) = tokenGenerator.GenerateToken(user.Id, user.FullName, isSuperAdmin: false, officeId: null);
+        return ServiceResult<AuthResultDto>.Success(new AuthResultDto
+        {
+            UserId = user.Id,
+            FullName = user.FullName,
+            AdvertiserId = advertiser.Id,
+            Role = "Advertiser",
             AccessToken = accessToken,
             ExpiresAt = expiresAt,
         });
@@ -440,6 +532,7 @@ public class AuthService(
         string role;
         Guid? jobSeekerProfileId = null;
         Guid? employerId = null;
+        Guid? advertiserId = null;
         if (user.IsSuperAdmin)
         {
             role = "SuperAdmin";
@@ -459,8 +552,18 @@ public class AuthService(
             else
             {
                 var employer = await uow.Repository<Employer>().FindAsync(e => e.UserId == user.Id, ct: ct);
-                role = "Employer";
-                employerId = employer?.Id;
+                if (employer is not null)
+                {
+                    role = "Employer";
+                    employerId = employer.Id;
+                }
+                else
+                {
+                    // peppy-greeting-lighthouse.md's plan — the 4th and last bare-account type.
+                    var advertiser = await uow.Repository<Tawzeef.Domain.Entities.Advertisers.Advertiser>().FindAsync(a => a.UserId == user.Id, ct: ct);
+                    role = "Advertiser";
+                    advertiserId = advertiser?.Id;
+                }
             }
         }
 
@@ -473,6 +576,7 @@ public class AuthService(
             FullName = user.FullName,
             JobSeekerProfileId = jobSeekerProfileId,
             EmployerId = employerId,
+            AdvertiserId = advertiserId,
             Role = role,
             OfficeId = membership?.OfficeId,
             PermissionCodes = permissionCodes,

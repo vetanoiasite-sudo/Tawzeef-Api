@@ -17,3 +17,6 @@ backups/
 .idea/
 .DS_Store
 Thumbs.db
+
+# Stray dev-server output redirected to a file during local testing — never source.
+*.log

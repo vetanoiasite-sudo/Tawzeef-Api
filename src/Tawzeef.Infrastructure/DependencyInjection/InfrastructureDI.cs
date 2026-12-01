@@ -59,6 +59,7 @@ public static class InfrastructureDI
         else
             services.AddScoped<IEmailSender, SmtpEmailSender>();
         services.AddHostedService<JobAdvertisementExpiryService>();
+        services.AddHostedService<CommercialAdExpiryService>();
 
         return services;
     }

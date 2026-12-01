@@ -26,6 +26,7 @@ internal static class OfficeMapping
         City = e.City,
         Phone = e.Phone,
         Email = e.Email,
+        PaymentContactPhone = e.PaymentContactPhone,
         Status = e.Status.ToString(),
         LogoUrl = e.LogoStorageKey is null ? null : $"/api/offices/{e.Id}/logo",
     };

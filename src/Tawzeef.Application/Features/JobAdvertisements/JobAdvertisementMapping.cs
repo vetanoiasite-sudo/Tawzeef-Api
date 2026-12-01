@@ -1,3 +1,4 @@
+using Tawzeef.Application.Features.JobAdvertisementPackages;
 using Tawzeef.Domain.Entities.JobAdvertisements;
 
 namespace Tawzeef.Application.Features.JobAdvertisements;
@@ -6,12 +7,14 @@ internal static class JobAdvertisementMapping
 {
     public static JobAdvertisement ApplyFrom(this JobAdvertisement ad, CreateJobAdvertisementDto dto)
     {
+        ad.JobAdvertisementPackageId = dto.JobAdvertisementPackageId;
         ad.Title = dto.Title.Trim();
         ad.Description = dto.Description?.Trim();
         ad.ExperienceRequirement = dto.ExperienceRequirement?.Trim();
         ad.WorkingHours = dto.WorkingHours?.Trim();
         ad.Address = dto.Address?.Trim();
         ad.Category = dto.Category?.Trim();
+        ad.SuggestedCategoryId = dto.SuggestedCategoryId;
         ad.City = dto.City?.Trim();
         ad.EmploymentType = dto.EmploymentType;
         ad.SalaryMin = dto.SalaryMin;
@@ -21,13 +24,16 @@ internal static class JobAdvertisementMapping
     }
 
     public static JobAdvertisementListItemDto ToListItemDto(
-        this JobAdvertisement ad, string? employerDisplayName = null, string? categoryName = null, string? officeName = null) => new()
+        this JobAdvertisement ad, string? employerDisplayName = null, string? categoryName = null,
+        string? officeName = null, string? suggestedCategoryName = null, JobAdvertisementPackage? package = null) => new()
     {
         Id = ad.Id,
         Title = ad.Title,
         City = ad.City,
         Category = ad.Category,
         CategoryName = categoryName,
+        SuggestedCategoryId = ad.SuggestedCategoryId,
+        SuggestedCategoryName = suggestedCategoryName,
         Status = ad.Status.ToString(),
         VacancyCount = ad.VacancyCount,
         SubmittedAt = ad.SubmittedAt,
@@ -36,10 +42,13 @@ internal static class JobAdvertisementMapping
         EmployerDisplayName = employerDisplayName,
         OfficeId = ad.OfficeId,
         OfficeName = officeName,
+        Package = package?.ToDto(),
     };
 
     public static JobAdvertisementDto ToDto(
-        this JobAdvertisement ad, AdvertisementPayment? payment = null, string? employerDisplayName = null, string? categoryName = null, string? officeName = null) => new()
+        this JobAdvertisement ad, AdvertisementPayment? payment = null, string? employerDisplayName = null,
+        string? categoryName = null, string? officeName = null, string? suggestedCategoryName = null,
+        JobAdvertisementPackage? package = null, string? officePaymentContactPhone = null) => new()
     {
         Id = ad.Id,
         Title = ad.Title,
@@ -50,6 +59,8 @@ internal static class JobAdvertisementMapping
         Category = ad.Category,
         CategoryId = ad.CategoryId,
         CategoryName = categoryName,
+        SuggestedCategoryId = ad.SuggestedCategoryId,
+        SuggestedCategoryName = suggestedCategoryName,
         City = ad.City,
         EmploymentType = ad.EmploymentType?.ToString(),
         SalaryMin = ad.SalaryMin,
@@ -67,8 +78,10 @@ internal static class JobAdvertisementMapping
         OfficeId = ad.OfficeId,
         OfficeName = officeName,
         Payment = payment?.ToDto(),
+        Package = package?.ToDto(),
         CvViewLimit = ad.CvViewLimit,
         CvViewsUsed = ad.CvViewsUsed,
+        OfficePaymentContactPhone = officePaymentContactPhone,
     };
 
     public static AdvertisementPaymentDto ToDto(this AdvertisementPayment p) => new()

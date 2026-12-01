@@ -42,6 +42,14 @@ public class PermissionChecker(AppDbContext context) : IPermissionChecker
             "applicantevaluationreports.create", "applicantevaluationreports.view",
         ];
 
+    /// <summary>Same idea, for an Advertiser holding an Advertiser row (peppy-greeting-lighthouse.md's
+    /// plan) — mirrors EmployerOwnPermissions. The office's own review surface uses
+    /// commercialads.review/approve/reject/publish/pause, never granted here.</summary>
+    private static readonly HashSet<string> AdvertiserOwnPermissions =
+        [
+            "commercialads.view", "commercialads.create", "commercialads.editown", "commercialads.submit",
+        ];
+
     /// <summary>RBAC_PERMISSIONS.md §3: granted to *either* a JobSeeker or an Employer simply by
     /// holding that role.</summary>
     private static readonly HashSet<string> SharedOwnPermissions =
@@ -79,6 +87,9 @@ public class PermissionChecker(AppDbContext context) : IPermissionChecker
 
         if (await context.Employers.AnyAsync(e => e.UserId == user.Id, ct))
             return EmployerOwnPermissions.Contains(permissionCode) || SharedOwnPermissions.Contains(permissionCode);
+
+        if (await context.Advertisers.AnyAsync(a => a.UserId == user.Id, ct))
+            return AdvertiserOwnPermissions.Contains(permissionCode) || SharedOwnPermissions.Contains(permissionCode);
 
         return false;
     }

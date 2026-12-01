@@ -43,10 +43,16 @@ public class InterviewService(IUnitOfWork uow, INotificationService notification
         var ad = await uow.Repository<JobAdvertisement>().FindAsync(a => a.Id == application.JobAdvertisementId, ct: ct);
         if (jobSeeker is not null)
         {
-            var when = dto.ScheduledAt?.ToString("yyyy-MM-dd HH:mm") ?? "—";
+            // Confirmed 2026-12-02 (real complaint): this used to omit the location/meeting
+            // details entirely and print the raw sortable date format — neither actually told the
+            // job seeker what they needed to know to show up.
+            var when = dto.ScheduledAt.HasValue ? ArabicDateFormatter.FormatDateTime(dto.ScheduledAt.Value) : "—";
+            var whereSuffix = string.IsNullOrWhiteSpace(interview.LocationOrMeetingDetails)
+                ? string.Empty
+                : $" في {interview.LocationOrMeetingDetails}";
             await notificationService.CreateAsync(
                 application.OfficeId, jobSeeker.UserId, "Interview.Scheduled",
-                $"تم تحديد موعد مقابلة لك بخصوص وظيفة \"{ad?.Title}\" بتاريخ {when}.",
+                $"تم تحديد موعد مقابلة لك بخصوص وظيفة \"{ad?.Title}\" بتاريخ {when}{whereSuffix}.",
                 nameof(Interview), interview.Id, ct);
         }
 
@@ -155,13 +161,13 @@ public class InterviewService(IUnitOfWork uow, INotificationService notification
     private async Task<(JobApplication? Application, string? Error)> LoadOwnedByEmployerAsync(Guid userId, Guid applicationId, CancellationToken ct)
     {
         var employer = await uow.Repository<Employer>().FindAsync(e => e.UserId == userId, ct: ct);
-        if (employer is null) return (null, "No employer account for this user.");
+        if (employer is null) return (null, "مفيش حساب صاحب عمل مربوط بالمستخدم ده.");
 
         var application = await uow.Repository<JobApplication>().GetByIdAsync(applicationId, ct);
-        if (application is null) return (null, "Application not found.");
+        if (application is null) return (null, "الطلب ده مش موجود.");
 
         var adExists = await uow.Repository<JobAdvertisement>().AnyAsync(a => a.Id == application.JobAdvertisementId && a.EmployerId == employer.Id, ct);
-        return adExists ? (application, null) : (null, "Application not found.");
+        return adExists ? (application, null) : (null, "الطلب ده مش موجود.");
     }
 
     /// <summary>Resolves whichever of the three actors is calling: Office (officeId set), Employer
@@ -170,22 +176,22 @@ public class InterviewService(IUnitOfWork uow, INotificationService notification
         Guid userId, Guid? officeId, Guid applicationId, CancellationToken ct)
     {
         var application = await uow.Repository<JobApplication>().GetByIdAsync(applicationId, ct);
-        if (application is null) return (null, "Application not found.");
+        if (application is null) return (null, "الطلب ده مش موجود.");
 
         if (officeId.HasValue)
-            return application.OfficeId == officeId.Value ? (application, null) : (null, "Application not found.");
+            return application.OfficeId == officeId.Value ? (application, null) : (null, "الطلب ده مش موجود.");
 
         var employer = await uow.Repository<Employer>().FindAsync(e => e.UserId == userId, ct: ct);
         if (employer is not null)
         {
             var ownsAd = await uow.Repository<JobAdvertisement>().AnyAsync(a => a.Id == application.JobAdvertisementId && a.EmployerId == employer.Id, ct);
-            return ownsAd ? (application, null) : (null, "Application not found.");
+            return ownsAd ? (application, null) : (null, "الطلب ده مش موجود.");
         }
 
         var profile = await uow.Repository<JobSeekerProfile>().FindAsync(p => p.UserId == userId, ct: ct);
         if (profile is not null)
-            return application.JobSeekerId == profile.Id ? (application, null) : (null, "Application not found.");
+            return application.JobSeekerId == profile.Id ? (application, null) : (null, "الطلب ده مش موجود.");
 
-        return (null, "Application not found.");
+        return (null, "الطلب ده مش موجود.");
     }
 }

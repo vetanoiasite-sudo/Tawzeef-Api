@@ -57,9 +57,11 @@ public class SuggestionReviewService(IUnitOfWork uow, INotificationService notif
         suggestion.OfficeNotes = officeNotes.Trim();
         uow.Repository<Suggestion>().Update(suggestion);
 
+        // Confirmed 2026-12-02 (real complaint): this used to say only "تم الرد" with no sign of
+        // what the office actually replied — OfficeNotes is exactly that reply.
         await notificationService.CreateAsync(
             officeId, suggestion.SubmittedByUserId, "Suggestion.Responded",
-            "تم الرد على اقتراحك.", nameof(Suggestion), suggestion.Id, ct);
+            $"تم الرد على اقتراحك: {suggestion.OfficeNotes}", nameof(Suggestion), suggestion.Id, ct);
 
         await uow.SaveChangesAsync(ct);
 

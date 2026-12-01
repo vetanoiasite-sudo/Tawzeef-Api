@@ -1,0 +1,61 @@
+using Microsoft.AspNetCore.Mvc;
+using Tawzeef.Api.Authorization;
+using Tawzeef.Api.Common;
+using Tawzeef.Application.Features.CommercialAds;
+using Tawzeef.Domain.Contracts;
+
+namespace Tawzeef.Api.Controllers;
+
+/// <summary>Advertiser self-service — api/advertiser/commercial-ads routes, mirrors
+/// EmployerJobAdvertisementsController.</summary>
+[Route("api/advertiser/commercial-ads")]
+public class CommercialAdsController(ICommercialAdService service, ICurrentUser currentUser) : ApiControllerBase
+{
+    [HttpGet]
+    [RequiresPermission("commercialads.view")]
+    public async Task<IActionResult> List([FromQuery] CommercialAdQueryDto query, CancellationToken ct)
+        => RespondPaged(await service.ListMineAsync(RequireUserId(), query, ct));
+
+    [HttpGet("{id:guid}")]
+    [RequiresPermission("commercialads.view")]
+    public async Task<IActionResult> GetById(Guid id, CancellationToken ct)
+        => Respond(await service.GetMineByIdAsync(RequireUserId(), id, ct));
+
+    /// <summary>What the create/edit-ad form's package picker shows — active packages for the
+    /// office the advertiser is currently choosing.</summary>
+    [HttpGet("packages")]
+    [RequiresPermission("commercialads.view")]
+    public async Task<IActionResult> ListPackages([FromQuery] Guid officeId, CancellationToken ct)
+        => Respond(await service.ListActivePackagesForOfficeAsync(officeId, ct));
+
+    [HttpPost]
+    [RequiresPermission("commercialads.create")]
+    public async Task<IActionResult> Create([FromForm] CreateCommercialAdRequest request, CancellationToken ct)
+    {
+        if (request.Image is null || request.Image.Length == 0)
+            return BadRequest(new { message = "صورة الإعلان مطلوبة." });
+
+        var dto = new CreateCommercialAdDto
+        {
+            OfficeId = request.OfficeId,
+            CommercialAdPackageId = request.CommercialAdPackageId,
+            Title = request.Title,
+            ClickThroughUrl = request.ClickThroughUrl,
+        };
+        await using var stream = request.Image.OpenReadStream();
+        return Respond(await service.CreateAsync(
+            RequireUserId(), dto, stream, request.Image.FileName, request.Image.ContentType, request.Image.Length, ct));
+    }
+
+    [HttpPut("{id:guid}")]
+    [RequiresPermission("commercialads.editown")]
+    public async Task<IActionResult> Update(Guid id, [FromBody] UpdateCommercialAdDto dto, CancellationToken ct)
+        => Respond(await service.UpdateAsync(RequireUserId(), id, dto, ct));
+
+    [HttpPost("{id:guid}/submit")]
+    [RequiresPermission("commercialads.submit")]
+    public async Task<IActionResult> SubmitForReview(Guid id, CancellationToken ct)
+        => Respond(await service.SubmitForReviewAsync(RequireUserId(), id, ct));
+
+    private Guid RequireUserId() => currentUser.Id ?? throw new UnauthorizedAccessException();
+}

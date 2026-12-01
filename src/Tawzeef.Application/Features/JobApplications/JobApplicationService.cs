@@ -110,6 +110,29 @@ public class JobApplicationService(IUnitOfWork uow, INotificationService notific
         });
     }
 
+    public async Task<ServiceResult<MyApplicationListItemDto>> GetMineByIdAsync(Guid userId, Guid id, CancellationToken ct = default)
+    {
+        var profile = await uow.Repository<JobSeekerProfile>().FindAsync(p => p.UserId == userId, ct: ct);
+        if (profile is null) return ServiceResult<MyApplicationListItemDto>.NotFound("مفيش بروفايل باحث عن عمل مربوط بالمستخدم ده.");
+
+        var application = await uow.Repository<JobApplication>().FindAsync(a => a.Id == id && a.JobSeekerId == profile.Id, ct: ct);
+        if (application is null) return ServiceResult<MyApplicationListItemDto>.NotFound("طلب التقديم ده مش موجود.");
+
+        var ad = await uow.Repository<JobAdvertisement>().FindAsync(a => a.Id == application.JobAdvertisementId, ct: ct);
+        var employer = ad is null ? null : await uow.Repository<Employer>().FindAsync(e => e.Id == ad.EmployerId, ct: ct);
+
+        return ServiceResult<MyApplicationListItemDto>.Success(new MyApplicationListItemDto
+        {
+            Id = application.Id,
+            JobAdvertisementId = application.JobAdvertisementId,
+            JobTitle = ad?.Title ?? string.Empty,
+            EmployerDisplayName = employer?.DisplayName ?? string.Empty,
+            AppliedAt = application.AppliedAt,
+            JobSeekerFacingStatus = application.JobSeekerFacingStatus.ToString(),
+            WithdrawnAt = application.WithdrawnAt,
+        });
+    }
+
     public async Task<ServiceResult> WithdrawAsync(Guid userId, Guid id, CancellationToken ct = default)
     {
         var profile = await uow.Repository<JobSeekerProfile>().FindAsync(p => p.UserId == userId, ct: ct);

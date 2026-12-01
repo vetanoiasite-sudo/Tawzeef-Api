@@ -35,7 +35,7 @@ public class PublicJobsController(
 
     [HttpGet("{id:guid}")]
     public async Task<IActionResult> GetById(Guid id, CancellationToken ct)
-        => Respond(await service.GetByIdAsync(id, ct));
+        => Respond(await service.GetByIdAsync(id, currentUser.Id, ct));
 
     /// <summary>Home page "trust strip" — real platform counts, no fabricated numbers.</summary>
     [HttpGet("stats")]

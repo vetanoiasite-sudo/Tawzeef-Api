@@ -101,6 +101,11 @@ public class RegisterJobSeekerDto
     /// makes sense. More offices can be added later via JobSeekersController.SubmitToOffices.</summary>
     public List<Guid> OfficeIds { get; set; } = [];
     public bool AllOffices { get; set; }
+
+    /// <summary>Must be true — enforced in AuthService.RegisterJobSeekerAsync, not by a data
+    /// annotation ([Required] on bool never rejects the default `false`). Added 2026-12-01:
+    /// registration now gates on explicit terms/privacy-policy acceptance, like every other site.</summary>
+    public bool AcceptTerms { get; set; }
 }
 
 public class RegisterEmployerDto
@@ -134,6 +139,9 @@ public class RegisterEmployerDto
     /// EmployersController's me/offices (EmployerProfileService.SubmitToOfficesAsync).</summary>
     public List<Guid> OfficeIds { get; set; } = [];
     public bool AllOffices { get; set; }
+
+    /// <summary>Same as RegisterJobSeekerDto.AcceptTerms.</summary>
+    public bool AcceptTerms { get; set; }
 }
 
 /// <summary>Confirmed 2026-11-29, revised same day: email + password only, no phone number
@@ -149,6 +157,38 @@ public class AcceptOfficeInviteDto
 
     [Required(ErrorMessage = "كلمة المرور مطلوبة."), MinLength(8, ErrorMessage = "كلمة المرور لازم تكون 8 حروف/أرقام على الأقل.")]
     public string Password { get; set; } = string.Empty;
+}
+
+/// <summary>peppy-greeting-lighthouse.md's plan — a brand-new "Advertiser" account type, simpler
+/// than RegisterEmployerDto (no LegalName — DisplayName is the only company-facing name an
+/// advertiser needs). Mirrors it otherwise: email OTP required, picks office(s) at registration.
+/// Unlike Employer, the AdvertiserOfficeApplication rows this creates are auto-approved (no
+/// document/KYC review step exists for this account type — Advertiser.cs's doc comment).</summary>
+public class RegisterAdvertiserDto
+{
+    [Required(ErrorMessage = "اسم الجهة المعلنة مطلوب."), MaxLength(250, ErrorMessage = "الاسم طويل أكتر من اللازم.")]
+    public string DisplayName { get; set; } = string.Empty;
+
+    [MaxLength(200, ErrorMessage = "اسم المسؤول طويل أكتر من اللازم.")]
+    public string? RepresentativeName { get; set; }
+
+    [Required(ErrorMessage = "رقم الموبايل مطلوب."), MaxLength(30, ErrorMessage = "رقم الموبايل طويل أكتر من اللازم.")]
+    public string MobileNumber { get; set; } = string.Empty;
+
+    [Required(ErrorMessage = "البريد الإلكتروني مطلوب."), MaxLength(200, ErrorMessage = "البريد الإلكتروني طويل أكتر من اللازم."), EmailAddress(ErrorMessage = "البريد الإلكتروني ده غير صالح.")]
+    public string Email { get; set; } = string.Empty;
+
+    [Required(ErrorMessage = "كود تأكيد الإيميل ناقص.")]
+    public string OtpToken { get; set; } = string.Empty;
+
+    [Required(ErrorMessage = "كلمة المرور مطلوبة."), MinLength(8, ErrorMessage = "كلمة المرور لازم تكون 8 حروف/أرقام على الأقل.")]
+    public string Password { get; set; } = string.Empty;
+
+    public List<Guid> OfficeIds { get; set; } = [];
+    public bool AllOffices { get; set; }
+
+    /// <summary>Same as RegisterJobSeekerDto.AcceptTerms.</summary>
+    public bool AcceptTerms { get; set; }
 }
 
 /// <summary>Identifier is always an email, for every account type (JobSeeker, Employer,
@@ -171,8 +211,9 @@ public class AuthResultDto
     public string FullName { get; set; } = string.Empty;
     public Guid? JobSeekerProfileId { get; set; }
     public Guid? EmployerId { get; set; }
+    public Guid? AdvertiserId { get; set; }
 
-    /// <summary>"SuperAdmin" | "OfficeAdmin" | "OfficeStaff" | "JobSeeker" | "Employer" — API_DOCUMENTATION.md §3.1,
+    /// <summary>"SuperAdmin" | "OfficeAdmin" | "OfficeStaff" | "JobSeeker" | "Employer" | "Advertiser" — API_DOCUMENTATION.md §3.1,
     /// what the frontend router uses to pick a landing page.</summary>
     public string Role { get; set; } = string.Empty;
     public Guid? OfficeId { get; set; }

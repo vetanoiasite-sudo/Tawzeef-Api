@@ -25,4 +25,9 @@ public class ApplicationUser : IdentityUser<Guid>
     public string? PhotoStorageKey { get; set; }
     public string? PhotoOriginalFileName { get; set; }
     public string? PhotoContentType { get; set; }
+
+    /// <summary>When this account agreed to the terms & conditions / privacy policy at
+    /// registration — null only for accounts created before this requirement existed (office
+    /// staff invites, SuperAdmin seed), since those flows never collect it.</summary>
+    public DateTime? AcceptedTermsAt { get; set; }
 }

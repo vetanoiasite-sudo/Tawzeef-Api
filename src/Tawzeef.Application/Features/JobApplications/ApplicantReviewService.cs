@@ -248,12 +248,12 @@ public class ApplicantReviewService(IUnitOfWork uow, IFileStorage fileStorage, I
     private async Task<(JobApplication? Application, JobAdvertisement? Ad, string? Error)> LoadOwnedByEmployerAsync(Guid userId, Guid applicationId, CancellationToken ct)
     {
         var employer = await uow.Repository<Employer>().FindAsync(e => e.UserId == userId, ct: ct);
-        if (employer is null) return (null, null, "No employer account for this user.");
+        if (employer is null) return (null, null, "مفيش حساب صاحب عمل مربوط بالمستخدم ده.");
 
         var application = await uow.Repository<JobApplication>().GetByIdAsync(applicationId, ct);
-        if (application is null) return (null, null, "Application not found.");
+        if (application is null) return (null, null, "الطلب ده مش موجود.");
 
         var ad = await uow.Repository<JobAdvertisement>().FindAsync(a => a.Id == application.JobAdvertisementId && a.EmployerId == employer.Id, ct: ct);
-        return ad is null ? (null, null, "Application not found.") : (application, ad, null);
+        return ad is null ? (null, null, "الطلب ده مش موجود.") : (application, ad, null);
     }
 }

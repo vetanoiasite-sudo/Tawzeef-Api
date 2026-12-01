@@ -1,6 +1,8 @@
 using Microsoft.AspNetCore.Identity.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore;
+using Tawzeef.Domain.Entities.Advertisers;
 using Tawzeef.Domain.Entities.Auth;
+using Tawzeef.Domain.Entities.CommercialAds;
 using Tawzeef.Domain.Entities.Complaints;
 using Tawzeef.Domain.Entities.Courses;
 using Tawzeef.Domain.Entities.Employers;
@@ -54,6 +56,11 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : IdentityUser
     public DbSet<Governorate> Governorates => Set<Governorate>();
     public DbSet<JobSeekerCourse> JobSeekerCourses => Set<JobSeekerCourse>();
     public DbSet<OfficeBanner> OfficeBanners => Set<OfficeBanner>();
+    public DbSet<Advertiser> Advertisers => Set<Advertiser>();
+    public DbSet<AdvertiserOfficeApplication> AdvertiserOfficeApplications => Set<AdvertiserOfficeApplication>();
+    public DbSet<CommercialAdPackage> CommercialAdPackages => Set<CommercialAdPackage>();
+    public DbSet<CommercialAd> CommercialAds => Set<CommercialAd>();
+    public DbSet<CommercialAdPayment> CommercialAdPayments => Set<CommercialAdPayment>();
 
     protected override void OnModelCreating(ModelBuilder builder)
     {
