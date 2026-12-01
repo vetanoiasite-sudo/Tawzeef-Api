@@ -178,7 +178,7 @@ public class JobSeekerProfileService(
 
         var activeDocuments = await uow.Repository<JobSeekerDocument>().ListAsync(d => d.JobSeekerId == profile.Id && d.IsActive, ct: ct);
         var presentTypes = activeDocuments.Select(d => d.DocumentType).ToHashSet();
-        var missing = Enum.GetValues<JobSeekerDocumentType>().Where(t => !presentTypes.Contains(t)).ToList();
+        var missing = JobSeekerRequiredDocuments.Types.Where(t => !presentTypes.Contains(t)).ToList();
         if (missing.Count > 0)
             return ServiceResult<JobSeekerProfileDto>.Invalid($"ارفع كل المستندات المطلوبة أولًا — الناقص: {string.Join(", ", missing)}.");
 
@@ -323,7 +323,7 @@ public class JobSeekerProfileService(
     {
         var presentTypes = (await uow.Repository<JobSeekerDocument>().ListAsync(d => d.JobSeekerId == jobSeekerId && d.IsActive, ct: ct))
             .Select(d => d.DocumentType).ToHashSet();
-        return Enum.GetValues<JobSeekerDocumentType>().All(presentTypes.Contains);
+        return JobSeekerRequiredDocuments.Types.All(presentTypes.Contains);
     }
 
     private async Task<List<JobSeekerOfficeStatusDto>> BuildOfficeStatusListAsync(Guid jobSeekerId, CancellationToken ct)

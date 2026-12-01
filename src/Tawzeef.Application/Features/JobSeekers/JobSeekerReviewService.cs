@@ -14,7 +14,8 @@ public class JobSeekerReviewService(IUnitOfWork uow, IFileStorage fileStorage, I
     private static string DocumentTypeLabel(JobSeekerDocumentType t) => t switch
     {
         JobSeekerDocumentType.RecommendationLetter => "جواب التزكية",
-        JobSeekerDocumentType.NationalId => "صورة البطاقة الشخصية",
+        JobSeekerDocumentType.NationalId => "صورة وش البطاقة الشخصية",
+        JobSeekerDocumentType.NationalIdBack => "صورة ظهر البطاقة الشخصية",
         JobSeekerDocumentType.Cv => "السيرة الذاتية",
         _ => t.ToString(),
     };
@@ -164,7 +165,7 @@ public class JobSeekerReviewService(IUnitOfWork uow, IFileStorage fileStorage, I
                 .Where(d => d.ReviewStatus == DocumentReviewStatus.Approved)
                 .Select(d => d.DocumentType)
                 .ToHashSet();
-            var allApproved = Enum.GetValues<JobSeekerDocumentType>().All(approvedTypes.Contains);
+            var allApproved = JobSeekerRequiredDocuments.Types.All(approvedTypes.Contains);
             if (allApproved)
             {
                 application.ReviewStatus = JobSeekerReviewStatus.Approved;
@@ -226,7 +227,7 @@ public class JobSeekerReviewService(IUnitOfWork uow, IFileStorage fileStorage, I
         // WORKFLOWS_AND_STATE_MACHINES.md §1: can only reach Approved once every active document
         // is individually Approved.
         var approvedTypes = documents.Where(d => d.ReviewStatus == DocumentReviewStatus.Approved).Select(d => d.DocumentType).ToHashSet();
-        var notReady = Enum.GetValues<JobSeekerDocumentType>().Where(t => !approvedTypes.Contains(t)).ToList();
+        var notReady = JobSeekerRequiredDocuments.Types.Where(t => !approvedTypes.Contains(t)).ToList();
         if (notReady.Count > 0)
             return ServiceResult<JobSeekerProfileDto>.Invalid(
                 $"يجب الموافقة على كل المستندات المطلوبة أولًا — لم تتم الموافقة على: {string.Join(", ", notReady)}.");

@@ -144,6 +144,31 @@ public class CvQuotaTests
     }
 
     [Fact]
+    public async Task GetCvAsync_CvNotYetApproved_ReturnsNotFound()
+    {
+        await using var context = InMemoryDbContextFactory.Create();
+        var uow = new UnitOfWork(context);
+        var officeId = Guid.NewGuid();
+        var (employer, ad) = BuildPaidAd(officeId, cvViewLimit: 15, cvViewsUsed: 3);
+        var (jobSeeker, application, cv) = BuildApplicant(officeId, ad.Id);
+        cv.ReviewStatus = DocumentReviewStatus.Pending; // confirmed 2026-12-02: never shown to the employer until an office approves it
+
+        await uow.Repository<Employer>().AddAsync(employer);
+        await uow.Repository<JobAdvertisement>().AddAsync(ad);
+        await uow.Repository<JobSeekerProfile>().AddAsync(jobSeeker);
+        await uow.Repository<JobApplication>().AddAsync(application);
+        await uow.Repository<JobSeekerDocument>().AddAsync(cv);
+        await uow.Repository<AdvertisementPayment>().AddAsync(BuildPayment(officeId, employer.Id, ad.Id));
+        await uow.SaveChangesAsync();
+
+        var service = new ApplicantReviewService(uow, new FakeFileStorage(), new FakeNotificationService());
+        var result = await service.GetCvAsync(employer.UserId, application.Id);
+
+        Assert.False(result.IsSuccess);
+        Assert.Equal(Application.Common.ResultError.NotFound, result.Error);
+    }
+
+    [Fact]
     public async Task GetCvAsync_UnlimitedPackage_NeverBlocksEvenAfterManyViews()
     {
         await using var context = InMemoryDbContextFactory.Create();

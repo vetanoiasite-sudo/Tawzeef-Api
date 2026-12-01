@@ -1,11 +1,9 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" width="100" height="100">
-  <!-- Tawzeef mark: cross with a tilted briefcase at the top. Pure vector shapes, no text — safe to use as a favicon or app icon at any size. -->
-  <g transform="translate(27.2,12) scale(0.76)">
-    <rect x="0" y="30" width="60" height="13" fill="#072F5F"/>
-    <rect x="21" y="18" width="14" height="82" fill="#072F5F"/>
-    <g transform="rotate(18 28 8.5)">
-      <rect x="24.5" y="4" width="7" height="6" rx="1.2" fill="none" stroke="#70B5F9" stroke-width="2.2"/>
-      <rect x="19" y="9" width="18" height="9" rx="1.8" fill="#70B5F9"/>
-    </g>
-  </g>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-1 -1 10 12" width="100" height="100">
+  <!-- Tawzeef mark — the lightning-bolt "T" glyph from the new wordmark (public/logo.svg,
+       inlined as src/shared/ui/TawzeefLogo.tsx), cropped to just that shape so it reads
+       clearly at favicon size. -->
+  <path d="M5 0L0 10H3L8 0H5Z" fill="#1A23C3"/>
+  <path d="M8 4H0V6H8V4Z" fill="#1A23C3"/>
+  <path d="M4 0L0 2V0H4Z" fill="#FFE343"/>
+  <path d="M4 10L8 8V10H4Z" fill="#FFE343"/>
 </svg>

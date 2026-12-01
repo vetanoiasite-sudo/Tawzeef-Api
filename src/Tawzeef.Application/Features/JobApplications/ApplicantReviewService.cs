@@ -170,9 +170,14 @@ public class ApplicantReviewService(IUnitOfWork uow, IFileStorage fileStorage, I
         if (!alreadyUnlocked && ad!.CvViewLimit is { } limit && ad.CvViewsUsed >= limit)
             return ServiceResult<CvFileDto>.Forbidden("خلصت عدد الـCVs المتاحة في باقتك لهذا الإعلان.");
 
+        // Confirmed 2026-12-02: a Cv is optional, so it may not exist at all — and even when
+        // uploaded, an employer must never see one the office hasn't reviewed and approved yet
+        // (same gate as every other document type, just checked here since Cv is the only one an
+        // employer ever reads directly instead of through the office's own review screens).
         var document = await uow.Repository<JobSeekerDocument>().FindAsync(
-            d => d.JobSeekerId == application.JobSeekerId && d.DocumentType == JobSeekerDocumentType.Cv && d.IsActive, ct: ct);
-        if (document is null) return ServiceResult<CvFileDto>.NotFound("المتقدم ده معهوش سيرة ذاتية مرفوعة.");
+            d => d.JobSeekerId == application.JobSeekerId && d.DocumentType == JobSeekerDocumentType.Cv
+                && d.IsActive && d.ReviewStatus == DocumentReviewStatus.Approved, ct: ct);
+        if (document is null) return ServiceResult<CvFileDto>.NotFound("المتقدم ده معهوش سيرة ذاتية مرفوعة ومعتمدة.");
 
         if (!alreadyUnlocked)
         {
