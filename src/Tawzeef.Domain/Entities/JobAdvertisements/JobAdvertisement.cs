@@ -40,11 +40,26 @@ public class JobAdvertisement : IEntity
     /// — required before <see cref="JobAdvertisementStatus.UnderReview"/> can move to Approved.</summary>
     public Guid? CategoryId { get; set; }
 
+    /// <summary>Added 2026-12-02 alongside Platform.City (the real city/markaz lookup) — City below
+    /// now cascades on this instead of duplicating the governorate list itself. Plain text by
+    /// name, same convention as City/Category elsewhere, not a FK.</summary>
+    public string? Governorate { get; set; }
     public string? City { get; set; }
     public EmploymentType? EmploymentType { get; set; }
     public decimal? SalaryMin { get; set; }
     public decimal? SalaryMax { get; set; }
     public int VacancyCount { get; set; } = 1;
+
+    // ---- Requirement fields added 2026-12-02, mirroring the same enums just added to
+    // JobSeekerProfile (خطوات التسجيل لطالب العمل.docx) — informational only, shown to a job
+    // seeker browsing the ad; never enforced against their own profile (no application is
+    // blocked for not meeting these, same as the pre-existing free-text ExperienceRequirement).
+    // Deliberately no equivalent of JobSeekerProfile's SocialStatus/ConscriptionStatus here —
+    // confirmed 2026-12-02: those are personal-status fields, not appropriate as a job
+    // requirement.
+    public CareerLevel? RequiredCareerLevel { get; set; }
+    public DetailedCareerLevel? RequiredDetailedCareerLevel { get; set; }
+    public bool RequiredComputerSkills { get; set; }
 
     public JobAdvertisementStatus Status { get; set; } = JobAdvertisementStatus.Draft;
     public DateTime? SubmittedAt { get; set; }

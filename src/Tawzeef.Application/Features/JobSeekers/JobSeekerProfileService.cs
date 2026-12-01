@@ -41,6 +41,7 @@ public class JobSeekerProfileService(
 
         profile.Email = dto.Email?.Trim();
         profile.Address = dto.Address?.Trim();
+        profile.Governorate = dto.Governorate?.Trim();
         profile.City = dto.City?.Trim();
         profile.DateOfBirth = dto.DateOfBirth;
         profile.Education = dto.Education?.Trim();
@@ -48,6 +49,18 @@ public class JobSeekerProfileService(
         profile.Skills = dto.Skills?.Trim();
         profile.CareerSummary = dto.CareerSummary?.Trim();
         profile.JobTitle = dto.JobTitle?.Trim();
+        profile.SocialStatus = dto.SocialStatus;
+        profile.ConscriptionStatus = dto.ConscriptionStatus;
+        profile.ConscriptionServiceRating = dto.ConscriptionStatus == Domain.Enums.ConscriptionStatus.Completed
+            ? dto.ConscriptionServiceRating
+            : null;
+        profile.ConscriptionExemptionReason = dto.ConscriptionStatus == Domain.Enums.ConscriptionStatus.Exempted
+            ? dto.ConscriptionExemptionReason?.Trim()
+            : null;
+        profile.HasComputerSkills = dto.HasComputerSkills;
+        profile.ComputerSkillsDetail = dto.HasComputerSkills ? dto.ComputerSkillsDetail?.Trim() : null;
+        profile.CareerLevel = dto.CareerLevel;
+        profile.DetailedCareerLevel = dto.DetailedCareerLevel;
 
         // WORKFLOWS_AND_STATE_MACHINES.md §1: editing an Approved profile automatically reverts it
         // to UnderReview — not a client choice. Documents are shared across every office the job

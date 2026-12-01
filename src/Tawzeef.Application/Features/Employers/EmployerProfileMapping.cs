@@ -17,6 +17,7 @@ internal static class EmployerProfileMapping
         DisplayName = e.DisplayName,
         BusinessActivity = e.BusinessActivity,
         Address = e.Address,
+        Governorate = e.Governorate,
         City = e.City,
         CompanyEmail = e.CompanyEmail,
         CompanyPhone = e.CompanyPhone,

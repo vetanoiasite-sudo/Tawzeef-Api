@@ -15,11 +15,15 @@ internal static class JobAdvertisementMapping
         ad.Address = dto.Address?.Trim();
         ad.Category = dto.Category?.Trim();
         ad.SuggestedCategoryId = dto.SuggestedCategoryId;
+        ad.Governorate = dto.Governorate?.Trim();
         ad.City = dto.City?.Trim();
         ad.EmploymentType = dto.EmploymentType;
         ad.SalaryMin = dto.SalaryMin;
         ad.SalaryMax = dto.SalaryMax;
         ad.VacancyCount = dto.VacancyCount <= 0 ? 1 : dto.VacancyCount;
+        ad.RequiredCareerLevel = dto.RequiredCareerLevel;
+        ad.RequiredDetailedCareerLevel = dto.RequiredDetailedCareerLevel;
+        ad.RequiredComputerSkills = dto.RequiredComputerSkills;
         return ad;
     }
 
@@ -36,6 +40,7 @@ internal static class JobAdvertisementMapping
         SuggestedCategoryName = suggestedCategoryName,
         Status = ad.Status.ToString(),
         VacancyCount = ad.VacancyCount,
+        RequiredCareerLevel = ad.RequiredCareerLevel?.ToString(),
         SubmittedAt = ad.SubmittedAt,
         PublishedAt = ad.PublishedAt,
         ExpiresAt = ad.ExpiresAt,
@@ -61,11 +66,15 @@ internal static class JobAdvertisementMapping
         CategoryName = categoryName,
         SuggestedCategoryId = ad.SuggestedCategoryId,
         SuggestedCategoryName = suggestedCategoryName,
+        Governorate = ad.Governorate,
         City = ad.City,
         EmploymentType = ad.EmploymentType?.ToString(),
         SalaryMin = ad.SalaryMin,
         SalaryMax = ad.SalaryMax,
         VacancyCount = ad.VacancyCount,
+        RequiredCareerLevel = ad.RequiredCareerLevel?.ToString(),
+        RequiredDetailedCareerLevel = ad.RequiredDetailedCareerLevel?.ToString(),
+        RequiredComputerSkills = ad.RequiredComputerSkills,
         Status = ad.Status.ToString(),
         SubmittedAt = ad.SubmittedAt,
         ApprovedAt = ad.ApprovedAt,

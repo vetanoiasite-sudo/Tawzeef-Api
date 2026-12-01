@@ -54,6 +54,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : IdentityUser
     public DbSet<Notification> Notifications => Set<Notification>();
     public DbSet<PlatformSetting> PlatformSettings => Set<PlatformSetting>();
     public DbSet<Governorate> Governorates => Set<Governorate>();
+    public DbSet<City> Cities => Set<City>();
     public DbSet<JobSeekerCourse> JobSeekerCourses => Set<JobSeekerCourse>();
     public DbSet<OfficeBanner> OfficeBanners => Set<OfficeBanner>();
     public DbSet<Advertiser> Advertisers => Set<Advertiser>();

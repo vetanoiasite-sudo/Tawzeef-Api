@@ -42,6 +42,7 @@ public class EmployerProfileService(
 
         employer.BusinessActivity = dto.BusinessActivity?.Trim();
         employer.Address = dto.Address?.Trim();
+        employer.Governorate = dto.Governorate?.Trim();
         employer.City = dto.City?.Trim();
         employer.CompanyEmail = dto.CompanyEmail?.Trim();
         employer.CompanyPhone = dto.CompanyPhone?.Trim();

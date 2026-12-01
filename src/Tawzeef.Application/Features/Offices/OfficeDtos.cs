@@ -16,6 +16,9 @@ public class CreateOfficeDto
     [MaxLength(300, ErrorMessage = "العنوان طويل أكتر من اللازم.")]
     public string? Address { get; set; }
 
+    [MaxLength(100, ErrorMessage = "اسم المحافظة طويل أكتر من اللازم.")]
+    public string? Governorate { get; set; }
+
     [MaxLength(100, ErrorMessage = "اسم المدينة طويل أكتر من اللازم.")]
     public string? City { get; set; }
 
@@ -33,6 +36,7 @@ public class OfficeDto
     public string? ArName { get; set; }
     public string Code { get; set; } = string.Empty;
     public string? Address { get; set; }
+    public string? Governorate { get; set; }
     public string? City { get; set; }
     public string? Phone { get; set; }
     public string? Email { get; set; }
@@ -77,6 +81,9 @@ public class UpdateOfficeDto
 
     [MaxLength(300, ErrorMessage = "العنوان طويل أكتر من اللازم.")]
     public string? Address { get; set; }
+
+    [MaxLength(100, ErrorMessage = "اسم المحافظة طويل أكتر من اللازم.")]
+    public string? Governorate { get; set; }
 
     [MaxLength(100, ErrorMessage = "اسم المدينة طويل أكتر من اللازم.")]
     public string? City { get; set; }

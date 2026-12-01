@@ -17,6 +17,10 @@ public class Employer : IEntity
     public string DisplayName { get; set; } = string.Empty;
     public string? BusinessActivity { get; set; }
     public string? Address { get; set; }
+
+    /// <summary>Added 2026-12-02 alongside Platform.City — City below now cascades on this instead
+    /// of duplicating the governorate list itself.</summary>
+    public string? Governorate { get; set; }
     public string? City { get; set; }
     /// <summary>Private — never serialized into a public job DTO.</summary>
     public string? CompanyEmail { get; set; }

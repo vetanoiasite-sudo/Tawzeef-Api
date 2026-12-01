@@ -112,6 +112,7 @@ public class OfficeService(IUnitOfWork uow, IFileStorage fileStorage, IConfigura
         office.Name = dto.Name.Trim();
         office.ArName = dto.ArName?.Trim();
         office.Address = dto.Address?.Trim();
+        office.Governorate = dto.Governorate?.Trim();
         office.City = dto.City?.Trim();
         office.Phone = dto.Phone?.Trim();
         office.Email = dto.Email?.Trim();

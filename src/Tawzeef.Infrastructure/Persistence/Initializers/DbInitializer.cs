@@ -1,6 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using Tawzeef.Domain.Common;
 using Tawzeef.Domain.Contracts;
+using Tawzeef.Domain.Entities.JobAdvertisements;
 using Tawzeef.Domain.Entities.Offices;
 using Tawzeef.Domain.Entities.Platform;
 
@@ -58,6 +59,44 @@ public class DbInitializer(AppDbContext context) : IDbInitializer
                 Id = Guid.NewGuid(),
                 Name = name,
                 DisplayOrder = EgyptGovernorateSeed.Names.ToList().IndexOf(name),
+            });
+        }
+
+        await context.SaveChangesAsync(ct);
+
+        var governoratesByName = await context.Governorates.ToDictionaryAsync(g => g.Name, ct);
+        var existingCityKeys = (await context.Cities.Select(c => new { c.GovernorateId, c.Name }).ToListAsync(ct))
+            .Select(c => (c.GovernorateId, c.Name)).ToHashSet();
+
+        foreach (var (governorateName, cityNames) in EgyptCitySeed.CitiesByGovernorate)
+        {
+            if (!governoratesByName.TryGetValue(governorateName, out var governorate)) continue;
+
+            for (var i = 0; i < cityNames.Length; i++)
+            {
+                if (existingCityKeys.Contains((governorate.Id, cityNames[i]))) continue;
+                context.Cities.Add(new City
+                {
+                    Id = Guid.NewGuid(),
+                    GovernorateId = governorate.Id,
+                    Name = cityNames[i],
+                    DisplayOrder = i,
+                });
+            }
+        }
+
+        await context.SaveChangesAsync(ct);
+
+        var existingCategoryNames = await context.JobCategories.Select(c => c.Name).ToListAsync(ct);
+        var missingCategories = JobCategorySeed.Names.Where(n => !existingCategoryNames.Contains(n)).ToList();
+
+        foreach (var name in missingCategories)
+        {
+            context.JobCategories.Add(new JobCategory
+            {
+                Id = Guid.NewGuid(),
+                Name = name,
+                DisplayOrder = JobCategorySeed.Names.ToList().IndexOf(name),
             });
         }
 

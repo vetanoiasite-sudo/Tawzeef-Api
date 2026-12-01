@@ -12,6 +12,10 @@ public class EmploymentOffice : IEntity
     public string? ArName { get; set; }
     public string Code { get; set; } = string.Empty;
     public string? Address { get; set; }
+
+    /// <summary>Added 2026-12-02 alongside Platform.City — City below now cascades on this instead
+    /// of duplicating the governorate list itself.</summary>
+    public string? Governorate { get; set; }
     public string? City { get; set; }
     public string? Phone { get; set; }
     public string? Email { get; set; }

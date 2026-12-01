@@ -61,6 +61,7 @@ public class EmployerProfileDto
     public string DisplayName { get; set; } = string.Empty;
     public string? BusinessActivity { get; set; }
     public string? Address { get; set; }
+    public string? Governorate { get; set; }
     public string? City { get; set; }
     public string? CompanyEmail { get; set; }
     public string? CompanyPhone { get; set; }
@@ -93,6 +94,9 @@ public class UpdateEmployerProfileDto
 
     [MaxLength(300, ErrorMessage = "العنوان طويل أكتر من اللازم.")]
     public string? Address { get; set; }
+
+    [MaxLength(100, ErrorMessage = "اسم المحافظة طويل أكتر من اللازم.")]
+    public string? Governorate { get; set; }
 
     [MaxLength(100, ErrorMessage = "اسم المدينة طويل أكتر من اللازم.")]
     public string? City { get; set; }

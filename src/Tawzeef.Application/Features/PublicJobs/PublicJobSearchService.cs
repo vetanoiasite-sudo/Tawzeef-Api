@@ -50,6 +50,7 @@ public class PublicJobSearchService(IUnitOfWork uow) : IPublicJobSearchService
         Expression<Func<JobAdvertisement, bool>> predicate = a =>
             a.Status == JobAdvertisementStatus.Published
             && (a.ExpiresAt == null || a.ExpiresAt > now)
+            && (string.IsNullOrWhiteSpace(query.Governorate) || (a.Governorate != null && a.Governorate.Contains(query.Governorate)))
             && (string.IsNullOrWhiteSpace(query.City) || (a.City != null && a.City.Contains(query.City)))
             && (matchingCategoryIds == null || (a.CategoryId != null && matchingCategoryIds.Contains(a.CategoryId.Value)))
             && (!query.EmploymentType.HasValue || a.EmploymentType == query.EmploymentType.Value)
@@ -79,8 +80,15 @@ public class PublicJobSearchService(IUnitOfWork uow) : IPublicJobSearchService
             ? await uow.Repository<JobSeekerProfile>().FindAsync(p => p.UserId == requestingUserId.Value, ct: ct)
             : null;
 
+        var hasAnyMatchSignal = jobSeekerProfile is not null && (
+            !string.IsNullOrWhiteSpace(jobSeekerProfile.JobTitle)
+            || jobSeekerProfile.DesiredCategoryId is not null
+            || jobSeekerProfile.CareerLevel is not null
+            || jobSeekerProfile.DetailedCareerLevel is not null
+            || jobSeekerProfile.HasComputerSkills);
+
         PagedResult<JobAdvertisement> page;
-        if (jobSeekerProfile is null || (string.IsNullOrWhiteSpace(jobSeekerProfile.JobTitle) && jobSeekerProfile.DesiredCategoryId is null))
+        if (!hasAnyMatchSignal)
         {
             page = await uow.Repository<JobAdvertisement>().PageAsync(
                 pageIndex,
@@ -92,18 +100,36 @@ public class PublicJobSearchService(IUnitOfWork uow) : IPublicJobSearchService
         }
         else
         {
-            // PageAsync only sorts by one key — this ranking needs three (title match, then
-            // category match, then recency), so the matching set is paged in memory instead. Fine
-            // at this platform's scale (same trade-off JobTitleSynonyms' own doc comment makes);
-            // worth revisiting with a real DB-side rank expression if the listing ever grows large.
-            var titleTerms = string.IsNullOrWhiteSpace(jobSeekerProfile.JobTitle)
+            // PageAsync only sorts by one key — ranking needs a cumulative score across several
+            // signals, so the matching set is paged in memory instead. Fine at this platform's
+            // scale (same trade-off JobTitleSynonyms' own doc comment makes); worth revisiting
+            // with a real DB-side rank expression if the listing ever grows large.
+            var profile = jobSeekerProfile!; // non-null: hasAnyMatchSignal required jobSeekerProfile is not null
+            var titleTerms = string.IsNullOrWhiteSpace(profile.JobTitle)
                 ? []
-                : JobTitleSynonyms.Expand(jobSeekerProfile.JobTitle);
+                : JobTitleSynonyms.Expand(profile.JobTitle);
+
+            // Confirmed 2026-12-02: a graded match score, not a strict title-first/category-second
+            // priority order — every matching signal adds to the same total, so an ad matching on
+            // several weaker signals can still outrank one matching on a single signal. Weights
+            // reflect how specific/intentional each signal is: the job seeker's own typed title is
+            // the strongest signal of real interest, their broad desired category next, then the
+            // newer structured fields (career level, detailed level, computer skills) as lighter
+            // secondary signals. Higher score first; recency only breaks an exact tie.
+            int Score(JobAdvertisement a)
+            {
+                var score = 0;
+                if (titleTerms.Any(term => a.Title.Contains(term, StringComparison.OrdinalIgnoreCase))) score += 3;
+                if (profile.DesiredCategoryId is not null && a.CategoryId == profile.DesiredCategoryId) score += 2;
+                if (profile.CareerLevel is not null && a.RequiredCareerLevel == profile.CareerLevel) score += 1;
+                if (profile.DetailedCareerLevel is not null && a.RequiredDetailedCareerLevel == profile.DetailedCareerLevel) score += 1;
+                if (profile.HasComputerSkills && a.RequiredComputerSkills) score += 1;
+                return score;
+            }
 
             var matching = await uow.Repository<JobAdvertisement>().ListAsync(predicate, ct: ct);
             var ranked = matching
-                .OrderByDescending(a => titleTerms.Any(term => a.Title.Contains(term, StringComparison.OrdinalIgnoreCase)))
-                .ThenByDescending(a => jobSeekerProfile.DesiredCategoryId is not null && a.CategoryId == jobSeekerProfile.DesiredCategoryId)
+                .OrderByDescending(Score)
                 .ThenByDescending(a => a.PublishedAt)
                 .ToList();
 
@@ -237,11 +263,15 @@ public class PublicJobSearchService(IUnitOfWork uow) : IPublicJobSearchService
             ExperienceRequirement = ad.ExperienceRequirement,
             WorkingHours = ad.WorkingHours,
             Address = ad.Address,
+            Governorate = ad.Governorate,
             City = ad.City,
             Category = category?.Name,
             EmploymentType = ad.EmploymentType?.ToString(),
             SalaryMin = ad.SalaryMin,
             SalaryMax = ad.SalaryMax,
+            RequiredCareerLevel = ad.RequiredCareerLevel?.ToString(),
+            RequiredDetailedCareerLevel = ad.RequiredDetailedCareerLevel?.ToString(),
+            RequiredComputerSkills = ad.RequiredComputerSkills,
             EmployerDisplayName = employer?.DisplayName ?? string.Empty,
             EmployerLogoUrl = employer?.LogoStorageKey is null ? null : $"/api/employers/{employer.Id}/logo",
             OfficeId = ad.OfficeId,

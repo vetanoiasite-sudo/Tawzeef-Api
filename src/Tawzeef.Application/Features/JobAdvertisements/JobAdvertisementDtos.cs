@@ -43,6 +43,9 @@ public class CreateJobAdvertisementDto
     /// typed something that didn't match anything (Category carries that free text).</summary>
     public Guid? SuggestedCategoryId { get; set; }
 
+    [MaxLength(100, ErrorMessage = "اسم المحافظة طويل أكتر من اللازم.")]
+    public string? Governorate { get; set; }
+
     [MaxLength(100, ErrorMessage = "اسم المدينة طويل أكتر من اللازم.")]
     public string? City { get; set; }
 
@@ -50,6 +53,10 @@ public class CreateJobAdvertisementDto
     public decimal? SalaryMin { get; set; }
     public decimal? SalaryMax { get; set; }
     public int VacancyCount { get; set; } = 1;
+
+    public CareerLevel? RequiredCareerLevel { get; set; }
+    public DetailedCareerLevel? RequiredDetailedCareerLevel { get; set; }
+    public bool RequiredComputerSkills { get; set; }
 }
 
 /// <summary>Full-replace PUT, same convention as every other profile-update DTO in this
@@ -97,6 +104,7 @@ public class JobAdvertisementListItemDto
 
     public string Status { get; set; } = string.Empty;
     public int VacancyCount { get; set; }
+    public string? RequiredCareerLevel { get; set; }
     public DateTime? SubmittedAt { get; set; }
     public DateTime? PublishedAt { get; set; }
     public DateTime? ExpiresAt { get; set; }
@@ -139,11 +147,16 @@ public class JobAdvertisementDto
     public Guid? SuggestedCategoryId { get; set; }
     public string? SuggestedCategoryName { get; set; }
 
+    public string? Governorate { get; set; }
     public string? City { get; set; }
     public string? EmploymentType { get; set; }
     public decimal? SalaryMin { get; set; }
     public decimal? SalaryMax { get; set; }
     public int VacancyCount { get; set; }
+
+    public string? RequiredCareerLevel { get; set; }
+    public string? RequiredDetailedCareerLevel { get; set; }
+    public bool RequiredComputerSkills { get; set; }
 
     public string Status { get; set; } = string.Empty;
     public DateTime? SubmittedAt { get; set; }

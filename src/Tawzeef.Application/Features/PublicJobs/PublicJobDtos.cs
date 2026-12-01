@@ -9,6 +9,7 @@ namespace Tawzeef.Application.Features.PublicJobs;
 public class JobSearchQueryDto
 {
     public string? Keyword { get; set; }
+    public string? Governorate { get; set; }
     public string? City { get; set; }
     public string? Category { get; set; }
     public EmploymentType? EmploymentType { get; set; }
@@ -66,6 +67,7 @@ public class JobDetailsDto
     public string? ExperienceRequirement { get; set; }
     public string? WorkingHours { get; set; }
     public string? Address { get; set; }
+    public string? Governorate { get; set; }
     public string? City { get; set; }
     public string? Category { get; set; }
     public string? EmploymentType { get; set; }
@@ -74,6 +76,12 @@ public class JobDetailsDto
     // No VacancyCount — never shown to a job seeker (only the employer and the office see it),
     // per explicit product decision. The employer/office DTOs in JobAdvertisementDtos.cs still
     // carry it.
+
+    /// <summary>Confirmed 2026-12-02: informational only, same as ExperienceRequirement above —
+    /// never checked against the viewing job seeker's own profile, never blocks applying.</summary>
+    public string? RequiredCareerLevel { get; set; }
+    public string? RequiredDetailedCareerLevel { get; set; }
+    public bool RequiredComputerSkills { get; set; }
     public string EmployerDisplayName { get; set; } = string.Empty;
     public string? EmployerLogoUrl { get; set; }
     /// <summary>Confirmed 2026-11-24: every job ad must show which office it belongs to.</summary>

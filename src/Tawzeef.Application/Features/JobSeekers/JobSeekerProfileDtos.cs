@@ -1,4 +1,5 @@
 using System.ComponentModel.DataAnnotations;
+using Tawzeef.Domain.Enums;
 
 namespace Tawzeef.Application.Features.JobSeekers;
 
@@ -37,6 +38,7 @@ public class JobSeekerProfileDto
     public string MobileNumber { get; set; } = string.Empty;
     public string? Email { get; set; }
     public string? Address { get; set; }
+    public string? Governorate { get; set; }
     public string? City { get; set; }
     public DateOnly? DateOfBirth { get; set; }
     public string? Education { get; set; }
@@ -48,6 +50,15 @@ public class JobSeekerProfileDto
     /// <summary>The job seeker's own single preferred JobCategory — drives the "new ad in your
     /// field" notification once an office publishes a matching advertisement.</summary>
     public Guid? DesiredCategoryId { get; set; }
+
+    public string? SocialStatus { get; set; }
+    public string? ConscriptionStatus { get; set; }
+    public string? ConscriptionServiceRating { get; set; }
+    public string? ConscriptionExemptionReason { get; set; }
+    public bool HasComputerSkills { get; set; }
+    public string? ComputerSkillsDetail { get; set; }
+    public string? CareerLevel { get; set; }
+    public string? DetailedCareerLevel { get; set; }
 
     /// <summary>Whether a profile photo is set — never a raw URL (the photo is private, not
     /// public like a company logo); the frontend fetches it through the authenticated
@@ -79,6 +90,9 @@ public class UpdateJobSeekerProfileDto
     [MaxLength(300, ErrorMessage = "العنوان طويل أكتر من اللازم.")]
     public string? Address { get; set; }
 
+    [MaxLength(100, ErrorMessage = "اسم المحافظة طويل أكتر من اللازم.")]
+    public string? Governorate { get; set; }
+
     [MaxLength(100, ErrorMessage = "اسم المدينة طويل أكتر من اللازم.")]
     public string? City { get; set; }
 
@@ -97,6 +111,21 @@ public class UpdateJobSeekerProfileDto
 
     [MaxLength(150, ErrorMessage = "المسمى الوظيفي طويل أكتر من اللازم.")]
     public string? JobTitle { get; set; }
+
+    public SocialStatus? SocialStatus { get; set; }
+    public ConscriptionStatus? ConscriptionStatus { get; set; }
+    public ConscriptionServiceRating? ConscriptionServiceRating { get; set; }
+
+    [MaxLength(300, ErrorMessage = "سبب الإعفاء طويل أكتر من اللازم.")]
+    public string? ConscriptionExemptionReason { get; set; }
+
+    public bool HasComputerSkills { get; set; }
+
+    [MaxLength(500, ErrorMessage = "تفاصيل مهارات الكمبيوتر طويلة أكتر من اللازم.")]
+    public string? ComputerSkillsDetail { get; set; }
+
+    public CareerLevel? CareerLevel { get; set; }
+    public DetailedCareerLevel? DetailedCareerLevel { get; set; }
 }
 
 /// <summary>Separate from UpdateJobSeekerProfileDto on purpose — a notification preference, not
