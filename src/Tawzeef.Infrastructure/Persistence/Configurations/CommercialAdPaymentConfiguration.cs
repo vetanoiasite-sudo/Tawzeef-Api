@@ -19,5 +19,10 @@ public class CommercialAdPaymentConfiguration : IEntityTypeConfiguration<Commerc
         b.Property(x => x.ReceiptContentType).HasMaxLength(100);
 
         b.HasIndex(x => new { x.CommercialAdId, x.PaymentStatus });
+
+        // At most one payment ever, per ad — same reasoning/pattern as
+        // AdvertisementPaymentConfiguration's own unique index: the DB-level backstop for
+        // CommercialAdReviewService.ConfirmPaymentAsync's race under concurrent requests.
+        b.HasIndex(x => x.CommercialAdId).IsUnique();
     }
 }

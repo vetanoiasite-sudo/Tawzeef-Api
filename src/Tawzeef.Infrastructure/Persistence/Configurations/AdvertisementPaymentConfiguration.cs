@@ -19,5 +19,11 @@ public class AdvertisementPaymentConfiguration : IEntityTypeConfiguration<Advert
         b.Property(x => x.ReceiptContentType).HasMaxLength(100);
 
         b.HasIndex(x => new { x.JobAdvertisementId, x.PaymentStatus });
+
+        // At most one payment ever, per ad — JobAdvertisementReviewService.ConfirmPaymentAsync's
+        // own pre-check (existingPayment is not null) is a SELECT-then-INSERT race under concurrent
+        // requests; this is the DB-level backstop, same pattern as JobApplicationConfiguration's
+        // unique index for the equivalent "prevent duplicate action" problem.
+        b.HasIndex(x => x.JobAdvertisementId).IsUnique();
     }
 }

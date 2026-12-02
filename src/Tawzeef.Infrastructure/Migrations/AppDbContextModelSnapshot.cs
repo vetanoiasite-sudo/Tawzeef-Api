@@ -461,6 +461,9 @@ namespace Tawzeef.Infrastructure.Migrations
 
                     b.HasKey("Id");
 
+                    b.HasIndex("CommercialAdId")
+                        .IsUnique();
+
                     b.HasIndex("CommercialAdId", "PaymentStatus");
 
                     b.ToTable("CommercialAdPayments", (string)null);
@@ -1137,6 +1140,9 @@ namespace Tawzeef.Infrastructure.Migrations
                         .HasColumnType("nvarchar(200)");
 
                     b.HasKey("Id");
+
+                    b.HasIndex("JobAdvertisementId")
+                        .IsUnique();
 
                     b.HasIndex("JobAdvertisementId", "PaymentStatus");
 

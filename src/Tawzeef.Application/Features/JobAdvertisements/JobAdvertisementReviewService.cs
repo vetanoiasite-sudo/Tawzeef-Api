@@ -338,6 +338,9 @@ public class JobAdvertisementReviewService(
         if (ad.Status != JobAdvertisementStatus.Published)
             return ServiceResult<JobAdvertisementDto>.Conflict("تأكيد السداد بيكون بس للإعلان المنشور.");
 
+        // Still a SELECT-then-INSERT race under concurrent requests on its own (confirmed
+        // 2026-12-02) — AdvertisementPaymentConfiguration's unique index on JobAdvertisementId is
+        // the DB-level backstop that actually prevents two Paid rows for the same ad.
         var existingPayment = await uow.Repository<AdvertisementPayment>().FindAsync(p => p.JobAdvertisementId == ad.Id, ct: ct);
         if (existingPayment is not null) return ServiceResult<JobAdvertisementDto>.Conflict("الإعلان ده اتدفع بالفعل.");
 

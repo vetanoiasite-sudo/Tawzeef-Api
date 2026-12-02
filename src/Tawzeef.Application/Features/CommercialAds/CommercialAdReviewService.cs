@@ -157,6 +157,14 @@ public class CommercialAdReviewService(
         if (ad.Status != CommercialAdStatus.ApprovedAwaitingPayment)
             return ServiceResult<CommercialAdDto>.Conflict("الإعلان ده مش في انتظار تأكيد السداد.");
 
+        // Confirmed 2026-12-02: this was missing entirely (unlike JobAdvertisementReviewService's
+        // own ConfirmPaymentAsync) — a double-click or retry could record two Paid rows for the
+        // same ad. Still a SELECT-then-INSERT race under concurrent requests on its own;
+        // CommercialAdPaymentConfiguration's unique index on CommercialAdId is the DB-level
+        // backstop for that.
+        var existingPayment = await uow.Repository<CommercialAdPayment>().FindAsync(p => p.CommercialAdId == ad.Id, ct: ct);
+        if (existingPayment is not null) return ServiceResult<CommercialAdDto>.Conflict("الإعلان ده اتدفع بالفعل.");
+
         // Confirmed 2026-11-30: the advertiser already picked this package when creating the ad
         // (CommercialAd.CommercialAdPackageId's doc comment) — this just confirms payment against
         // it, no package choice here anymore. IsActive isn't re-checked: the advertiser committed

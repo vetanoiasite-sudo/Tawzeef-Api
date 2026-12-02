@@ -1,4 +1,5 @@
 using System.Net;
+using Microsoft.EntityFrameworkCore;
 using Tawzeef.Domain.Exceptions;
 
 namespace Tawzeef.Api.Middleware;
@@ -27,6 +28,15 @@ public class GlobalErrorHandlingMiddleware(RequestDelegate next, ILogger<GlobalE
         catch (UnauthorizedAccessException ex)
         {
             await WriteProblem(context, HttpStatusCode.Unauthorized, ex.Message);
+        }
+        // Confirmed 2026-12-02: the DB-level backstop for a few SELECT-then-INSERT races under
+        // concurrent requests (e.g. AdvertisementPaymentConfiguration/CommercialAdPaymentConfiguration's
+        // unique indexes) — a request that loses the race hits a unique-constraint violation
+        // instead of recording a duplicate, so it must land as a clean Conflict, not a raw 500.
+        catch (DbUpdateException ex)
+        {
+            logger.LogWarning(ex, "DbUpdateException on {Path}", context.Request.Path);
+            await WriteProblem(context, HttpStatusCode.Conflict, "حصلت عملية متعارضة في نفس الوقت — جرّب تاني.");
         }
         catch (Exception ex)
         {
