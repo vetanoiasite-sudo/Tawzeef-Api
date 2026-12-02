@@ -48,6 +48,29 @@ public class VerifyEmailOtpDto
     public OtpPurpose Purpose { get; set; } = OtpPurpose.Registration;
 }
 
+/// <summary>Confirmed 2026-12-02: lets the registration wizard check phone/email/national-ID
+/// uniqueness per step (e.g. right after PersonalDataStep, before advancing to the next step)
+/// instead of only at the final RegisterXAsync call — same checks as those methods already run,
+/// just without creating anything. Every field is optional; only the ones provided are checked.</summary>
+public class CheckRegistrationAvailabilityDto
+{
+    [MaxLength(200, ErrorMessage = "البريد الإلكتروني طويل أكتر من اللازم.")]
+    public string? Email { get; set; }
+
+    [MaxLength(30, ErrorMessage = "رقم الهاتف طويل أكتر من اللازم.")]
+    public string? MobileNumber { get; set; }
+
+    [MaxLength(20, ErrorMessage = "الرقم القومي طويل أكتر من اللازم.")]
+    public string? NationalId { get; set; }
+}
+
+public class RegistrationAvailabilityDto
+{
+    public bool EmailTaken { get; set; }
+    public bool MobileNumberTaken { get; set; }
+    public bool NationalIdTaken { get; set; }
+}
+
 /// <summary>Final step of the forgot-password flow — the caller already has a VerifiedToken from
 /// POST /api/auth/otp/email/verify (called with Purpose: "PasswordReset"; request/verify reuse
 /// the existing email-OTP endpoints as-is, no dedicated "forgot password" endpoint needed for

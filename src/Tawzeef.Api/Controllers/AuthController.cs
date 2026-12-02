@@ -25,6 +25,10 @@ public class AuthController(IAuthService service) : ApiControllerBase
     public async Task<IActionResult> VerifyEmailOtp([FromBody] VerifyEmailOtpDto dto, CancellationToken ct)
         => Respond(await service.VerifyEmailOtpAsync(dto, ct));
 
+    [HttpPost("check-availability")]
+    public async Task<IActionResult> CheckRegistrationAvailability([FromBody] CheckRegistrationAvailabilityDto dto, CancellationToken ct)
+        => Respond(await service.CheckRegistrationAvailabilityAsync(dto, ct));
+
     /// <summary>Forgot-password: the frontend calls otp/email/request and otp/email/verify above
     /// (with Purpose: "PasswordReset") to get a VerifiedToken, then this to actually change the
     /// password — any account with an email on file, any role (ResetPasswordDto's doc comment).</summary>

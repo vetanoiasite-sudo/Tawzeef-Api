@@ -122,6 +122,36 @@ public class AuthService(
         return ServiceResult<OtpVerifiedDto>.Success(new OtpVerifiedDto { OtpToken = otp.VerifiedToken });
     }
 
+    /// <summary>Confirmed 2026-12-02: same uniqueness checks RegisterJobSeekerAsync/
+    /// RegisterEmployerAsync/RegisterAdvertiserAsync already run on these fields, exposed
+    /// standalone so the registration wizard can validate per step (e.g. right after
+    /// PersonalDataStep) instead of only finding out at the very last step's submit — never
+    /// creates anything.</summary>
+    public async Task<ServiceResult<RegistrationAvailabilityDto>> CheckRegistrationAvailabilityAsync(CheckRegistrationAvailabilityDto dto, CancellationToken ct = default)
+    {
+        var result = new RegistrationAvailabilityDto();
+
+        if (!string.IsNullOrWhiteSpace(dto.Email))
+        {
+            var email = dto.Email.Trim();
+            result.EmailTaken = await userManager.FindByEmailAsync(email) is not null;
+        }
+
+        if (!string.IsNullOrWhiteSpace(dto.MobileNumber))
+        {
+            var phoneNumber = dto.MobileNumber.Trim();
+            result.MobileNumberTaken = await userManager.FindByNameAsync(phoneNumber) is not null;
+        }
+
+        if (!string.IsNullOrWhiteSpace(dto.NationalId))
+        {
+            var nationalId = dto.NationalId.Trim();
+            result.NationalIdTaken = await uow.Repository<JobSeekerProfile>().FindAsync(p => p.NationalId == nationalId, ct: ct) is not null;
+        }
+
+        return ServiceResult<RegistrationAvailabilityDto>.Success(result);
+    }
+
     /// <summary>The forgot-password flow's last step — ResetPasswordDto's doc comment explains why
     /// request/verify reuse the existing email-OTP endpoints and only this step is new.</summary>
     public async Task<ServiceResult> ResetPasswordAsync(ResetPasswordDto dto, CancellationToken ct = default)
