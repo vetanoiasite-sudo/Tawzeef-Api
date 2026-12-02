@@ -234,11 +234,18 @@ public class JobAdvertisementService(IUnitOfWork uow, INotificationService notif
             Address = ad.Address,
             Category = ad.Category,
             SuggestedCategoryId = ad.SuggestedCategoryId,
+            Governorate = ad.Governorate,
             City = ad.City,
             EmploymentType = ad.EmploymentType,
             SalaryMin = ad.SalaryMin,
             SalaryMax = ad.SalaryMax,
             VacancyCount = ad.VacancyCount,
+            // Confirmed 2026-12-02: these were missing from the original renewal copy — added
+            // alongside Governorate above, same plain employer-entered fields as City/EmploymentType
+            // (never office-assigned, so unlike CategoryId there's no reason to reset them).
+            RequiredCareerLevel = ad.RequiredCareerLevel,
+            RequiredDetailedCareerLevel = ad.RequiredDetailedCareerLevel,
+            RequiredComputerSkills = ad.RequiredComputerSkills,
             RenewedFromAdvertisementId = ad.Id,
             // Confirmed 2026-11-30: carries over the same package the employer already picked —
             // they can change it via UpdateAsync before resubmitting if they want a different one.
