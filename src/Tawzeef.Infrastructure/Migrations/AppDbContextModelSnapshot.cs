@@ -1609,6 +1609,54 @@ namespace Tawzeef.Infrastructure.Migrations
                     b.ToTable("JobSeekerDocuments", (string)null);
                 });
 
+            modelBuilder.Entity("Tawzeef.Domain.Entities.JobSeekers.JobSeekerLanguage", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid?>("CreatedBy")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTime>("CreationDate")
+                        .HasColumnType("datetime2");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("bit");
+
+                    b.Property<Guid>("JobSeekerId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("LanguageName")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<byte>("ListeningLevel")
+                        .HasColumnType("tinyint");
+
+                    b.Property<Guid?>("ModifiedBy")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTime?>("ModifiedDate")
+                        .HasColumnType("datetime2");
+
+                    b.Property<byte>("ReadingLevel")
+                        .HasColumnType("tinyint");
+
+                    b.Property<byte>("SpeakingLevel")
+                        .HasColumnType("tinyint");
+
+                    b.Property<byte>("WritingLevel")
+                        .HasColumnType("tinyint");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("JobSeekerId");
+
+                    b.ToTable("JobSeekerLanguages", (string)null);
+                });
+
             modelBuilder.Entity("Tawzeef.Domain.Entities.JobSeekers.JobSeekerOfficeApplication", b =>
                 {
                     b.Property<Guid>("Id")

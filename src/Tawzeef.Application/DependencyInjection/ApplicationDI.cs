@@ -33,6 +33,7 @@ public static class ApplicationDI
         services.AddScoped<IOfficeService, OfficeService>();
         services.AddScoped<IJobSeekerProfileService, JobSeekerProfileService>();
         services.AddScoped<IJobSeekerCourseService, JobSeekerCourseService>();
+        services.AddScoped<IJobSeekerLanguageService, JobSeekerLanguageService>();
         services.AddScoped<IJobSeekerReviewService, JobSeekerReviewService>();
         services.AddScoped<IJobSeekerFollowUpService, JobSeekerFollowUpService>();
         services.AddScoped<IEmployerProfileService, EmployerProfileService>();

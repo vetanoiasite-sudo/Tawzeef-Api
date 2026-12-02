@@ -44,6 +44,9 @@ public static class PermissionCatalogue
         // (PermissionChecker.JobSeekerOwnPermissions grants it directly, same as jobseekers.*'s
         // own-verbs). Replaces the earlier office-authored "courses" concept entirely (2026-11-25).
         ("jobseekercourses", ["view", "create", "edit", "delete"]),
+        // Job seeker's own language proficiencies (خطوات التسجيل لطالب العمل.docx item 12) — same
+        // self-service-only convention as jobseekercourses above.
+        ("jobseekerlanguages", ["view", "create", "edit", "delete"]),
         ("banners", ["view", "create", "pause"]),
     ];
 

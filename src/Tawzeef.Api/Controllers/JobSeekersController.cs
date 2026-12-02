@@ -12,6 +12,7 @@ namespace Tawzeef.Api.Controllers;
 public class JobSeekersController(
     IJobSeekerProfileService service,
     IJobSeekerCourseService courseService,
+    IJobSeekerLanguageService languageService,
     IJobSeekerFollowUpService followUpService,
     ICurrentUser currentUser) : ApiControllerBase
 {
@@ -153,6 +154,28 @@ public class JobSeekersController(
         var file = result.Data!;
         return File(file.Content, string.IsNullOrWhiteSpace(file.ContentType) ? "application/octet-stream" : file.ContentType, file.FileName);
     }
+
+    /// <summary>The job seeker's own language proficiencies (خطوات التسجيل لطالب العمل.docx item
+    /// 12) — same self-reported, no-review convention as the courses endpoints above.</summary>
+    [HttpGet("me/languages")]
+    [RequiresPermission("jobseekerlanguages.view")]
+    public async Task<IActionResult> GetMyLanguages(CancellationToken ct)
+        => Respond(await languageService.GetMyLanguagesAsync(RequireUserId(), ct));
+
+    [HttpPost("me/languages")]
+    [RequiresPermission("jobseekerlanguages.create")]
+    public async Task<IActionResult> CreateLanguage([FromBody] CreateJobSeekerLanguageDto dto, CancellationToken ct)
+        => Respond(await languageService.CreateAsync(RequireUserId(), dto, ct));
+
+    [HttpPut("me/languages/{id:guid}")]
+    [RequiresPermission("jobseekerlanguages.edit")]
+    public async Task<IActionResult> UpdateLanguage(Guid id, [FromBody] UpdateJobSeekerLanguageDto dto, CancellationToken ct)
+        => Respond(await languageService.UpdateAsync(RequireUserId(), id, dto, ct));
+
+    [HttpDelete("me/languages/{id:guid}")]
+    [RequiresPermission("jobseekerlanguages.delete")]
+    public async Task<IActionResult> DeleteLanguage(Guid id, CancellationToken ct)
+        => Respond(await languageService.DeleteAsync(RequireUserId(), id, ct));
 
     /// <summary>The job seeker's own replies to the three self-report notifications
     /// (peppy-greeting-lighthouse.md) — each {id} is the Notification row's RelatedId, naming the
