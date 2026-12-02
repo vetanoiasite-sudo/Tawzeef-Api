@@ -1,1 +1,0 @@
-import{g as e,r as t}from"./clsx-BI54DTt0.js";var n={listOptions:e=>t.get(`/api/job-titles/options`,{query:{categoryId:e}})},r={all:[`jobTitles`],options:e=>[...r.all,`options`,e]};function i(t){return e({queryKey:r.options(t??``),queryFn:()=>n.listOptions(t),enabled:!!t,staleTime:6e4})}export{i as t};

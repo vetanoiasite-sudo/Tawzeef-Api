@@ -15,4 +15,8 @@ public class JobTitlesController(IJobTitleService service) : ApiControllerBase
     [HttpGet("options")]
     public async Task<IActionResult> ListOptions([FromQuery] Guid? categoryId, CancellationToken ct)
         => Respond(await service.ListOptionsAsync(categoryId, ct));
+
+    [HttpGet("resolve-category")]
+    public async Task<IActionResult> ResolveCategory([FromQuery] string title, CancellationToken ct)
+        => Respond(await service.ResolveCategoryAsync(title, ct));
 }

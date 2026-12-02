@@ -17,4 +17,11 @@ public class JobTitleService(IUnitOfWork uow) : IJobTitleService
             .Select(o => new JobTitleOptionDto { Id = o.Id, CategoryId = o.CategoryId, Name = o.Name, DisplayOrder = o.DisplayOrder })
             .ToList());
     }
+
+    public async Task<ServiceResult<Guid?>> ResolveCategoryAsync(string title, CancellationToken ct = default)
+    {
+        var trimmed = title.Trim();
+        var match = await uow.Repository<JobTitleOption>().FindAsync(o => o.IsActive && o.Name == trimmed, ct: ct);
+        return ServiceResult<Guid?>.Success(match?.CategoryId);
+    }
 }
