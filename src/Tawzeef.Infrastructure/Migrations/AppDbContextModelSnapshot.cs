@@ -2374,43 +2374,6 @@ namespace Tawzeef.Infrastructure.Migrations
                     b.ToTable("Governorates", (string)null);
                 });
 
-            modelBuilder.Entity("Tawzeef.Domain.Entities.Platform.JobTitleCategory", b =>
-                {
-                    b.Property<Guid>("Id")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("uniqueidentifier");
-
-                    b.Property<Guid?>("CreatedBy")
-                        .HasColumnType("uniqueidentifier");
-
-                    b.Property<DateTime>("CreationDate")
-                        .HasColumnType("datetime2");
-
-                    b.Property<int>("DisplayOrder")
-                        .HasColumnType("int");
-
-                    b.Property<bool>("IsActive")
-                        .HasColumnType("bit");
-
-                    b.Property<Guid?>("ModifiedBy")
-                        .HasColumnType("uniqueidentifier");
-
-                    b.Property<DateTime?>("ModifiedDate")
-                        .HasColumnType("datetime2");
-
-                    b.Property<string>("Name")
-                        .IsRequired()
-                        .HasMaxLength(100)
-                        .HasColumnType("nvarchar(100)");
-
-                    b.HasKey("Id");
-
-                    b.HasIndex("Name")
-                        .IsUnique();
-
-                    b.ToTable("JobTitleCategories", (string)null);
-                });
-
             modelBuilder.Entity("Tawzeef.Domain.Entities.Platform.JobTitleOption", b =>
                 {
                     b.Property<Guid>("Id")
@@ -2708,7 +2671,7 @@ namespace Tawzeef.Infrastructure.Migrations
 
             modelBuilder.Entity("Tawzeef.Domain.Entities.Platform.JobTitleOption", b =>
                 {
-                    b.HasOne("Tawzeef.Domain.Entities.Platform.JobTitleCategory", null)
+                    b.HasOne("Tawzeef.Domain.Entities.JobAdvertisements.JobCategory", null)
                         .WithMany()
                         .HasForeignKey("CategoryId")
                         .OnDelete(DeleteBehavior.Restrict)

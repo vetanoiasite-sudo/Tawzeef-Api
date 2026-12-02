@@ -1,49 +1,37 @@
 namespace Tawzeef.Domain.Common;
 
-/// <summary>Specific job titles grouped by broad category, seeded once into the JobTitleCategories
-/// and JobTitleOptions tables by DbInitializer — same idempotent "insert any row not already
-/// present, never touch existing rows" pattern as EgyptGovernorateSeed/EgyptCitySeed. CategoryNames
-/// gives the category display order; OptionsByCategory's keys must match CategoryNames exactly —
-/// DbInitializer looks up each category by name.</summary>
+/// <summary>Specific job titles grouped by JobCategory, seeded once into the JobTitleOptions table
+/// by DbInitializer — same idempotent "insert any row not already present, never touch existing
+/// rows" pattern as EgyptGovernorateSeed/EgyptCitySeed. Keys must match JobCategorySeed.Names
+/// exactly — DbInitializer looks up each already-seeded JobCategory by name.
+///
+/// Confirmed 2026-12-02: this used to key off a separate, parallel "JobTitleCategory" list that
+/// duplicated JobCategorySeed's own sectors under slightly different names — merged into one list,
+/// so a job seeker's job-title-category pick is now literally the same row as their desired
+/// category (JobTitleOption.cs's own doc comment).</summary>
 public static class JobTitleSeed
 {
-    public static readonly IReadOnlyList<string> CategoryNames =
-    [
-        "البرمجة وتكنولوجيا المعلومات",
-        "التسويق والمبيعات",
-        "خدمة العملاء ومراكز الاتصال",
-        "المحاسبة والمالية",
-        "الموارد البشرية والشؤون الإدارية",
-        "هندسة وإنتاج",
-        "التصميم والإبداع",
-        "اللوجستيات وسلاسل الإمداد",
-        "القطاع الطبي والصيدلي",
-        "التعليم والتدريب",
-        "الضيافة والمطاعم والتجزئة",
-        "الحرف والخدمات المعاونة",
-    ];
-
     public static readonly IReadOnlyDictionary<string, string[]> OptionsByCategory = new Dictionary<string, string[]>
     {
-        ["البرمجة وتكنولوجيا المعلومات"] = [
+        ["تكنولوجيا المعلومات"] = [
             "مطور واجهات أمامية", "مطور واجهات خلفية", "مطور شامل", "مطور تطبيقات موبايل",
             "مهندس برمجيات", "مختبر برمجيات", "مصمم تجربة وواجهة المستخدم", "محلل بيانات",
             "أخصائي دعم فني", "مهندس شبكات وأمن معلومات",
         ],
-        ["التسويق والمبيعات"] = [
+        ["مبيعات وتسويق"] = [
             "أخصائي تسويق إلكتروني", "أخصائي سوشيال ميديا", "كاتب محتوى", "أخصائي تحسين محركات البحث",
             "مشتري إعلانات", "مندوب مبيعات", "مسؤول مبيعات خارجية", "مسؤول مبيعات داخلية",
             "مدير حسابات عملاء", "أخصائي تطوير أعمال",
         ],
-        ["خدمة العملاء ومراكز الاتصال"] = [
+        ["خدمة العملاء"] = [
             "ممثل خدمة عملاء", "أخصائي دعم عملاء - حسابات أجنبية", "مشرف فريق خدمة عملاء",
             "أخصائي جودة مكالمات", "موظف استقبال",
         ],
-        ["المحاسبة والمالية"] = [
+        ["محاسبة ومالية"] = [
             "محاسب عام", "محاسب تكاليف", "محاسب عملاء وموردين", "محاسب حديث التخرج",
             "مراجع داخلي", "محلل مالي", "أمين خزينة",
         ],
-        ["الموارد البشرية والشؤون الإدارية"] = [
+        ["إداري وسكرتارية"] = [
             "أخصائي موارد بشرية", "مسؤول توظيف", "أخصائي شؤون موظفين ومرتبات", "سكرتير/مساعد تنفيذي",
             "موظف إدخال بيانات", "مسؤول إداري", "سكرتير تنفيذي", "مساعد شخصي",
             "مسؤول مكتب أمامي/استقبال", "مدير مكتب", "إداري/أخصائي شؤون إدارية", "منسق إداري",
@@ -69,20 +57,23 @@ public static class JobTitleSeed
             "مهندس تخطيط إنتاج", "مهندس جودة", "مهندس سلاسل إمداد ولوجستيات", "مهندس طبي حيوي",
             "مهندس زراعي", "مهندس بحري وبناء سفن", "مهندس طيران وفضاء", "مهندس غزل ونسيج",
         ],
+        ["المطاعم والضيافة"] = [
+            "مدير فرع/مطعم", "شيف/طباخ", "باريستا", "ويتر/مقدم طعام", "بائع في معرض/محل", "كاشير",
+        ],
+        ["صحة وتمريض"] = [
+            "صيدلي", "طبيب بشري/أسنان/بيطري", "أخصائي تمريض", "مندوب دعاية طبية", "أخصائي تحاليل طبية",
+        ],
+        ["لوجستيات ونقل"] = [
+            "أخصائي مشتريات", "أمين مخزن", "منسق شحن ولوجستيات", "مراقب جودة", "مشرف إنتاج",
+        ],
+        ["محاماة وقانون"] = [
+            "محامي", "مستشار قانوني", "باحث قانوني",
+        ],
         ["التصميم والإبداع"] = [
             "مصمم جرافيك", "مصمم موشن جرافيك", "مونتير فيديو", "مصور فوتوغرافي وفيديو",
         ],
-        ["اللوجستيات وسلاسل الإمداد"] = [
-            "أخصائي مشتريات", "أمين مخزن", "منسق شحن ولوجستيات", "مراقب جودة", "مشرف إنتاج",
-        ],
-        ["القطاع الطبي والصيدلي"] = [
-            "صيدلي", "طبيب بشري/أسنان/بيطري", "أخصائي تمريض", "مندوب دعاية طبية", "أخصائي تحاليل طبية",
-        ],
         ["التعليم والتدريب"] = [
             "مدرس", "محاضر/مدرب", "مطور مناهج تعليمية",
-        ],
-        ["الضيافة والمطاعم والتجزئة"] = [
-            "مدير فرع/مطعم", "شيف/طباخ", "باريستا", "ويتر/مقدم طعام", "بائع في معرض/محل", "كاشير",
         ],
         ["الحرف والخدمات المعاونة"] = [
             "سائق خاص/نقل/توصيل", "فني صيانة - كهرباء/تكييف/سباكة", "فرد أمن", "عامل نظافة/بوفيه",

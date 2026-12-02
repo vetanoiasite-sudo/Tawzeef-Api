@@ -4,17 +4,10 @@ using Tawzeef.Domain.Entities.Platform;
 
 namespace Tawzeef.Application.Features.JobTitles;
 
+// Confirmed 2026-12-02: categories are listed via the pre-existing GET api/jobs/categories
+// (JobCategory) — see JobTitleOption.cs's own doc comment for why this merged.
 public class JobTitleService(IUnitOfWork uow) : IJobTitleService
 {
-    public async Task<ServiceResult<List<JobTitleCategoryDto>>> ListCategoriesAsync(CancellationToken ct = default)
-    {
-        var categories = await uow.Repository<JobTitleCategory>().ListAsync(c => c.IsActive, ct: ct);
-        return ServiceResult<List<JobTitleCategoryDto>>.Success(categories
-            .OrderBy(c => c.DisplayOrder).ThenBy(c => c.Name)
-            .Select(c => new JobTitleCategoryDto { Id = c.Id, Name = c.Name, DisplayOrder = c.DisplayOrder })
-            .ToList());
-    }
-
     public async Task<ServiceResult<List<JobTitleOptionDto>>> ListOptionsAsync(Guid? categoryId, CancellationToken ct = default)
     {
         var options = await uow.Repository<JobTitleOption>().ListAsync(
