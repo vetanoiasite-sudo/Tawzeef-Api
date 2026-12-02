@@ -21,7 +21,7 @@ public class PublicJobsController(
     public async Task<IActionResult> Search([FromQuery] JobSearchQueryDto query, CancellationToken ct)
         => RespondPaged(await service.SearchAsync(query, currentUser.Id, ct));
 
-    /// <summary>Platform-wide categories (office-managed — JobCategory's doc comment), for the
+    /// <summary>Platform-wide categories (a fixed seeded list — JobCategory's doc comment), for the
     /// search filter dropdown. Not office-scoped, safe for anonymous use — not sensitive.</summary>
     [HttpGet("categories")]
     public async Task<IActionResult> GetCategories(CancellationToken ct)

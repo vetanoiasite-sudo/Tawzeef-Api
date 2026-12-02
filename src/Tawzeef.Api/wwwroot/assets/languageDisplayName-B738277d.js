@@ -1,0 +1,1 @@
+function e(e,t){return e.languageCode===`Other`&&e.otherLanguageName?e.otherLanguageName:t(`jobRequirements:language.${e.languageCode}`)}export{e as t};

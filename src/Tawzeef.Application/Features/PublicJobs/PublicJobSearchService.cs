@@ -1,5 +1,7 @@
 using System.Linq.Expressions;
 using Tawzeef.Application.Common;
+using Tawzeef.Application.Features.JobAdvertisements;
+using Tawzeef.Application.Features.Matching;
 using Tawzeef.Domain.Common;
 using Tawzeef.Domain.Contracts;
 using Tawzeef.Domain.Entities.Employers;
@@ -35,8 +37,7 @@ public class PublicJobSearchService(IUnitOfWork uow) : IPublicJobSearchService
         // CategoryId set (JobAdvertisementReviewService.ApproveAsync requires it before approval),
         // so resolve matching category ids first, same two-step approach as EmployerName above.
         // The query parameter itself is still called "Category" and still free text from the
-        // frontend's point of view — just matched against the real category name now, not the
-        // employer's own free-text suggestion.
+        // frontend's point of view — matched against the real category name.
         List<Guid>? matchingCategoryIds = null;
         if (!string.IsNullOrWhiteSpace(query.Category))
         {
@@ -72,23 +73,16 @@ public class PublicJobSearchService(IUnitOfWork uow) : IPublicJobSearchService
             predicate = predicate.AndAlso(keywordPredicate!);
         }
 
-        // Confirmed 2026-11-26: a logged-in job seeker sees jobs matching their own profile first —
-        // same filters, same list, just re-ranked. Resolved here (not read-time on every ad) since
-        // it's one profile lookup per request. No profile, or neither signal set on it, falls
-        // straight back to the plain PublishedAt-desc order every anonymous visitor gets.
+        // Confirmed 2026-12-02: a logged-in job seeker sees the same filtered list ranked by their
+        // JobMatchCalculator percent (then matched count, then recency); everyone else gets the
+        // plain PublishedAt-desc order with no match fields.
         var jobSeekerProfile = requestingUserId.HasValue
             ? await uow.Repository<JobSeekerProfile>().FindAsync(p => p.UserId == requestingUserId.Value, ct: ct)
             : null;
 
-        var hasAnyMatchSignal = jobSeekerProfile is not null && (
-            !string.IsNullOrWhiteSpace(jobSeekerProfile.JobTitle)
-            || jobSeekerProfile.DesiredCategoryId is not null
-            || jobSeekerProfile.CareerLevel is not null
-            || jobSeekerProfile.DetailedCareerLevel is not null
-            || jobSeekerProfile.HasComputerSkills);
-
         PagedResult<JobAdvertisement> page;
-        if (!hasAnyMatchSignal)
+        var matchesByAd = new Dictionary<Guid, JobMatchResult>();
+        if (jobSeekerProfile is null)
         {
             page = await uow.Repository<JobAdvertisement>().PageAsync(
                 pageIndex,
@@ -100,36 +94,22 @@ public class PublicJobSearchService(IUnitOfWork uow) : IPublicJobSearchService
         }
         else
         {
-            // PageAsync only sorts by one key — ranking needs a cumulative score across several
-            // signals, so the matching set is paged in memory instead. Fine at this platform's
-            // scale (same trade-off JobTitleSynonyms' own doc comment makes); worth revisiting
-            // with a real DB-side rank expression if the listing ever grows large.
-            var profile = jobSeekerProfile!; // non-null: hasAnyMatchSignal required jobSeekerProfile is not null
-            var titleTerms = string.IsNullOrWhiteSpace(profile.JobTitle)
-                ? []
-                : JobTitleSynonyms.Expand(profile.JobTitle);
+            // PageAsync only sorts by one key and the match percent isn't a DB expression, so the
+            // matching set is paged in memory instead. Fine at this platform's scale; worth
+            // revisiting if the listing ever grows large.
+            var (seekerLanguages, seekerExperiences) = await LoadSeekerMatchDataAsync(jobSeekerProfile.Id, ct);
+            var matching = await uow.Repository<JobAdvertisement>().ListAsync(predicate, ct: ct);
+            var adLanguagesByAd = await JobAdvertisementRequirements.LoadLanguagesByAdAsync(uow, matching.Select(a => a.Id).ToList(), ct);
 
-            // Confirmed 2026-12-02: a graded match score, not a strict title-first/category-second
-            // priority order — every matching signal adds to the same total, so an ad matching on
-            // several weaker signals can still outrank one matching on a single signal. Weights
-            // reflect how specific/intentional each signal is: the job seeker's own typed title is
-            // the strongest signal of real interest, their broad desired category next, then the
-            // newer structured fields (career level, detailed level, computer skills) as lighter
-            // secondary signals. Higher score first; recency only breaks an exact tie.
-            int Score(JobAdvertisement a)
+            foreach (var a in matching)
             {
-                var score = 0;
-                if (titleTerms.Any(term => a.Title.Contains(term, StringComparison.OrdinalIgnoreCase))) score += 3;
-                if (profile.DesiredCategoryId is not null && a.CategoryId == profile.DesiredCategoryId) score += 2;
-                if (profile.CareerLevel is not null && a.RequiredCareerLevel == profile.CareerLevel) score += 1;
-                if (profile.DetailedCareerLevel is not null && a.RequiredDetailedCareerLevel == profile.DetailedCareerLevel) score += 1;
-                if (profile.HasComputerSkills && a.RequiredComputerSkills) score += 1;
-                return score;
+                matchesByAd[a.Id] = JobMatchCalculator.Calculate(
+                    a, adLanguagesByAd.GetValueOrDefault(a.Id) ?? [], jobSeekerProfile, seekerLanguages, seekerExperiences);
             }
 
-            var matching = await uow.Repository<JobAdvertisement>().ListAsync(predicate, ct: ct);
             var ranked = matching
-                .OrderByDescending(Score)
+                .OrderByDescending(a => matchesByAd[a.Id].Percent)
+                .ThenByDescending(a => matchesByAd[a.Id].Matched)
                 .ThenByDescending(a => a.PublishedAt)
                 .ToList();
 
@@ -162,20 +142,27 @@ public class PublicJobSearchService(IUnitOfWork uow) : IPublicJobSearchService
 
         return ServiceResult<PagedResult<JobListItemDto>>.Success(new PagedResult<JobListItemDto>
         {
-            Items = page.Items.Select(a => new JobListItemDto
+            Items = page.Items.Select(a =>
             {
-                Id = a.Id,
-                Title = a.Title,
-                EmployerDisplayName = namesByEmployer.GetValueOrDefault(a.EmployerId, string.Empty),
-                EmployerLogoUrl = logoUrlsByEmployer.GetValueOrDefault(a.EmployerId),
-                OfficeId = a.OfficeId,
-                OfficeName = officeNamesById.GetValueOrDefault(a.OfficeId, string.Empty),
-                City = a.City,
-                Category = a.CategoryId.HasValue ? categoryNamesById.GetValueOrDefault(a.CategoryId.Value) : null,
-                EmploymentType = a.EmploymentType?.ToString(),
-                ExperienceRequirement = a.ExperienceRequirement,
-                PublishedAt = a.PublishedAt,
-                ExpiresAt = a.ExpiresAt,
+                var match = matchesByAd.GetValueOrDefault(a.Id);
+                return new JobListItemDto
+                {
+                    Id = a.Id,
+                    Title = a.Title,
+                    EmployerDisplayName = namesByEmployer.GetValueOrDefault(a.EmployerId, string.Empty),
+                    EmployerLogoUrl = logoUrlsByEmployer.GetValueOrDefault(a.EmployerId),
+                    OfficeId = a.OfficeId,
+                    OfficeName = officeNamesById.GetValueOrDefault(a.OfficeId, string.Empty),
+                    City = a.City,
+                    Category = a.CategoryId.HasValue ? categoryNamesById.GetValueOrDefault(a.CategoryId.Value) : null,
+                    EmploymentType = a.EmploymentType?.ToString(),
+                    RequiredMinYearsOfExperience = a.RequiredMinYearsOfExperience,
+                    PublishedAt = a.PublishedAt,
+                    ExpiresAt = a.ExpiresAt,
+                    MatchPercent = match?.Percent,
+                    MatchedConditions = match?.Matched,
+                    TotalConditions = match?.Total,
+                };
             }).ToList(),
             PageIndex = page.PageIndex,
             PageSize = page.PageSize,
@@ -243,7 +230,10 @@ public class PublicJobSearchService(IUnitOfWork uow) : IPublicJobSearchService
         // Confirmed 2026-12-01: same "active application" definition as JobApplicationService's
         // own duplicate-apply check (WithdrawnAt == null) — a withdrawn application leaves the
         // seeker free to apply again, so it must not show here as "already applied".
+        var adLanguages = await JobAdvertisementRequirements.LoadLanguagesAsync(uow, ad.Id, ct);
+
         Guid? myApplicationId = null;
+        JobMatchResult? match = null;
         if (requestingUserId.HasValue)
         {
             var profile = await uow.Repository<JobSeekerProfile>().FindAsync(p => p.UserId == requestingUserId.Value, ct: ct);
@@ -252,6 +242,9 @@ public class PublicJobSearchService(IUnitOfWork uow) : IPublicJobSearchService
                 var activeApplication = await uow.Repository<JobApplication>().FindAsync(
                     a => a.JobAdvertisementId == ad.Id && a.JobSeekerId == profile.Id && a.WithdrawnAt == null, ct: ct);
                 myApplicationId = activeApplication?.Id;
+
+                var (seekerLanguages, seekerExperiences) = await LoadSeekerMatchDataAsync(profile.Id, ct);
+                match = JobMatchCalculator.Calculate(ad, adLanguages, profile, seekerLanguages, seekerExperiences);
             }
         }
 
@@ -260,7 +253,6 @@ public class PublicJobSearchService(IUnitOfWork uow) : IPublicJobSearchService
             Id = ad.Id,
             Title = ad.Title,
             Description = ad.Description,
-            ExperienceRequirement = ad.ExperienceRequirement,
             WorkingHours = ad.WorkingHours,
             Address = ad.Address,
             Governorate = ad.Governorate,
@@ -269,9 +261,17 @@ public class PublicJobSearchService(IUnitOfWork uow) : IPublicJobSearchService
             EmploymentType = ad.EmploymentType?.ToString(),
             SalaryMin = ad.SalaryMin,
             SalaryMax = ad.SalaryMax,
+            RequiredJobTitle = ad.RequiredJobTitle,
             RequiredCareerLevel = ad.RequiredCareerLevel?.ToString(),
             RequiredDetailedCareerLevel = ad.RequiredDetailedCareerLevel?.ToString(),
             RequiredComputerSkills = ad.RequiredComputerSkills,
+            RequiredEducationLevel = ad.RequiredEducationLevel?.ToString(),
+            RequiredMinYearsOfExperience = ad.RequiredMinYearsOfExperience,
+            RequiredConscription = ad.RequiredConscription?.ToString(),
+            RequiredLanguages = JobAdvertisementRequirements.ToDtos(adLanguages),
+            MatchPercent = match?.Percent,
+            MatchedConditions = match?.Matched,
+            TotalConditions = match?.Total,
             EmployerDisplayName = employer?.DisplayName ?? string.Empty,
             EmployerLogoUrl = employer?.LogoStorageKey is null ? null : $"/api/employers/{employer.Id}/logo",
             OfficeId = ad.OfficeId,
@@ -280,5 +280,13 @@ public class PublicJobSearchService(IUnitOfWork uow) : IPublicJobSearchService
             ExpiresAt = ad.ExpiresAt,
             MyApplicationId = myApplicationId,
         });
+    }
+
+    private async Task<(List<JobSeekerLanguage> Languages, List<JobSeekerExperience> Experiences)> LoadSeekerMatchDataAsync(
+        Guid jobSeekerId, CancellationToken ct)
+    {
+        var languages = await uow.Repository<JobSeekerLanguage>().ListAsync(l => l.JobSeekerId == jobSeekerId && l.IsActive, ct: ct);
+        var experiences = await uow.Repository<JobSeekerExperience>().ListAsync(e => e.JobSeekerId == jobSeekerId && e.IsActive, ct: ct);
+        return (languages.ToList(), experiences.ToList());
     }
 }

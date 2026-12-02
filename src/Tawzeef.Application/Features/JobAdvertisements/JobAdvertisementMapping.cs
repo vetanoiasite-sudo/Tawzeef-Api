@@ -5,42 +5,42 @@ namespace Tawzeef.Application.Features.JobAdvertisements;
 
 internal static class JobAdvertisementMapping
 {
+    /// <summary>Plain ad fields only — the category and every Required* field go through
+    /// JobAdvertisementRequirements.ApplyAsync, which validates them first.</summary>
     public static JobAdvertisement ApplyFrom(this JobAdvertisement ad, CreateJobAdvertisementDto dto)
     {
         ad.JobAdvertisementPackageId = dto.JobAdvertisementPackageId;
         ad.Title = dto.Title.Trim();
         ad.Description = dto.Description?.Trim();
-        ad.ExperienceRequirement = dto.ExperienceRequirement?.Trim();
         ad.WorkingHours = dto.WorkingHours?.Trim();
         ad.Address = dto.Address?.Trim();
-        ad.Category = dto.Category?.Trim();
-        ad.SuggestedCategoryId = dto.SuggestedCategoryId;
         ad.Governorate = dto.Governorate?.Trim();
         ad.City = dto.City?.Trim();
         ad.EmploymentType = dto.EmploymentType;
         ad.SalaryMin = dto.SalaryMin;
         ad.SalaryMax = dto.SalaryMax;
         ad.VacancyCount = dto.VacancyCount <= 0 ? 1 : dto.VacancyCount;
-        ad.RequiredCareerLevel = dto.RequiredCareerLevel;
-        ad.RequiredDetailedCareerLevel = dto.RequiredDetailedCareerLevel;
-        ad.RequiredComputerSkills = dto.RequiredComputerSkills;
         return ad;
     }
 
     public static JobAdvertisementListItemDto ToListItemDto(
         this JobAdvertisement ad, string? employerDisplayName = null, string? categoryName = null,
-        string? officeName = null, string? suggestedCategoryName = null, JobAdvertisementPackage? package = null) => new()
+        string? officeName = null, JobAdvertisementPackage? package = null) => new()
     {
         Id = ad.Id,
         Title = ad.Title,
         City = ad.City,
-        Category = ad.Category,
+        CategoryId = ad.CategoryId,
         CategoryName = categoryName,
-        SuggestedCategoryId = ad.SuggestedCategoryId,
-        SuggestedCategoryName = suggestedCategoryName,
         Status = ad.Status.ToString(),
         VacancyCount = ad.VacancyCount,
+        RequiredJobTitle = ad.RequiredJobTitle,
         RequiredCareerLevel = ad.RequiredCareerLevel?.ToString(),
+        RequiredDetailedCareerLevel = ad.RequiredDetailedCareerLevel?.ToString(),
+        RequiredComputerSkills = ad.RequiredComputerSkills,
+        RequiredEducationLevel = ad.RequiredEducationLevel?.ToString(),
+        RequiredMinYearsOfExperience = ad.RequiredMinYearsOfExperience,
+        RequiredConscription = ad.RequiredConscription?.ToString(),
         SubmittedAt = ad.SubmittedAt,
         PublishedAt = ad.PublishedAt,
         ExpiresAt = ad.ExpiresAt,
@@ -52,29 +52,31 @@ internal static class JobAdvertisementMapping
 
     public static JobAdvertisementDto ToDto(
         this JobAdvertisement ad, AdvertisementPayment? payment = null, string? employerDisplayName = null,
-        string? categoryName = null, string? officeName = null, string? suggestedCategoryName = null,
-        JobAdvertisementPackage? package = null, string? officePaymentContactPhone = null) => new()
+        string? categoryName = null, string? officeName = null,
+        JobAdvertisementPackage? package = null, string? officePaymentContactPhone = null,
+        IEnumerable<JobAdvertisementLanguageRequirement>? languages = null) => new()
     {
         Id = ad.Id,
         Title = ad.Title,
         Description = ad.Description,
-        ExperienceRequirement = ad.ExperienceRequirement,
         WorkingHours = ad.WorkingHours,
         Address = ad.Address,
-        Category = ad.Category,
         CategoryId = ad.CategoryId,
         CategoryName = categoryName,
-        SuggestedCategoryId = ad.SuggestedCategoryId,
-        SuggestedCategoryName = suggestedCategoryName,
         Governorate = ad.Governorate,
         City = ad.City,
         EmploymentType = ad.EmploymentType?.ToString(),
         SalaryMin = ad.SalaryMin,
         SalaryMax = ad.SalaryMax,
         VacancyCount = ad.VacancyCount,
+        RequiredJobTitle = ad.RequiredJobTitle,
         RequiredCareerLevel = ad.RequiredCareerLevel?.ToString(),
         RequiredDetailedCareerLevel = ad.RequiredDetailedCareerLevel?.ToString(),
         RequiredComputerSkills = ad.RequiredComputerSkills,
+        RequiredEducationLevel = ad.RequiredEducationLevel?.ToString(),
+        RequiredMinYearsOfExperience = ad.RequiredMinYearsOfExperience,
+        RequiredConscription = ad.RequiredConscription?.ToString(),
+        RequiredLanguages = JobAdvertisementRequirements.ToDtos(languages),
         Status = ad.Status.ToString(),
         SubmittedAt = ad.SubmittedAt,
         ApprovedAt = ad.ApprovedAt,

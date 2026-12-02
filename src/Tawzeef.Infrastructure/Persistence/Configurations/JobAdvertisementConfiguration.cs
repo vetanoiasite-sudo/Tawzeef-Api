@@ -13,11 +13,10 @@ public class JobAdvertisementConfiguration : IEntityTypeConfiguration<JobAdverti
 
         b.Property(x => x.Title).IsRequired().HasMaxLength(200);
         b.Property(x => x.Description).HasMaxLength(4000);
-        b.Property(x => x.ExperienceRequirement).HasMaxLength(200);
         b.Property(x => x.WorkingHours).HasMaxLength(100);
         b.Property(x => x.Address).HasMaxLength(300);
-        b.Property(x => x.Category).HasMaxLength(100);
         b.Property(x => x.City).HasMaxLength(100);
+        b.Property(x => x.RequiredJobTitle).HasMaxLength(200);
         b.Property(x => x.SalaryMin).HasColumnType("decimal(18,2)");
         b.Property(x => x.SalaryMax).HasColumnType("decimal(18,2)");
         b.Property(x => x.RejectionReason).HasMaxLength(500);

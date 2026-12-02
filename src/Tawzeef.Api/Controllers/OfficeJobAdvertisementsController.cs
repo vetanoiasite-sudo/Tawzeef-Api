@@ -30,7 +30,7 @@ public class OfficeJobAdvertisementsController(
     public async Task<IActionResult> Update(Guid id, [FromBody] UpdateJobAdvertisementDto dto, CancellationToken ct)
         => Respond(await service.UpdateAsync(RequireOfficeId(), id, dto, ct));
 
-    /// <summary>Office-only category assignment — required before Approve will succeed
+    /// <summary>Office correction of the employer's category/required job title from the fixed list
     /// (IJobAdvertisementReviewService.AssignCategoryAsync's doc comment).</summary>
     [HttpPost("{id:guid}/category")]
     [RequiresPermission("jobadvertisements.approve")]

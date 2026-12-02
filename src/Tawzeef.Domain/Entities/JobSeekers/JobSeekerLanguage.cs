@@ -11,7 +11,12 @@ public class JobSeekerLanguage : IEntity
     public Guid Id { get; set; }
     public Guid JobSeekerId { get; set; }
 
-    public string LanguageName { get; set; } = string.Empty;
+    /// <summary>Confirmed 2026-12-02: a fixed list (was free text) so job-ad language requirements
+    /// can match it.</summary>
+    public LanguageCode LanguageCode { get; set; }
+
+    /// <summary>Only set when <see cref="LanguageCode"/> is Other.</summary>
+    public string? OtherLanguageName { get; set; }
 
     public LanguageProficiencyLevel ReadingLevel { get; set; }
     public LanguageProficiencyLevel WritingLevel { get; set; }

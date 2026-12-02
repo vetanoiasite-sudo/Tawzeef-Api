@@ -11,6 +11,7 @@ namespace Tawzeef.Tests.TestHelpers;
 public class RecordingNotificationService : INotificationService
 {
     public List<(Guid OfficeId, string EventType, string Message, Guid? RelatedId)> OfficeAdminCalls { get; } = [];
+    public List<(Guid? OfficeId, Guid RecipientUserId, string EventType, string Message, Guid? RelatedId)> UserCalls { get; } = [];
 
     public Task<ServiceResult<PagedResult<NotificationDto>>> ListMineAsync(Guid userId, NotificationQueryDto query, CancellationToken ct = default) =>
         throw new NotImplementedException();
@@ -21,8 +22,11 @@ public class RecordingNotificationService : INotificationService
     public Task<ServiceResult> MarkAllReadAsync(Guid userId, CancellationToken ct = default) =>
         throw new NotImplementedException();
 
-    public Task CreateAsync(Guid? officeId, Guid recipientUserId, string eventType, string message, string? relatedType = null, Guid? relatedId = null, CancellationToken ct = default) =>
-        throw new NotImplementedException();
+    public Task CreateAsync(Guid? officeId, Guid recipientUserId, string eventType, string message, string? relatedType = null, Guid? relatedId = null, CancellationToken ct = default)
+    {
+        UserCalls.Add((officeId, recipientUserId, eventType, message, relatedId));
+        return Task.CompletedTask;
+    }
 
     public Task CreateForOfficeAdminsAsync(Guid officeId, string eventType, string message, string? relatedType = null, Guid? relatedId = null, CancellationToken ct = default)
     {

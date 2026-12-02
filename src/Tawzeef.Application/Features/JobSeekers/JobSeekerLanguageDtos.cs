@@ -5,8 +5,11 @@ namespace Tawzeef.Application.Features.JobSeekers;
 
 public class CreateJobSeekerLanguageDto
 {
-    [Required(ErrorMessage = "اسم اللغة مطلوب."), MaxLength(100, ErrorMessage = "اسم اللغة طويل أكتر من اللازم.")]
-    public string LanguageName { get; set; } = string.Empty;
+    public LanguageCode LanguageCode { get; set; }
+
+    /// <summary>Required when LanguageCode is Other, ignored otherwise.</summary>
+    [MaxLength(100, ErrorMessage = "اسم اللغة طويل أكتر من اللازم.")]
+    public string? OtherLanguageName { get; set; }
 
     public LanguageProficiencyLevel ReadingLevel { get; set; }
     public LanguageProficiencyLevel WritingLevel { get; set; }
@@ -21,7 +24,8 @@ public class UpdateJobSeekerLanguageDto : CreateJobSeekerLanguageDto;
 public class JobSeekerLanguageDto
 {
     public Guid Id { get; set; }
-    public string LanguageName { get; set; } = string.Empty;
+    public string LanguageCode { get; set; } = string.Empty;
+    public string? OtherLanguageName { get; set; }
     public LanguageProficiencyLevel ReadingLevel { get; set; }
     public LanguageProficiencyLevel WritingLevel { get; set; }
     public LanguageProficiencyLevel ListeningLevel { get; set; }

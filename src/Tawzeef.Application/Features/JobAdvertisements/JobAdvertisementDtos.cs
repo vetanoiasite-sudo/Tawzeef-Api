@@ -26,22 +26,16 @@ public class CreateJobAdvertisementDto
     [MaxLength(4000, ErrorMessage = "وصف الوظيفة طويل أكتر من اللازم.")]
     public string? Description { get; set; }
 
-    [MaxLength(200, ErrorMessage = "متطلبات الخبرة طويلة أكتر من اللازم.")]
-    public string? ExperienceRequirement { get; set; }
-
     [MaxLength(100, ErrorMessage = "ساعات العمل طويلة أكتر من اللازم.")]
     public string? WorkingHours { get; set; }
 
     [MaxLength(300, ErrorMessage = "العنوان طويل أكتر من اللازم.")]
     public string? Address { get; set; }
 
-    [MaxLength(100, ErrorMessage = "التخصص طويل أكتر من اللازم.")]
-    public string? Category { get; set; }
-
-    /// <summary>Confirmed 2026-11-30: set when the employer picked an existing JobCategory from the
-    /// search/autocomplete — JobAdvertisement.SuggestedCategoryId's doc comment. Null means they
-    /// typed something that didn't match anything (Category carries that free text).</summary>
-    public Guid? SuggestedCategoryId { get; set; }
+    /// <summary>Confirmed 2026-12-02: the employer picks from the fixed JobCategory list —
+    /// validated in JobAdvertisementRequirements.</summary>
+    [Required(ErrorMessage = "لازم تختار التخصص.")]
+    public Guid? CategoryId { get; set; }
 
     [MaxLength(100, ErrorMessage = "اسم المحافظة طويل أكتر من اللازم.")]
     public string? Governorate { get; set; }
@@ -54,9 +48,36 @@ public class CreateJobAdvertisementDto
     public decimal? SalaryMax { get; set; }
     public int VacancyCount { get; set; } = 1;
 
+    /// <summary>Must be an active JobTitleOption of the chosen category, when set.</summary>
+    [MaxLength(200, ErrorMessage = "المسمى الوظيفي طويل أكتر من اللازم.")]
+    public string? RequiredJobTitle { get; set; }
+
     public CareerLevel? RequiredCareerLevel { get; set; }
+
+    /// <summary>Silently dropped unless the category is engineering (JobCategorySeed.EngineeringCategoryName).</summary>
     public DetailedCareerLevel? RequiredDetailedCareerLevel { get; set; }
     public bool RequiredComputerSkills { get; set; }
+    public RequiredEducationLevel? RequiredEducationLevel { get; set; }
+
+    [Range(0, 50, ErrorMessage = "سنين الخبرة المطلوبة لازم تكون بين 0 و50.")]
+    public int? RequiredMinYearsOfExperience { get; set; }
+
+    public ConscriptionRequirement? RequiredConscription { get; set; }
+
+    [MaxLength(10, ErrorMessage = "عدد اللغات المطلوبة أكتر من اللازم.")]
+    public List<JobAdvertisementLanguageRequirementInputDto> RequiredLanguages { get; set; } = [];
+}
+
+public class JobAdvertisementLanguageRequirementInputDto
+{
+    public LanguageCode LanguageCode { get; set; }
+    public LanguageProficiencyLevel MinLevel { get; set; }
+}
+
+public class JobAdvertisementLanguageRequirementDto
+{
+    public string LanguageCode { get; set; } = string.Empty;
+    public string MinLevel { get; set; } = string.Empty;
 }
 
 /// <summary>Full-replace PUT, same convention as every other profile-update DTO in this
@@ -90,21 +111,19 @@ public class JobAdvertisementListItemDto
     public string Title { get; set; } = string.Empty;
     public string? City { get; set; }
 
-    /// <summary>The employer's own free-text suggestion at creation time — never authoritative.</summary>
-    public string? Category { get; set; }
-
-    /// <summary>The office-assigned real category's name, once set — null until the office assigns
-    /// one during review (JobAdvertisement.CategoryId's doc comment).</summary>
+    /// <summary>Null only for old drafts that predate the required category (JobAdvertisement.CategoryId).</summary>
+    public Guid? CategoryId { get; set; }
     public string? CategoryName { get; set; }
-
-    /// <summary>What the employer picked from the search/autocomplete when it matched an existing
-    /// category — lets the office review queue show "already picked, just confirm" at a glance.</summary>
-    public Guid? SuggestedCategoryId { get; set; }
-    public string? SuggestedCategoryName { get; set; }
 
     public string Status { get; set; } = string.Empty;
     public int VacancyCount { get; set; }
+    public string? RequiredJobTitle { get; set; }
     public string? RequiredCareerLevel { get; set; }
+    public string? RequiredDetailedCareerLevel { get; set; }
+    public bool RequiredComputerSkills { get; set; }
+    public string? RequiredEducationLevel { get; set; }
+    public int? RequiredMinYearsOfExperience { get; set; }
+    public string? RequiredConscription { get; set; }
     public DateTime? SubmittedAt { get; set; }
     public DateTime? PublishedAt { get; set; }
     public DateTime? ExpiresAt { get; set; }
@@ -128,24 +147,13 @@ public class JobAdvertisementDto
     public Guid Id { get; set; }
     public string Title { get; set; } = string.Empty;
     public string? Description { get; set; }
-    public string? ExperienceRequirement { get; set; }
     public string? WorkingHours { get; set; }
     public string? Address { get; set; }
 
-    /// <summary>The employer's own free-text suggestion at creation time — never authoritative.</summary>
-    public string? Category { get; set; }
-
-    /// <summary>The office-assigned real category's id/name, once set — null until the office
-    /// assigns one during review. Approval is blocked until this is set
-    /// (JobAdvertisementReviewService.ApproveAsync).</summary>
+    /// <summary>Null only for old drafts that predate the required category — approval is blocked
+    /// until it's set (JobAdvertisementReviewService.ApproveAsync).</summary>
     public Guid? CategoryId { get; set; }
     public string? CategoryName { get; set; }
-
-    /// <summary>What the employer picked from the search/autocomplete when it matched an existing
-    /// category — the office review screen pre-fills its assignment picker from this and shows a
-    /// "already matched, just confirm" badge; null means a genuinely new suggestion (see Category).</summary>
-    public Guid? SuggestedCategoryId { get; set; }
-    public string? SuggestedCategoryName { get; set; }
 
     public string? Governorate { get; set; }
     public string? City { get; set; }
@@ -154,9 +162,14 @@ public class JobAdvertisementDto
     public decimal? SalaryMax { get; set; }
     public int VacancyCount { get; set; }
 
+    public string? RequiredJobTitle { get; set; }
     public string? RequiredCareerLevel { get; set; }
     public string? RequiredDetailedCareerLevel { get; set; }
     public bool RequiredComputerSkills { get; set; }
+    public string? RequiredEducationLevel { get; set; }
+    public int? RequiredMinYearsOfExperience { get; set; }
+    public string? RequiredConscription { get; set; }
+    public List<JobAdvertisementLanguageRequirementDto> RequiredLanguages { get; set; } = [];
 
     public string Status { get; set; } = string.Empty;
     public DateTime? SubmittedAt { get; set; }
@@ -210,12 +223,13 @@ public class JobCategoryDto
     public int DisplayOrder { get; set; }
 }
 
-/// <summary>Exactly one of the two must be provided — IJobAdvertisementReviewService.AssignCategoryAsync's
-/// doc comment.</summary>
+/// <summary>Confirmed 2026-12-02: the office can only pick from the fixed category list — same
+/// validation as the employer's own pick (JobAdvertisementRequirements).</summary>
 public class AssignJobCategoryDto
 {
-    public Guid? ExistingCategoryId { get; set; }
+    [Required(ErrorMessage = "لازم تختار التخصص.")]
+    public Guid? CategoryId { get; set; }
 
-    [MaxLength(100, ErrorMessage = "اسم التخصص طويل أكتر من اللازم.")]
-    public string? NewCategoryName { get; set; }
+    [MaxLength(200, ErrorMessage = "المسمى الوظيفي طويل أكتر من اللازم.")]
+    public string? RequiredJobTitle { get; set; }
 }

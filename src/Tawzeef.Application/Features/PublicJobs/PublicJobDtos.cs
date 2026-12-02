@@ -1,3 +1,4 @@
+using Tawzeef.Application.Features.JobAdvertisements;
 using Tawzeef.Domain.Enums;
 
 namespace Tawzeef.Application.Features.PublicJobs;
@@ -34,9 +35,15 @@ public class JobListItemDto
     public string? City { get; set; }
     public string? Category { get; set; }
     public string? EmploymentType { get; set; }
-    public string? ExperienceRequirement { get; set; }
+    public int? RequiredMinYearsOfExperience { get; set; }
     public DateTime? PublishedAt { get; set; }
     public DateTime? ExpiresAt { get; set; }
+
+    /// <summary>JobMatchCalculator's result for the requesting job seeker — all three null for
+    /// anyone without a job-seeker profile.</summary>
+    public int? MatchPercent { get; set; }
+    public int? MatchedConditions { get; set; }
+    public int? TotalConditions { get; set; }
 }
 
 /// <summary>Home page "trust strip" — real counts, no fabricated numbers. Anonymous, cheap
@@ -64,7 +71,6 @@ public class JobDetailsDto
     public Guid Id { get; set; }
     public string Title { get; set; } = string.Empty;
     public string? Description { get; set; }
-    public string? ExperienceRequirement { get; set; }
     public string? WorkingHours { get; set; }
     public string? Address { get; set; }
     public string? Governorate { get; set; }
@@ -77,11 +83,22 @@ public class JobDetailsDto
     // per explicit product decision. The employer/office DTOs in JobAdvertisementDtos.cs still
     // carry it.
 
-    /// <summary>Confirmed 2026-12-02: informational only, same as ExperienceRequirement above —
-    /// never checked against the viewing job seeker's own profile, never blocks applying.</summary>
+    /// <summary>Confirmed 2026-12-02: drive the Match* fields below, but never block applying.</summary>
+    public string? RequiredJobTitle { get; set; }
     public string? RequiredCareerLevel { get; set; }
     public string? RequiredDetailedCareerLevel { get; set; }
     public bool RequiredComputerSkills { get; set; }
+    public string? RequiredEducationLevel { get; set; }
+    public int? RequiredMinYearsOfExperience { get; set; }
+    public string? RequiredConscription { get; set; }
+    public List<JobAdvertisementLanguageRequirementDto> RequiredLanguages { get; set; } = [];
+
+    /// <summary>JobMatchCalculator's result for the requesting job seeker — all three null for
+    /// anyone without a job-seeker profile.</summary>
+    public int? MatchPercent { get; set; }
+    public int? MatchedConditions { get; set; }
+    public int? TotalConditions { get; set; }
+
     public string EmployerDisplayName { get; set; } = string.Empty;
     public string? EmployerLogoUrl { get; set; }
     /// <summary>Confirmed 2026-11-24: every job ad must show which office it belongs to.</summary>

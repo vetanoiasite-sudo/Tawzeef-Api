@@ -5,12 +5,9 @@ namespace Tawzeef.Domain.Entities.JobAdvertisements;
 
 /// <summary>DATABASE_DOCUMENTATION.md §5, WORKFLOWS_AND_STATE_MACHINES.md §5. City is still free
 /// text (DATABASE_DOCUMENTATION.md §7.1's City lookup table is a proposed, not-yet-confirmed
-/// addition) — same deviation as Employer.City/JobSeekerProfile.City. Category is split in two,
-/// confirmed 2026-11-23: <see cref="Category"/> stays free text — now specifically the employer's
-/// own suggestion, typed at creation, never authoritative — and <see cref="CategoryId"/> is the
-/// office-assigned real category (<see cref="JobCategory"/>), set during review and required
-/// before approval. Public search/display use <see cref="CategoryId"/> once set; the employer's
-/// free text is for the office's reference only.</summary>
+/// addition) — same deviation as Employer.City/JobSeekerProfile.City. Confirmed 2026-12-02: the
+/// category is picked by the employer from the fixed seeded <see cref="JobCategory"/> list (the
+/// office can still correct it during review) — no more free-text/suggested categories.</summary>
 public class JobAdvertisement : IEntity
 {
     public Guid Id { get; set; }
@@ -20,24 +17,11 @@ public class JobAdvertisement : IEntity
 
     public string Title { get; set; } = string.Empty;
     public string? Description { get; set; }
-    public string? ExperienceRequirement { get; set; }
     public string? WorkingHours { get; set; }
     public string? Address { get; set; }
 
-    /// <summary>The employer's own free-text guess at creation time — never authoritative, never
-    /// used for search/display once <see cref="CategoryId"/> is assigned. See the class doc comment.</summary>
-    public string? Category { get; set; }
-
-    /// <summary>Confirmed 2026-11-30: which real <see cref="JobCategory"/> the employer picked from
-    /// a search/autocomplete when what they typed matched one exactly — reference only, for the
-    /// office's review screen to pre-fill and confirm in one click. Never applied to
-    /// <see cref="CategoryId"/> automatically; the office still always makes the real assignment
-    /// (JobAdvertisementReviewService.AssignCategoryAsync). Null when the employer's text didn't
-    /// match anything (a genuinely new category suggestion — <see cref="Category"/> carries that case).</summary>
-    public Guid? SuggestedCategoryId { get; set; }
-
-    /// <summary>Office-assigned, set during review (JobAdvertisementReviewService.AssignCategoryAsync)
-    /// — required before <see cref="JobAdvertisementStatus.UnderReview"/> can move to Approved.</summary>
+    /// <summary>Required by the create/update DTOs; nullable only for drafts that predate that —
+    /// still required before <see cref="JobAdvertisementStatus.UnderReview"/> can move to Approved.</summary>
     public Guid? CategoryId { get; set; }
 
     /// <summary>Added 2026-12-02 alongside Platform.City (the real city/markaz lookup) — City below
@@ -50,16 +34,23 @@ public class JobAdvertisement : IEntity
     public decimal? SalaryMax { get; set; }
     public int VacancyCount { get; set; } = 1;
 
-    // ---- Requirement fields added 2026-12-02, mirroring the same enums just added to
-    // JobSeekerProfile (خطوات التسجيل لطالب العمل.docx) — informational only, shown to a job
-    // seeker browsing the ad; never enforced against their own profile (no application is
-    // blocked for not meeting these, same as the pre-existing free-text ExperienceRequirement).
-    // Deliberately no equivalent of JobSeekerProfile's SocialStatus/ConscriptionStatus here —
-    // confirmed 2026-12-02: those are personal-status fields, not appropriate as a job
-    // requirement.
+    // ---- Requirement fields, mirroring JobSeekerProfile's own job data. Confirmed 2026-12-02:
+    // they drive the match percentage (JobMatchCalculator) used for ranking and the "new matching
+    // job" notification, but never block an application. Every one is optional. Language
+    // requirements live in JobAdvertisementLanguageRequirement rows.
+    public string? RequiredJobTitle { get; set; }
     public CareerLevel? RequiredCareerLevel { get; set; }
+
+    /// <summary>Only kept when the category is engineering — JobAdvertisementRequirements.</summary>
     public DetailedCareerLevel? RequiredDetailedCareerLevel { get; set; }
     public bool RequiredComputerSkills { get; set; }
+    public RequiredEducationLevel? RequiredEducationLevel { get; set; }
+    public int? RequiredMinYearsOfExperience { get; set; }
+    public ConscriptionRequirement? RequiredConscription { get; set; }
+
+    /// <summary>Set once matching job seekers were notified — a re-approval after an employer
+    /// edit must not notify them again.</summary>
+    public DateTime? MatchNotificationsSentAt { get; set; }
 
     public JobAdvertisementStatus Status { get; set; } = JobAdvertisementStatus.Draft;
     public DateTime? SubmittedAt { get; set; }

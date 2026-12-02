@@ -1,5 +1,6 @@
 using Microsoft.Extensions.Configuration;
 using Tawzeef.Application.Common;
+using Tawzeef.Application.Features.Matching;
 using Tawzeef.Application.Features.Notifications;
 using Tawzeef.Domain.Common;
 using Tawzeef.Domain.Contracts;
@@ -56,8 +57,7 @@ public class JobAdvertisementReviewService(
             : await uow.Repository<Employer>().ListAsync(e => employerIds.Contains(e.Id), ct: ct);
         var namesByEmployer = employers.ToDictionary(e => e.Id, e => e.DisplayName);
 
-        var categoryNamesById = await GetCategoryNamesByIdAsync(
-            page.Items.SelectMany(a => new[] { a.CategoryId, a.SuggestedCategoryId }), ct);
+        var categoryNamesById = await GetCategoryNamesByIdAsync(page.Items.Select(a => a.CategoryId), ct);
 
         var packageIds = page.Items.Where(a => a.JobAdvertisementPackageId.HasValue).Select(a => a.JobAdvertisementPackageId!.Value).Distinct().ToList();
         var packagesById = packageIds.Count == 0
@@ -69,7 +69,6 @@ public class JobAdvertisementReviewService(
             Items = page.Items.Select(a => a.ToListItemDto(
                 namesByEmployer.GetValueOrDefault(a.EmployerId),
                 a.CategoryId.HasValue ? categoryNamesById.GetValueOrDefault(a.CategoryId.Value) : null,
-                suggestedCategoryName: a.SuggestedCategoryId.HasValue ? categoryNamesById.GetValueOrDefault(a.SuggestedCategoryId.Value) : null,
                 package: a.JobAdvertisementPackageId.HasValue ? packagesById.GetValueOrDefault(a.JobAdvertisementPackageId.Value) : null)).ToList(),
             PageIndex = page.PageIndex,
             PageSize = page.PageSize,
@@ -98,13 +97,7 @@ public class JobAdvertisementReviewService(
             await uow.SaveChangesAsync(ct);
         }
 
-        var employer = await uow.Repository<Employer>().FindAsync(e => e.Id == ad.EmployerId, ct: ct);
-        var payment = await uow.Repository<AdvertisementPayment>().FindAsync(p => p.JobAdvertisementId == ad.Id, ct: ct);
-        var categoryName = await GetCategoryNameAsync(ad.CategoryId, ct);
-        var suggestedCategoryName = await GetCategoryNameAsync(ad.SuggestedCategoryId, ct);
-        var package = await LoadPackageAsync(ad.JobAdvertisementPackageId, ct);
-        return ServiceResult<JobAdvertisementDto>.Success(
-            ad.ToDto(payment, employer?.DisplayName, categoryName, suggestedCategoryName: suggestedCategoryName, package: package));
+        return ServiceResult<JobAdvertisementDto>.Success(await BuildDetailDtoAsync(ad, ct));
     }
 
     public async Task<ServiceResult<JobAdvertisementDto>> UpdateAsync(
@@ -113,27 +106,35 @@ public class JobAdvertisementReviewService(
         var ad = await uow.Repository<JobAdvertisement>().FindAsync(a => a.Id == id && a.OfficeId == officeId, ct: ct);
         if (ad is null) return ServiceResult<JobAdvertisementDto>.NotFound("الإعلان ده مش موجود.");
 
+        var (requirements, requirementsError) = await JobAdvertisementRequirements.ValidateAsync(uow, dto, ct);
+        if (requirementsError is not null) return ServiceResult<JobAdvertisementDto>.Invalid(requirementsError);
+
         // Reuses the exact same field-application logic as the employer's own create/update path
-        // (JobAdvertisementMapping.ApplyFrom) — deliberately no Published -> UnderReview demotion
-        // here (this method's own doc comment on the interface explains why). ApplyFrom only ever
-        // touches the employer's free-text Category suggestion, never CategoryId — the office's
-        // own category assignment is untouched by this action, use AssignCategoryAsync for that.
-        // The office's own edit form never sends a package choice (that's the employer's call,
-        // made once at creation — confirmed 2026-11-30), so preserve whatever package the ad
-        // already carries instead of letting ApplyFrom zero it out from dto's empty Guid.
+        // (JobAdvertisementMapping.ApplyFrom + JobAdvertisementRequirements) — deliberately no
+        // Published -> UnderReview demotion here (this method's own doc comment on the interface
+        // explains why). The office's own edit form never sends a package choice (that's the
+        // employer's call, made once at creation — confirmed 2026-11-30), so preserve whatever
+        // package the ad already carries instead of letting ApplyFrom zero it out from dto's empty Guid.
         var existingPackageId = ad.JobAdvertisementPackageId;
         ad.ApplyFrom(dto);
         ad.JobAdvertisementPackageId = existingPackageId;
+        await JobAdvertisementRequirements.ApplyAsync(uow, ad, dto, requirements!, ct);
         uow.Repository<JobAdvertisement>().Update(ad);
         await uow.SaveChangesAsync(ct);
 
+        return ServiceResult<JobAdvertisementDto>.Success(await BuildDetailDtoAsync(ad, ct));
+    }
+
+    /// <summary>Employer name, payment, category name, package and language requirements — the
+    /// full shape every office detail response returns.</summary>
+    private async Task<JobAdvertisementDto> BuildDetailDtoAsync(JobAdvertisement ad, CancellationToken ct)
+    {
         var employer = await uow.Repository<Employer>().FindAsync(e => e.Id == ad.EmployerId, ct: ct);
         var payment = await uow.Repository<AdvertisementPayment>().FindAsync(p => p.JobAdvertisementId == ad.Id, ct: ct);
-        var categoryName = await GetCategoryNameAsync(ad.CategoryId, ct);
-        var suggestedCategoryName = await GetCategoryNameAsync(ad.SuggestedCategoryId, ct);
-        var package = await LoadPackageAsync(ad.JobAdvertisementPackageId, ct);
-        return ServiceResult<JobAdvertisementDto>.Success(
-            ad.ToDto(payment, employer?.DisplayName, categoryName, suggestedCategoryName: suggestedCategoryName, package: package));
+        return ad.ToDto(
+            payment, employer?.DisplayName, await GetCategoryNameAsync(ad.CategoryId, ct),
+            package: await LoadPackageAsync(ad.JobAdvertisementPackageId, ct),
+            languages: await JobAdvertisementRequirements.LoadLanguagesAsync(uow, ad.Id, ct));
     }
 
     public async Task<ServiceResult<List<JobCategoryDto>>> ListCategoriesAsync(CancellationToken ct = default)
@@ -151,44 +152,17 @@ public class JobAdvertisementReviewService(
         var ad = await uow.Repository<JobAdvertisement>().FindAsync(a => a.Id == id && a.OfficeId == officeId, ct: ct);
         if (ad is null) return ServiceResult<JobAdvertisementDto>.NotFound("الإعلان ده مش موجود.");
 
-        Guid categoryId;
-        if (dto.ExistingCategoryId.HasValue)
-        {
-            var existing = await uow.Repository<JobCategory>().FindAsync(c => c.Id == dto.ExistingCategoryId.Value && c.IsActive, ct: ct);
-            if (existing is null) return ServiceResult<JobAdvertisementDto>.Invalid("التخصص ده مش موجود.");
-            categoryId = existing.Id;
-        }
-        else if (!string.IsNullOrWhiteSpace(dto.NewCategoryName))
-        {
-            var name = dto.NewCategoryName.Trim();
-            var duplicate = await uow.Repository<JobCategory>().FindAsync(c => c.Name == name, ct: ct);
-            if (duplicate is not null)
-            {
-                categoryId = duplicate.Id; // Already exists (maybe created by another reviewer just now) — reuse it, don't duplicate.
-            }
-            else
-            {
-                var existingCategories = await uow.Repository<JobCategory>().ListAsync(ct: ct);
-                var nextDisplayOrder = existingCategories.Count == 0 ? 0 : existingCategories.Max(c => c.DisplayOrder) + 1;
-                var newCategory = new JobCategory { Id = Guid.NewGuid(), Name = name, DisplayOrder = nextDisplayOrder };
-                await uow.Repository<JobCategory>().AddAsync(newCategory, ct);
-                categoryId = newCategory.Id;
-            }
-        }
-        else
-        {
-            return ServiceResult<JobAdvertisementDto>.Invalid("اختار تخصص موجود أو اكتب اسم تخصص جديد.");
-        }
+        var (category, requiredJobTitle, error) = await JobAdvertisementRequirements.ValidateCategoryAndTitleAsync(
+            uow, dto.CategoryId, dto.RequiredJobTitle, ct);
+        if (error is not null) return ServiceResult<JobAdvertisementDto>.Invalid(error);
 
-        ad.CategoryId = categoryId;
+        ad.CategoryId = category!.Id;
+        ad.RequiredJobTitle = requiredJobTitle;
+        if (!JobAdvertisementRequirements.IsEngineering(category)) ad.RequiredDetailedCareerLevel = null;
         uow.Repository<JobAdvertisement>().Update(ad);
         await uow.SaveChangesAsync(ct);
 
-        var employer = await uow.Repository<Employer>().FindAsync(e => e.Id == ad.EmployerId, ct: ct);
-        var categoryName = await GetCategoryNameAsync(ad.CategoryId, ct);
-        var package = await LoadPackageAsync(ad.JobAdvertisementPackageId, ct);
-        return ServiceResult<JobAdvertisementDto>.Success(
-            ad.ToDto(employerDisplayName: employer?.DisplayName, categoryName: categoryName, package: package));
+        return ServiceResult<JobAdvertisementDto>.Success(await BuildDetailDtoAsync(ad, ct));
     }
 
     private async Task<string?> GetCategoryNameAsync(Guid? categoryId, CancellationToken ct)
@@ -243,7 +217,7 @@ public class JobAdvertisementReviewService(
 
         await uow.SaveChangesAsync(ct);
 
-        return ServiceResult<JobAdvertisementDto>.Success(ad.ToDto(package: package));
+        return ServiceResult<JobAdvertisementDto>.Success(await BuildDetailDtoAsync(ad, ct));
     }
 
     public async Task<ServiceResult<JobAdvertisementDto>> RejectAsync(Guid officeId, Guid reviewerId, Guid id, string reason, CancellationToken ct = default)
@@ -262,7 +236,7 @@ public class JobAdvertisementReviewService(
 
         await uow.SaveChangesAsync(ct);
 
-        return ServiceResult<JobAdvertisementDto>.Success(ad.ToDto());
+        return ServiceResult<JobAdvertisementDto>.Success(await BuildDetailDtoAsync(ad, ct));
     }
 
     private async Task NotifyEmployerAsync(JobAdvertisement ad, string eventType, string message, CancellationToken ct)
@@ -272,32 +246,51 @@ public class JobAdvertisementReviewService(
         await notificationService.CreateAsync(ad.OfficeId, employer.UserId, eventType, message, nameof(JobAdvertisement), ad.Id, ct);
     }
 
-    /// <summary>peppy-greeting-lighthouse.md's plan, item 4: every job seeker this office approved
-    /// whose own DesiredCategoryId matches this now-published ad's category gets an FYI — one way,
-    /// no reply expected. Only this office's own approved seekers, same tenant-isolation convention
-    /// as everywhere else (JobApplicationService.CreateAsync's own office-approval gate).</summary>
+    /// <summary>peppy-greeting-lighthouse.md's plan, item 4, tightened 2026-12-02: only this
+    /// office's own approved, not-yet-employed seekers whose DesiredCategoryId matches exactly AND
+    /// whose JobMatchCalculator percent reaches the threshold. Sent once per ad
+    /// (MatchNotificationsSentAt) — a re-approval after an employer edit doesn't notify again.</summary>
     private async Task NotifyMatchingJobSeekersAsync(JobAdvertisement ad, CancellationToken ct)
     {
-        if (ad.CategoryId is null) return;
+        if (ad.CategoryId is null || ad.MatchNotificationsSentAt is not null) return;
 
         var candidates = await uow.Repository<JobSeekerOfficeApplication>().ListAsync(
             a => a.OfficeId == ad.OfficeId && a.ReviewStatus == JobSeekerReviewStatus.Approved && a.EmployedAt == null, ct: ct);
-        if (candidates.Count == 0) return;
 
         var jobSeekerIds = candidates.Select(a => a.JobSeekerId).Distinct().ToList();
-        var profiles = await uow.Repository<JobSeekerProfile>().ListAsync(
-            p => jobSeekerIds.Contains(p.Id) && p.DesiredCategoryId == ad.CategoryId, ct: ct);
+        var profiles = jobSeekerIds.Count == 0
+            ? []
+            : await uow.Repository<JobSeekerProfile>().ListAsync(
+                p => jobSeekerIds.Contains(p.Id) && p.DesiredCategoryId == ad.CategoryId, ct: ct);
 
-        var office = await uow.Repository<EmploymentOffice>().FindAsync(o => o.Id == ad.OfficeId, ct: ct);
-        var officeName = office?.ArName ?? office?.Name ?? string.Empty;
-
-        foreach (var profile in profiles)
+        if (profiles.Count > 0)
         {
-            await notificationService.CreateAsync(
-                ad.OfficeId, profile.UserId, "JobAdvertisement.NewInCategory",
-                $"في وظيفة جديدة في تخصصك: \"{ad.Title}\" في {officeName}.",
-                nameof(JobAdvertisement), ad.Id, ct);
+            var profileIds = profiles.Select(p => p.Id).ToList();
+            var languagesBySeeker = (await uow.Repository<JobSeekerLanguage>().ListAsync(
+                    l => profileIds.Contains(l.JobSeekerId) && l.IsActive, ct: ct))
+                .ToLookup(l => l.JobSeekerId);
+            var experiencesBySeeker = (await uow.Repository<JobSeekerExperience>().ListAsync(
+                    e => profileIds.Contains(e.JobSeekerId) && e.IsActive, ct: ct))
+                .ToLookup(e => e.JobSeekerId);
+            var adLanguages = await JobAdvertisementRequirements.LoadLanguagesAsync(uow, ad.Id, ct);
+
+            var office = await uow.Repository<EmploymentOffice>().FindAsync(o => o.Id == ad.OfficeId, ct: ct);
+            var officeName = office?.ArName ?? office?.Name ?? string.Empty;
+
+            foreach (var profile in profiles)
+            {
+                var match = JobMatchCalculator.Calculate(
+                    ad, adLanguages, profile, languagesBySeeker[profile.Id].ToList(), experiencesBySeeker[profile.Id].ToList());
+                if (match.Percent < JobMatchCalculator.NotificationThresholdPercent) continue;
+
+                await notificationService.CreateAsync(
+                    ad.OfficeId, profile.UserId, "JobAdvertisement.NewInCategory",
+                    $"في وظيفة جديدة مناسبة ليك بنسبة {match.Percent}%: \"{ad.Title}\" في {officeName}.",
+                    nameof(JobAdvertisement), ad.Id, ct);
+            }
         }
+
+        ad.MatchNotificationsSentAt = DateTime.UtcNow;
     }
 
     public async Task<ServiceResult<JobAdvertisementDto>> PauseAsync(Guid officeId, Guid id, CancellationToken ct = default)
@@ -311,7 +304,7 @@ public class JobAdvertisementReviewService(
         uow.Repository<JobAdvertisement>().Update(ad);
         await uow.SaveChangesAsync(ct);
 
-        return ServiceResult<JobAdvertisementDto>.Success(ad.ToDto(package: await LoadPackageAsync(ad.JobAdvertisementPackageId, ct)));
+        return ServiceResult<JobAdvertisementDto>.Success(await BuildDetailDtoAsync(ad, ct));
     }
 
     public async Task<ServiceResult<JobAdvertisementDto>> ResumeAsync(Guid officeId, Guid id, CancellationToken ct = default)
@@ -325,7 +318,7 @@ public class JobAdvertisementReviewService(
         uow.Repository<JobAdvertisement>().Update(ad);
         await uow.SaveChangesAsync(ct);
 
-        return ServiceResult<JobAdvertisementDto>.Success(ad.ToDto(package: await LoadPackageAsync(ad.JobAdvertisementPackageId, ct)));
+        return ServiceResult<JobAdvertisementDto>.Success(await BuildDetailDtoAsync(ad, ct));
     }
 
     public async Task<ServiceResult<JobAdvertisementDto>> ConfirmPaymentAsync(
@@ -391,7 +384,7 @@ public class JobAdvertisementReviewService(
 
         await uow.SaveChangesAsync(ct);
 
-        return ServiceResult<JobAdvertisementDto>.Success(ad.ToDto(payment, package: package));
+        return ServiceResult<JobAdvertisementDto>.Success(await BuildDetailDtoAsync(ad, ct));
     }
 
     private Task<JobAdvertisementPackage?> LoadPackageAsync(Guid? packageId, CancellationToken ct) =>

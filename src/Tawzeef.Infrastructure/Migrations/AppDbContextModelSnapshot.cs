@@ -1165,10 +1165,6 @@ namespace Tawzeef.Infrastructure.Migrations
                     b.Property<Guid?>("ApprovedBy")
                         .HasColumnType("uniqueidentifier");
 
-                    b.Property<string>("Category")
-                        .HasMaxLength(100)
-                        .HasColumnType("nvarchar(100)");
-
                     b.Property<Guid?>("CategoryId")
                         .HasColumnType("uniqueidentifier");
 
@@ -1201,10 +1197,6 @@ namespace Tawzeef.Infrastructure.Migrations
                     b.Property<byte?>("EmploymentType")
                         .HasColumnType("tinyint");
 
-                    b.Property<string>("ExperienceRequirement")
-                        .HasMaxLength(200)
-                        .HasColumnType("nvarchar(200)");
-
                     b.Property<DateTime?>("ExpiresAt")
                         .HasColumnType("datetime2");
 
@@ -1219,6 +1211,9 @@ namespace Tawzeef.Infrastructure.Migrations
 
                     b.Property<Guid?>("JobAdvertisementPackageId")
                         .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTime?>("MatchNotificationsSentAt")
+                        .HasColumnType("datetime2");
 
                     b.Property<Guid?>("ModifiedBy")
                         .HasColumnType("uniqueidentifier");
@@ -1248,8 +1243,21 @@ namespace Tawzeef.Infrastructure.Migrations
                     b.Property<bool>("RequiredComputerSkills")
                         .HasColumnType("bit");
 
+                    b.Property<byte?>("RequiredConscription")
+                        .HasColumnType("tinyint");
+
                     b.Property<byte?>("RequiredDetailedCareerLevel")
                         .HasColumnType("tinyint");
+
+                    b.Property<byte?>("RequiredEducationLevel")
+                        .HasColumnType("tinyint");
+
+                    b.Property<string>("RequiredJobTitle")
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
+                    b.Property<int?>("RequiredMinYearsOfExperience")
+                        .HasColumnType("int");
 
                     b.Property<decimal?>("SalaryMax")
                         .HasColumnType("decimal(18,2)");
@@ -1262,9 +1270,6 @@ namespace Tawzeef.Infrastructure.Migrations
 
                     b.Property<DateTime?>("SubmittedAt")
                         .HasColumnType("datetime2");
-
-                    b.Property<Guid?>("SuggestedCategoryId")
-                        .HasColumnType("uniqueidentifier");
 
                     b.Property<string>("Title")
                         .IsRequired()
@@ -1291,6 +1296,46 @@ namespace Tawzeef.Infrastructure.Migrations
                     b.HasIndex("Status", "ExpiryReminderSentAt", "ExpiresAt");
 
                     b.ToTable("JobAdvertisements", (string)null);
+                });
+
+            modelBuilder.Entity("Tawzeef.Domain.Entities.JobAdvertisements.JobAdvertisementLanguageRequirement", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid?>("CreatedBy")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTime>("CreationDate")
+                        .HasColumnType("datetime2");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("bit");
+
+                    b.Property<Guid>("JobAdvertisementId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<byte>("LanguageCode")
+                        .HasColumnType("tinyint");
+
+                    b.Property<byte>("MinLevel")
+                        .HasColumnType("tinyint");
+
+                    b.Property<Guid?>("ModifiedBy")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTime?>("ModifiedDate")
+                        .HasColumnType("datetime2");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("JobAdvertisementId");
+
+                    b.HasIndex("JobAdvertisementId", "LanguageCode")
+                        .IsUnique();
+
+                    b.ToTable("JobAdvertisementLanguageRequirements", (string)null);
                 });
 
             modelBuilder.Entity("Tawzeef.Domain.Entities.JobAdvertisements.JobAdvertisementPackage", b =>
@@ -1691,10 +1736,8 @@ namespace Tawzeef.Infrastructure.Migrations
                     b.Property<Guid>("JobSeekerId")
                         .HasColumnType("uniqueidentifier");
 
-                    b.Property<string>("LanguageName")
-                        .IsRequired()
-                        .HasMaxLength(100)
-                        .HasColumnType("nvarchar(100)");
+                    b.Property<byte>("LanguageCode")
+                        .HasColumnType("tinyint");
 
                     b.Property<byte>("ListeningLevel")
                         .HasColumnType("tinyint");
@@ -1704,6 +1747,10 @@ namespace Tawzeef.Infrastructure.Migrations
 
                     b.Property<DateTime?>("ModifiedDate")
                         .HasColumnType("datetime2");
+
+                    b.Property<string>("OtherLanguageName")
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
 
                     b.Property<byte>("ReadingLevel")
                         .HasColumnType("tinyint");
@@ -1868,6 +1915,9 @@ namespace Tawzeef.Infrastructure.Migrations
                         .IsRequired()
                         .HasMaxLength(200)
                         .HasColumnType("nvarchar(200)");
+
+                    b.Property<byte?>("Gender")
+                        .HasColumnType("tinyint");
 
                     b.Property<string>("Governorate")
                         .HasColumnType("nvarchar(max)");

@@ -51,6 +51,7 @@ public class JobSeekerProfileDto
     /// field" notification once an office publishes a matching advertisement.</summary>
     public Guid? DesiredCategoryId { get; set; }
 
+    public string? Gender { get; set; }
     public string? SocialStatus { get; set; }
     public string? ConscriptionStatus { get; set; }
     public string? ConscriptionServiceRating { get; set; }
@@ -122,6 +123,7 @@ public class UpdateJobSeekerProfileDto
     [MaxLength(150, ErrorMessage = "المسمى الوظيفي طويل أكتر من اللازم.")]
     public string? JobTitle { get; set; }
 
+    public Gender? Gender { get; set; }
     public SocialStatus? SocialStatus { get; set; }
     public ConscriptionStatus? ConscriptionStatus { get; set; }
     public ConscriptionServiceRating? ConscriptionServiceRating { get; set; }
@@ -163,13 +165,4 @@ public class UpdateJobSeekerProfileDto
 public class UpdateDesiredCategoryDto
 {
     public Guid? DesiredCategoryId { get; set; }
-}
-
-/// <summary>Confirmed 2026-11-30: the lightweight path when the job seeker's desired category isn't
-/// in the list — just a notification to their own offices, no new entity, no review queue (unlike
-/// the employer job-ad side's SuggestedCategoryId, which blocks approval and needs a real decision).</summary>
-public class SuggestJobCategoryDto
-{
-    [Required(ErrorMessage = "اسم التخصص مطلوب."), MaxLength(100, ErrorMessage = "اسم التخصص طويل أكتر من اللازم.")]
-    public string Name { get; set; } = string.Empty;
 }

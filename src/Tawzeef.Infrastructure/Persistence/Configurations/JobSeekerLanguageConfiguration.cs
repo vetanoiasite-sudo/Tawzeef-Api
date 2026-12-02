@@ -11,7 +11,7 @@ public class JobSeekerLanguageConfiguration : IEntityTypeConfiguration<JobSeeker
         b.ToTable("JobSeekerLanguages");
         b.HasKey(x => x.Id);
 
-        b.Property(x => x.LanguageName).IsRequired().HasMaxLength(100);
+        b.Property(x => x.OtherLanguageName).HasMaxLength(100);
 
         b.HasIndex(x => x.JobSeekerId);
     }

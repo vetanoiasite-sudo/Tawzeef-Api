@@ -1,6 +1,7 @@
 using Tawzeef.Application.Common;
 using Tawzeef.Domain.Contracts;
 using Tawzeef.Domain.Entities.JobSeekers;
+using Tawzeef.Domain.Enums;
 
 namespace Tawzeef.Application.Features.JobSeekers;
 
@@ -21,11 +22,15 @@ public class JobSeekerLanguageService(IUnitOfWork uow) : IJobSeekerLanguageServi
         var profile = await uow.Repository<JobSeekerProfile>().FindAsync(p => p.UserId == userId, ct: ct);
         if (profile is null) return ServiceResult<JobSeekerLanguageDto>.NotFound("لا يوجد ملف باحث عن عمل لهذا المستخدم.");
 
+        var (otherLanguageName, error) = ResolveOtherLanguageName(dto);
+        if (error is not null) return ServiceResult<JobSeekerLanguageDto>.Invalid(error);
+
         var language = new JobSeekerLanguage
         {
             Id = Guid.NewGuid(),
             JobSeekerId = profile.Id,
-            LanguageName = dto.LanguageName.Trim(),
+            LanguageCode = dto.LanguageCode,
+            OtherLanguageName = otherLanguageName,
             ReadingLevel = dto.ReadingLevel,
             WritingLevel = dto.WritingLevel,
             ListeningLevel = dto.ListeningLevel,
@@ -43,7 +48,11 @@ public class JobSeekerLanguageService(IUnitOfWork uow) : IJobSeekerLanguageServi
         var language = await FindOwnLanguageAsync(userId, id, ct);
         if (language is null) return ServiceResult<JobSeekerLanguageDto>.NotFound("اللغة غير موجودة.");
 
-        language.LanguageName = dto.LanguageName.Trim();
+        var (otherLanguageName, error) = ResolveOtherLanguageName(dto);
+        if (error is not null) return ServiceResult<JobSeekerLanguageDto>.Invalid(error);
+
+        language.LanguageCode = dto.LanguageCode;
+        language.OtherLanguageName = otherLanguageName;
         language.ReadingLevel = dto.ReadingLevel;
         language.WritingLevel = dto.WritingLevel;
         language.ListeningLevel = dto.ListeningLevel;
@@ -78,10 +87,20 @@ public class JobSeekerLanguageService(IUnitOfWork uow) : IJobSeekerLanguageServi
         return await uow.Repository<JobSeekerLanguage>().FindAsync(l => l.Id == id && l.JobSeekerId == profile.Id && l.IsActive, ct: ct);
     }
 
+    private static (string? OtherLanguageName, string? Error) ResolveOtherLanguageName(CreateJobSeekerLanguageDto dto)
+    {
+        if (!Enum.IsDefined(dto.LanguageCode)) return (null, "اللغة دي مش موجودة.");
+        if (dto.LanguageCode != LanguageCode.Other) return (null, null);
+
+        var name = dto.OtherLanguageName?.Trim();
+        return string.IsNullOrEmpty(name) ? (null, "اكتب اسم اللغة.") : (name, null);
+    }
+
     private static JobSeekerLanguageDto ToDto(JobSeekerLanguage l) => new()
     {
         Id = l.Id,
-        LanguageName = l.LanguageName,
+        LanguageCode = l.LanguageCode.ToString(),
+        OtherLanguageName = l.OtherLanguageName,
         ReadingLevel = l.ReadingLevel,
         WritingLevel = l.WritingLevel,
         ListeningLevel = l.ListeningLevel,

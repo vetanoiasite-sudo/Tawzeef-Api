@@ -49,12 +49,15 @@ public class JobSeekerProfileService(
         profile.Skills = dto.Skills?.Trim();
         profile.CareerSummary = dto.CareerSummary?.Trim();
         profile.JobTitle = dto.JobTitle?.Trim();
+        profile.Gender = dto.Gender;
         profile.SocialStatus = dto.SocialStatus;
-        profile.ConscriptionStatus = dto.ConscriptionStatus;
-        profile.ConscriptionServiceRating = dto.ConscriptionStatus == Domain.Enums.ConscriptionStatus.Completed
+        // Confirmed 2026-12-02: military service doesn't apply to women.
+        var conscriptionStatus = dto.Gender == Domain.Enums.Gender.Female ? null : dto.ConscriptionStatus;
+        profile.ConscriptionStatus = conscriptionStatus;
+        profile.ConscriptionServiceRating = conscriptionStatus == Domain.Enums.ConscriptionStatus.Completed
             ? dto.ConscriptionServiceRating
             : null;
-        profile.ConscriptionExemptionReason = dto.ConscriptionStatus == Domain.Enums.ConscriptionStatus.Exempted
+        profile.ConscriptionExemptionReason = conscriptionStatus == Domain.Enums.ConscriptionStatus.Exempted
             ? dto.ConscriptionExemptionReason?.Trim()
             : null;
         profile.HasComputerSkills = dto.HasComputerSkills;
@@ -105,36 +108,6 @@ public class JobSeekerProfileService(
 
         var updatedDocuments = await uow.Repository<JobSeekerDocument>().ListAsync(d => d.JobSeekerId == profile.Id && d.IsActive, ct: ct);
         return ServiceResult<JobSeekerProfileDto>.Success(profile.ToDto(updatedDocuments));
-    }
-
-    /// <summary>Confirmed 2026-11-30: just a one-way notification to the job seeker's own Approved
-    /// offices — no new entity, no review queue (unlike SuggestedCategoryId on the employer job-ad
-    /// side, this never gates anything, DesiredCategoryId itself is untouched).</summary>
-    public async Task<ServiceResult> SuggestCategoryAsync(Guid userId, SuggestJobCategoryDto dto, CancellationToken ct = default)
-    {
-        var profile = await uow.Repository<JobSeekerProfile>().FindAsync(p => p.UserId == userId, ct: ct);
-        if (profile is null) return ServiceResult.NotFound("لا يوجد ملف باحث عن عمل لهذا المستخدم.");
-
-        var name = dto.Name.Trim();
-
-        var approvedOfficeIds = (await uow.Repository<JobSeekerOfficeApplication>().ListAsync(
-            a => a.JobSeekerId == profile.Id && a.ReviewStatus == JobSeekerReviewStatus.Approved, ct: ct))
-            .Select(a => a.OfficeId)
-            .Distinct();
-
-        foreach (var officeId in approvedOfficeIds)
-        {
-            await notificationService.CreateForAllOfficeStaffAsync(
-                officeId, "JobSeekerCategorySuggestion.Submitted",
-                $"باحث عن عمل اقترح تخصص جديد: \"{name}\".", nameof(JobSeekerProfile), profile.Id, ct);
-        }
-
-        // CreateForAllOfficeStaffAsync only adds to the change tracker — every other call site in
-        // this codebase commits itself afterward (JobAdvertisementService.SubmitForReviewAsync's
-        // own pattern); missed this the first time, caught live (no notification actually landed).
-        await uow.SaveChangesAsync(ct);
-
-        return ServiceResult.Success();
     }
 
     public async Task<ServiceResult<JobSeekerDocumentDto>> UploadDocumentAsync(

@@ -13,7 +13,8 @@ public interface IJobAdvertisementReviewService
     /// <summary>Office-side correction of an ad's own fields — e.g. a typo the employer got
     /// wrong. Unlike the employer's own JobAdvertisementService.UpdateAsync, this does NOT demote
     /// a Published ad back to UnderReview: the office fixing its own already-approved listing
-    /// doesn't need to re-approve itself.</summary>
+    /// doesn't need to re-approve itself. Category + requirements go through the same
+    /// JobAdvertisementRequirements validation as the employer's own edit.</summary>
     Task<ServiceResult<JobAdvertisementDto>> UpdateAsync(
         Guid officeId, Guid id, UpdateJobAdvertisementDto dto, CancellationToken ct = default);
 
@@ -21,11 +22,9 @@ public interface IJobAdvertisementReviewService
     /// filter — DisplayOrder then Name. Not office-scoped: categories are platform-wide.</summary>
     Task<ServiceResult<List<JobCategoryDto>>> ListCategoriesAsync(CancellationToken ct = default);
 
-    /// <summary>Office-only — the employer never picks the final category, only suggests one as
-    /// free text at creation (JobAdvertisement.Category). Exactly one of
-    /// AssignJobCategoryDto.ExistingCategoryId/NewCategoryName must be set: the former assigns an
-    /// existing JobCategory, the latter creates a new one (next DisplayOrder) and assigns that.
-    /// Required before ApproveAsync will succeed.</summary>
+    /// <summary>Confirmed 2026-12-02: the office corrects the employer's category (and required job
+    /// title) from the fixed list only — same rules as the employer's own pick
+    /// (JobAdvertisementRequirements); no new categories are ever created here.</summary>
     Task<ServiceResult<JobAdvertisementDto>> AssignCategoryAsync(
         Guid officeId, Guid id, AssignJobCategoryDto dto, CancellationToken ct = default);
 

@@ -10,6 +10,10 @@ namespace Tawzeef.Domain.Common;
 /// the original 10 rows didn't have a home for.</summary>
 public static class JobCategorySeed
 {
+    /// <summary>Confirmed 2026-12-02: the only category whose job ads may require a
+    /// DetailedCareerLevel (the "للمهندسين" ladder).</summary>
+    public const string EngineeringCategoryName = "هندسة وإنتاج";
+
     public static readonly IReadOnlyList<string> Names =
     [
         "تكنولوجيا المعلومات",

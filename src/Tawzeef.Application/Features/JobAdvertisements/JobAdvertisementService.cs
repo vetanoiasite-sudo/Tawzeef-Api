@@ -44,10 +44,10 @@ public class JobAdvertisementService(IUnitOfWork uow, INotificationService notif
             : (await uow.Repository<EmploymentOffice>().ListAsync(o => officeIds.Contains(o.Id), ct: ct))
                 .ToDictionary(o => o.Id, o => o.ArName ?? o.Name);
 
-        var suggestedCategoryIds = page.Items.Where(a => a.SuggestedCategoryId.HasValue).Select(a => a.SuggestedCategoryId!.Value).Distinct().ToList();
-        var suggestedCategoryNamesById = suggestedCategoryIds.Count == 0
+        var categoryIds = page.Items.Where(a => a.CategoryId.HasValue).Select(a => a.CategoryId!.Value).Distinct().ToList();
+        var categoryNamesById = categoryIds.Count == 0
             ? new Dictionary<Guid, string>()
-            : (await uow.Repository<JobCategory>().ListAsync(c => suggestedCategoryIds.Contains(c.Id), ct: ct))
+            : (await uow.Repository<JobCategory>().ListAsync(c => categoryIds.Contains(c.Id), ct: ct))
                 .ToDictionary(c => c.Id, c => c.Name);
 
         var packageIds = page.Items.Where(a => a.JobAdvertisementPackageId.HasValue).Select(a => a.JobAdvertisementPackageId!.Value).Distinct().ToList();
@@ -58,8 +58,8 @@ public class JobAdvertisementService(IUnitOfWork uow, INotificationService notif
         return ServiceResult<PagedResult<JobAdvertisementListItemDto>>.Success(new PagedResult<JobAdvertisementListItemDto>
         {
             Items = page.Items.Select(a => a.ToListItemDto(
+                categoryName: a.CategoryId.HasValue ? categoryNamesById.GetValueOrDefault(a.CategoryId.Value) : null,
                 officeName: officeNamesById.GetValueOrDefault(a.OfficeId),
-                suggestedCategoryName: a.SuggestedCategoryId.HasValue ? suggestedCategoryNamesById.GetValueOrDefault(a.SuggestedCategoryId.Value) : null,
                 package: a.JobAdvertisementPackageId.HasValue ? packagesById.GetValueOrDefault(a.JobAdvertisementPackageId.Value) : null)).ToList(),
             PageIndex = page.PageIndex,
             PageSize = page.PageSize,
@@ -74,11 +74,12 @@ public class JobAdvertisementService(IUnitOfWork uow, INotificationService notif
 
         var payment = await uow.Repository<AdvertisementPayment>().FindAsync(p => p.JobAdvertisementId == ad!.Id, ct: ct);
         var office = await uow.Repository<EmploymentOffice>().FindAsync(o => o.Id == ad!.OfficeId, ct: ct);
-        var suggestedCategoryName = await GetCategoryNameAsync(ad!.SuggestedCategoryId, ct);
+        var categoryName = await GetCategoryNameAsync(ad!.CategoryId, ct);
         var package = await LoadPackageAsync(ad.JobAdvertisementPackageId, ct);
+        var languages = await JobAdvertisementRequirements.LoadLanguagesAsync(uow, ad.Id, ct);
         return ServiceResult<JobAdvertisementDto>.Success(
-            ad.ToDto(payment, officeName: office?.ArName ?? office?.Name, suggestedCategoryName: suggestedCategoryName,
-                package: package, officePaymentContactPhone: office?.PaymentContactPhone));
+            ad.ToDto(payment, categoryName: categoryName, officeName: office?.ArName ?? office?.Name,
+                package: package, officePaymentContactPhone: office?.PaymentContactPhone, languages: languages));
     }
 
     public async Task<ServiceResult<JobAdvertisementDto>> CreateAsync(Guid userId, CreateJobAdvertisementDto dto, CancellationToken ct = default)
@@ -96,8 +97,8 @@ public class JobAdvertisementService(IUnitOfWork uow, INotificationService notif
         if (officeApplication is null)
             return ServiceResult<JobAdvertisementDto>.Forbidden("أكمل ملف الشركة وتقدّم لهذا المكتب قبل نشر إعلانات وظائف من خلاله.");
 
-        var suggestedCategory = await ValidateSuggestedCategoryAsync(dto.SuggestedCategoryId, ct);
-        if (suggestedCategory.Error is not null) return ServiceResult<JobAdvertisementDto>.Invalid(suggestedCategory.Error);
+        var (requirements, requirementsError) = await JobAdvertisementRequirements.ValidateAsync(uow, dto, ct);
+        if (requirementsError is not null) return ServiceResult<JobAdvertisementDto>.Invalid(requirementsError);
 
         // Confirmed 2026-11-30: the employer picks the package themselves at creation — not the
         // office at payment-confirm time (JobAdvertisement.JobAdvertisementPackageId's doc comment).
@@ -108,10 +109,13 @@ public class JobAdvertisementService(IUnitOfWork uow, INotificationService notif
 
         var ad = new JobAdvertisement { Id = Guid.NewGuid(), OfficeId = dto.OfficeId, EmployerId = employer.Id }.ApplyFrom(dto);
         ad.CvViewLimit = package.CvViewLimit;
+        await JobAdvertisementRequirements.ApplyAsync(uow, ad, dto, requirements!, ct);
         await uow.Repository<JobAdvertisement>().AddAsync(ad, ct);
         await uow.SaveChangesAsync(ct);
 
-        return ServiceResult<JobAdvertisementDto>.Success(ad.ToDto(suggestedCategoryName: suggestedCategory.Category?.Name, package: package));
+        var languages = await JobAdvertisementRequirements.LoadLanguagesAsync(uow, ad.Id, ct);
+        return ServiceResult<JobAdvertisementDto>.Success(
+            ad.ToDto(categoryName: requirements!.Category.Name, package: package, languages: languages));
     }
 
     public async Task<ServiceResult<JobAdvertisementDto>> UpdateAsync(Guid userId, Guid id, UpdateJobAdvertisementDto dto, CancellationToken ct = default)
@@ -123,8 +127,8 @@ public class JobAdvertisementService(IUnitOfWork uow, INotificationService notif
         if (ad!.Status is not (JobAdvertisementStatus.Draft or JobAdvertisementStatus.Rejected or JobAdvertisementStatus.Published))
             return ServiceResult<JobAdvertisementDto>.Conflict("الإعلان ده مينفعش يتعدّل في حالته الحالية.");
 
-        var suggestedCategory = await ValidateSuggestedCategoryAsync(dto.SuggestedCategoryId, ct);
-        if (suggestedCategory.Error is not null) return ServiceResult<JobAdvertisementDto>.Invalid(suggestedCategory.Error);
+        var (requirements, requirementsError) = await JobAdvertisementRequirements.ValidateAsync(uow, dto, ct);
+        if (requirementsError is not null) return ServiceResult<JobAdvertisementDto>.Invalid(requirementsError);
 
         // Confirmed 2026-11-30: the employer can still change their package while editing a
         // Draft/Rejected ad (or a live Published one, which demotes back to UnderReview below).
@@ -135,6 +139,7 @@ public class JobAdvertisementService(IUnitOfWork uow, INotificationService notif
 
         ad.ApplyFrom(dto);
         ad.CvViewLimit = package.CvViewLimit;
+        await JobAdvertisementRequirements.ApplyAsync(uow, ad, dto, requirements!, ct);
 
         // WORKFLOWS_AND_STATE_MACHINES.md §5: editing a live ad sends it back for re-approval
         // without touching PublishedAt/ExpiresAt; editing a Rejected ad clears the rejection and
@@ -157,8 +162,9 @@ public class JobAdvertisementService(IUnitOfWork uow, INotificationService notif
         await uow.SaveChangesAsync(ct);
 
         var payment = await uow.Repository<AdvertisementPayment>().FindAsync(p => p.JobAdvertisementId == ad.Id, ct: ct);
+        var languages = await JobAdvertisementRequirements.LoadLanguagesAsync(uow, ad.Id, ct);
         return ServiceResult<JobAdvertisementDto>.Success(
-            ad.ToDto(payment, suggestedCategoryName: suggestedCategory.Category?.Name, package: package));
+            ad.ToDto(payment, categoryName: requirements!.Category.Name, package: package, languages: languages));
     }
 
     public async Task<ServiceResult<JobAdvertisementDto>> SubmitForReviewAsync(Guid userId, Guid id, CancellationToken ct = default)
@@ -192,7 +198,7 @@ public class JobAdvertisementService(IUnitOfWork uow, INotificationService notif
 
         await uow.SaveChangesAsync(ct);
 
-        return ServiceResult<JobAdvertisementDto>.Success(ad.ToDto(package: await LoadPackageAsync(ad.JobAdvertisementPackageId, ct)));
+        return ServiceResult<JobAdvertisementDto>.Success(await BuildDtoAsync(ad, ct));
     }
 
     public async Task<ServiceResult<JobAdvertisementDto>> CloseAsync(Guid userId, Guid id, CancellationToken ct = default)
@@ -208,7 +214,7 @@ public class JobAdvertisementService(IUnitOfWork uow, INotificationService notif
         uow.Repository<JobAdvertisement>().Update(ad);
         await uow.SaveChangesAsync(ct);
 
-        return ServiceResult<JobAdvertisementDto>.Success(ad.ToDto(package: await LoadPackageAsync(ad.JobAdvertisementPackageId, ct)));
+        return ServiceResult<JobAdvertisementDto>.Success(await BuildDtoAsync(ad, ct));
     }
 
     public async Task<ServiceResult<JobAdvertisementDto>> RenewAsync(Guid userId, Guid id, CancellationToken ct = default)
@@ -229,23 +235,24 @@ public class JobAdvertisementService(IUnitOfWork uow, INotificationService notif
             EmployerId = ad.EmployerId,
             Title = ad.Title,
             Description = ad.Description,
-            ExperienceRequirement = ad.ExperienceRequirement,
             WorkingHours = ad.WorkingHours,
             Address = ad.Address,
-            Category = ad.Category,
-            SuggestedCategoryId = ad.SuggestedCategoryId,
             Governorate = ad.Governorate,
             City = ad.City,
             EmploymentType = ad.EmploymentType,
             SalaryMin = ad.SalaryMin,
             SalaryMax = ad.SalaryMax,
             VacancyCount = ad.VacancyCount,
-            // Confirmed 2026-12-02: these were missing from the original renewal copy — added
-            // alongside Governorate above, same plain employer-entered fields as City/EmploymentType
-            // (never office-assigned, so unlike CategoryId there's no reason to reset them).
+            // Confirmed 2026-12-02: the category is the employer's own pick now, so it carries over
+            // with every requirement field (and the language rows below) — this copy-list was a past bug.
+            CategoryId = ad.CategoryId,
+            RequiredJobTitle = ad.RequiredJobTitle,
             RequiredCareerLevel = ad.RequiredCareerLevel,
             RequiredDetailedCareerLevel = ad.RequiredDetailedCareerLevel,
             RequiredComputerSkills = ad.RequiredComputerSkills,
+            RequiredEducationLevel = ad.RequiredEducationLevel,
+            RequiredMinYearsOfExperience = ad.RequiredMinYearsOfExperience,
+            RequiredConscription = ad.RequiredConscription,
             RenewedFromAdvertisementId = ad.Id,
             // Confirmed 2026-11-30: carries over the same package the employer already picked —
             // they can change it via UpdateAsync before resubmitting if they want a different one.
@@ -253,11 +260,27 @@ public class JobAdvertisementService(IUnitOfWork uow, INotificationService notif
             CvViewLimit = ad.CvViewLimit,
         };
         await uow.Repository<JobAdvertisement>().AddAsync(renewed, ct);
+
+        var originalLanguages = await JobAdvertisementRequirements.LoadLanguagesAsync(uow, ad.Id, ct);
+        await JobAdvertisementRequirements.ReplaceLanguagesAsync(uow, renewed.Id,
+            originalLanguages.Select(l => new JobAdvertisementLanguageRequirement
+            {
+                Id = Guid.NewGuid(),
+                JobAdvertisementId = renewed.Id,
+                LanguageCode = l.LanguageCode,
+                MinLevel = l.MinLevel,
+            }).ToList(), ct);
+
         await uow.SaveChangesAsync(ct);
 
-        return ServiceResult<JobAdvertisementDto>.Success(
-            renewed.ToDto(package: await LoadPackageAsync(renewed.JobAdvertisementPackageId, ct)));
+        return ServiceResult<JobAdvertisementDto>.Success(await BuildDtoAsync(renewed, ct));
     }
+
+    private async Task<JobAdvertisementDto> BuildDtoAsync(JobAdvertisement ad, CancellationToken ct) =>
+        ad.ToDto(
+            categoryName: await GetCategoryNameAsync(ad.CategoryId, ct),
+            package: await LoadPackageAsync(ad.JobAdvertisementPackageId, ct),
+            languages: await JobAdvertisementRequirements.LoadLanguagesAsync(uow, ad.Id, ct));
 
     private async Task<(JobAdvertisement? Ad, string? Error)> LoadMineAsync(Guid userId, Guid id, CancellationToken ct)
     {
@@ -266,17 +289,6 @@ public class JobAdvertisementService(IUnitOfWork uow, INotificationService notif
 
         var ad = await uow.Repository<JobAdvertisement>().FindAsync(a => a.Id == id && a.EmployerId == employer.Id, ct: ct);
         return ad is null ? (null, "الإعلان ده مش موجود.") : (ad, null);
-    }
-
-    /// <summary>Confirmed 2026-11-30: when the employer picks an existing category from the
-    /// search/autocomplete, it must actually be a real, active JobCategory — same "trust nothing
-    /// from the client" discipline as every other reference id in this codebase.</summary>
-    private async Task<(JobCategory? Category, string? Error)> ValidateSuggestedCategoryAsync(Guid? suggestedCategoryId, CancellationToken ct)
-    {
-        if (!suggestedCategoryId.HasValue) return (null, null);
-
-        var category = await uow.Repository<JobCategory>().FindAsync(c => c.Id == suggestedCategoryId.Value && c.IsActive, ct: ct);
-        return category is null ? (null, "التخصص ده مش موجود.") : (category, null);
     }
 
     private async Task<string?> GetCategoryNameAsync(Guid? categoryId, CancellationToken ct)

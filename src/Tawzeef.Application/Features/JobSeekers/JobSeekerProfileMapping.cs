@@ -27,6 +27,7 @@ internal static class JobSeekerProfileMapping
         CareerSummary = p.CareerSummary,
         JobTitle = p.JobTitle,
         DesiredCategoryId = p.DesiredCategoryId,
+        Gender = p.Gender?.ToString(),
         SocialStatus = p.SocialStatus?.ToString(),
         ConscriptionStatus = p.ConscriptionStatus?.ToString(),
         ConscriptionServiceRating = p.ConscriptionServiceRating?.ToString(),

@@ -42,6 +42,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : IdentityUser
     public DbSet<OfficeStaffInvite> OfficeStaffInvites => Set<OfficeStaffInvite>();
     public DbSet<JobAdvertisement> JobAdvertisements => Set<JobAdvertisement>();
     public DbSet<JobAdvertisementPackage> JobAdvertisementPackages => Set<JobAdvertisementPackage>();
+    public DbSet<JobAdvertisementLanguageRequirement> JobAdvertisementLanguageRequirements => Set<JobAdvertisementLanguageRequirement>();
     public DbSet<JobCategory> JobCategories => Set<JobCategory>();
     public DbSet<AdvertisementPayment> AdvertisementPayments => Set<AdvertisementPayment>();
     public DbSet<JobApplication> JobApplications => Set<JobApplication>();

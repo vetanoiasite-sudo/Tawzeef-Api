@@ -13,11 +13,6 @@ public interface IJobSeekerProfileService
     /// Approved office application the way UpdateMyProfileAsync does.</summary>
     Task<ServiceResult<JobSeekerProfileDto>> UpdateDesiredCategoryAsync(Guid userId, UpdateDesiredCategoryDto dto, CancellationToken ct = default);
 
-    /// <summary>When the job seeker's desired category isn't in the list — just notifies their own
-    /// Approved offices, no gating, no new entity (JobSeekerProfileService.SuggestCategoryAsync's
-    /// doc comment).</summary>
-    Task<ServiceResult> SuggestCategoryAsync(Guid userId, SuggestJobCategoryDto dto, CancellationToken ct = default);
-
     Task<ServiceResult<JobSeekerDocumentDto>> UploadDocumentAsync(
         Guid userId,
         JobSeekerDocumentType documentType,

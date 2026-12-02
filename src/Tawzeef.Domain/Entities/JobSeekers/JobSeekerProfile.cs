@@ -39,6 +39,9 @@ public class JobSeekerProfile : IEntity
 
     // ---- Registration-spec fields added 2026-12-02 (خطوات التسجيل لطالب العمل.docx) ----
 
+    /// <summary>Confirmed 2026-12-02: drives whether the conscription fields apply at all.</summary>
+    public Gender? Gender { get; set; }
+
     public SocialStatus? SocialStatus { get; set; }
 
     public ConscriptionStatus? ConscriptionStatus { get; set; }
