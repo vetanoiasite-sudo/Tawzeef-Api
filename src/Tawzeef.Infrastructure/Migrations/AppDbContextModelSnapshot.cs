@@ -1491,6 +1491,12 @@ namespace Tawzeef.Infrastructure.Migrations
                         .ValueGeneratedOnAdd()
                         .HasColumnType("uniqueidentifier");
 
+                    b.Property<byte?>("AchievedMonth")
+                        .HasColumnType("tinyint");
+
+                    b.Property<short?>("AchievedYear")
+                        .HasColumnType("smallint");
+
                     b.Property<string>("CertificateContentType")
                         .HasMaxLength(100)
                         .HasColumnType("nvarchar(100)");
@@ -1508,6 +1514,10 @@ namespace Tawzeef.Infrastructure.Migrations
                     b.Property<DateTime>("CreationDate")
                         .HasColumnType("datetime2");
 
+                    b.Property<string>("Grade")
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
                     b.Property<string>("Institution")
                         .IsRequired()
                         .HasMaxLength(200)
@@ -1518,6 +1528,9 @@ namespace Tawzeef.Infrastructure.Migrations
 
                     b.Property<Guid>("JobSeekerId")
                         .HasColumnType("uniqueidentifier");
+
+                    b.Property<byte>("Kind")
+                        .HasColumnType("tinyint");
 
                     b.Property<Guid?>("ModifiedBy")
                         .HasColumnType("uniqueidentifier");
@@ -1607,6 +1620,57 @@ namespace Tawzeef.Infrastructure.Migrations
                     b.HasIndex("JobSeekerId", "DocumentType");
 
                     b.ToTable("JobSeekerDocuments", (string)null);
+                });
+
+            modelBuilder.Entity("Tawzeef.Domain.Entities.JobSeekers.JobSeekerExperience", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("CompanyName")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
+                    b.Property<Guid?>("CreatedBy")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTime>("CreationDate")
+                        .HasColumnType("datetime2");
+
+                    b.Property<DateOnly>("EndDate")
+                        .HasColumnType("date");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("bit");
+
+                    b.Property<Guid>("JobSeekerId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("JobTitle")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
+                    b.Property<Guid?>("ModifiedBy")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTime?>("ModifiedDate")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("Responsibilities")
+                        .HasMaxLength(2000)
+                        .HasColumnType("nvarchar(2000)");
+
+                    b.Property<DateOnly>("StartDate")
+                        .HasColumnType("date");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("JobSeekerId");
+
+                    b.ToTable("JobSeekerExperiences", (string)null);
                 });
 
             modelBuilder.Entity("Tawzeef.Domain.Entities.JobSeekers.JobSeekerLanguage", b =>
@@ -1744,6 +1808,9 @@ namespace Tawzeef.Infrastructure.Migrations
                         .HasMaxLength(300)
                         .HasColumnType("nvarchar(300)");
 
+                    b.Property<byte?>("BasicEducationStage")
+                        .HasColumnType("tinyint");
+
                     b.Property<byte?>("CareerLevel")
                         .HasColumnType("tinyint");
 
@@ -1786,7 +1853,14 @@ namespace Tawzeef.Infrastructure.Migrations
                         .HasMaxLength(200)
                         .HasColumnType("nvarchar(200)");
 
+                    b.Property<byte?>("EducationLevel")
+                        .HasColumnType("tinyint");
+
                     b.Property<string>("Email")
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
+                    b.Property<string>("FacultyName")
                         .HasMaxLength(200)
                         .HasColumnType("nvarchar(200)");
 
@@ -1798,8 +1872,14 @@ namespace Tawzeef.Infrastructure.Migrations
                     b.Property<string>("Governorate")
                         .HasColumnType("nvarchar(max)");
 
+                    b.Property<short?>("GraduationYear")
+                        .HasColumnType("smallint");
+
                     b.Property<bool>("HasComputerSkills")
                         .HasColumnType("bit");
+
+                    b.Property<byte?>("IntermediateEducationTrack")
+                        .HasColumnType("tinyint");
 
                     b.Property<bool>("IsActive")
                         .HasColumnType("bit");
@@ -1836,12 +1916,27 @@ namespace Tawzeef.Infrastructure.Migrations
                         .HasMaxLength(500)
                         .HasColumnType("nvarchar(500)");
 
+                    b.Property<string>("PostIntermediateDetail")
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
+                    b.Property<byte?>("PostIntermediateType")
+                        .HasColumnType("tinyint");
+
                     b.Property<string>("Skills")
                         .HasMaxLength(1000)
                         .HasColumnType("nvarchar(1000)");
 
                     b.Property<byte?>("SocialStatus")
                         .HasColumnType("tinyint");
+
+                    b.Property<string>("Specialization")
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
+                    b.Property<string>("University")
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
 
                     b.Property<Guid>("UserId")
                         .HasColumnType("uniqueidentifier");
@@ -2279,6 +2374,85 @@ namespace Tawzeef.Infrastructure.Migrations
                     b.ToTable("Governorates", (string)null);
                 });
 
+            modelBuilder.Entity("Tawzeef.Domain.Entities.Platform.JobTitleCategory", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid?>("CreatedBy")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTime>("CreationDate")
+                        .HasColumnType("datetime2");
+
+                    b.Property<int>("DisplayOrder")
+                        .HasColumnType("int");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("bit");
+
+                    b.Property<Guid?>("ModifiedBy")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTime?>("ModifiedDate")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Name")
+                        .IsUnique();
+
+                    b.ToTable("JobTitleCategories", (string)null);
+                });
+
+            modelBuilder.Entity("Tawzeef.Domain.Entities.Platform.JobTitleOption", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid>("CategoryId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid?>("CreatedBy")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTime>("CreationDate")
+                        .HasColumnType("datetime2");
+
+                    b.Property<int>("DisplayOrder")
+                        .HasColumnType("int");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("bit");
+
+                    b.Property<Guid?>("ModifiedBy")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTime?>("ModifiedDate")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("CategoryId");
+
+                    b.HasIndex("CategoryId", "Name")
+                        .IsUnique();
+
+                    b.ToTable("JobTitleOptions", (string)null);
+                });
+
             modelBuilder.Entity("Tawzeef.Domain.Entities.Platform.PlatformSetting", b =>
                 {
                     b.Property<Guid>("Id")
@@ -2528,6 +2702,15 @@ namespace Tawzeef.Infrastructure.Migrations
                     b.HasOne("Tawzeef.Domain.Entities.Platform.Governorate", null)
                         .WithMany()
                         .HasForeignKey("GovernorateId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("Tawzeef.Domain.Entities.Platform.JobTitleOption", b =>
+                {
+                    b.HasOne("Tawzeef.Domain.Entities.Platform.JobTitleCategory", null)
+                        .WithMany()
+                        .HasForeignKey("CategoryId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
                 });

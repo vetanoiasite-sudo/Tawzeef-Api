@@ -1,4 +1,5 @@
 using System.ComponentModel.DataAnnotations;
+using Tawzeef.Domain.Enums;
 
 namespace Tawzeef.Application.Features.JobSeekers;
 
@@ -12,6 +13,17 @@ public class CreateJobSeekerCourseDto
 
     [MaxLength(2000, ErrorMessage = "وصف ما تم تعلمه طويل أكتر من اللازم.")]
     public string? WhatLearned { get; set; }
+
+    public JobSeekerCourseKind Kind { get; set; } = JobSeekerCourseKind.Training;
+
+    /// <summary>1-12. Only meaningful when Kind is Training.</summary>
+    public byte? AchievedMonth { get; set; }
+
+    public short? AchievedYear { get; set; }
+
+    /// <summary>Only meaningful when Kind is Certificate.</summary>
+    [MaxLength(200, ErrorMessage = "التقدير طويل أكتر من اللازم.")]
+    public string? Grade { get; set; }
 }
 
 /// <summary>Full-replace PUT, same convention as every other profile-update DTO in this
@@ -24,6 +36,10 @@ public class JobSeekerCourseDto
     public string Title { get; set; } = string.Empty;
     public string Institution { get; set; } = string.Empty;
     public string? WhatLearned { get; set; }
+    public string Kind { get; set; } = string.Empty;
+    public byte? AchievedMonth { get; set; }
+    public short? AchievedYear { get; set; }
+    public string? Grade { get; set; }
     public bool HasCertificate { get; set; }
     public string? CertificateFileName { get; set; }
     public DateTime CreationDate { get; set; }

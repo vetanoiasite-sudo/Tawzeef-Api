@@ -43,6 +43,10 @@ public class JobSeekerCourseService(IUnitOfWork uow, IFileStorage fileStorage, I
             Title = dto.Title.Trim(),
             Institution = dto.Institution.Trim(),
             WhatLearned = dto.WhatLearned?.Trim(),
+            Kind = dto.Kind,
+            AchievedMonth = dto.Kind == Domain.Enums.JobSeekerCourseKind.Training ? dto.AchievedMonth : null,
+            AchievedYear = dto.AchievedYear,
+            Grade = dto.Kind == Domain.Enums.JobSeekerCourseKind.Certificate ? dto.Grade?.Trim() : null,
             CreatedBy = userId,
         };
         await uow.Repository<JobSeekerCourse>().AddAsync(course, ct);
@@ -59,6 +63,10 @@ public class JobSeekerCourseService(IUnitOfWork uow, IFileStorage fileStorage, I
         course.Title = dto.Title.Trim();
         course.Institution = dto.Institution.Trim();
         course.WhatLearned = dto.WhatLearned?.Trim();
+        course.Kind = dto.Kind;
+        course.AchievedMonth = dto.Kind == Domain.Enums.JobSeekerCourseKind.Training ? dto.AchievedMonth : null;
+        course.AchievedYear = dto.AchievedYear;
+        course.Grade = dto.Kind == Domain.Enums.JobSeekerCourseKind.Certificate ? dto.Grade?.Trim() : null;
         course.ModifiedBy = userId;
         course.ModifiedDate = DateTime.UtcNow;
         uow.Repository<JobSeekerCourse>().Update(course);
@@ -140,6 +148,10 @@ public class JobSeekerCourseService(IUnitOfWork uow, IFileStorage fileStorage, I
         Title = c.Title,
         Institution = c.Institution,
         WhatLearned = c.WhatLearned,
+        Kind = c.Kind.ToString(),
+        AchievedMonth = c.AchievedMonth,
+        AchievedYear = c.AchievedYear,
+        Grade = c.Grade,
         HasCertificate = c.CertificateStorageKey != null,
         CertificateFileName = c.CertificateOriginalFileName,
         CreationDate = c.CreationDate,

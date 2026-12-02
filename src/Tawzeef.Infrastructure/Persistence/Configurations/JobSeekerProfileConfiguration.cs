@@ -24,6 +24,10 @@ public class JobSeekerProfileConfiguration : IEntityTypeConfiguration<JobSeekerP
         b.Property(x => x.PhotoStorageKey).HasMaxLength(500);
         b.Property(x => x.PhotoOriginalFileName).HasMaxLength(260);
         b.Property(x => x.PhotoContentType).HasMaxLength(100);
+        b.Property(x => x.PostIntermediateDetail).HasMaxLength(200);
+        b.Property(x => x.FacultyName).HasMaxLength(200);
+        b.Property(x => x.Specialization).HasMaxLength(200);
+        b.Property(x => x.University).HasMaxLength(200);
 
         b.HasIndex(x => x.UserId).IsUnique();
         b.HasIndex(x => x.NationalId).IsUnique();

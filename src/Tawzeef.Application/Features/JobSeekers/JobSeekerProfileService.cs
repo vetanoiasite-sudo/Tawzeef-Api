@@ -61,6 +61,25 @@ public class JobSeekerProfileService(
         profile.ComputerSkillsDetail = dto.HasComputerSkills ? dto.ComputerSkillsDetail?.Trim() : null;
         profile.CareerLevel = dto.CareerLevel;
         profile.DetailedCareerLevel = dto.DetailedCareerLevel;
+        profile.EducationLevel = dto.EducationLevel;
+        profile.BasicEducationStage = dto.EducationLevel == Domain.Enums.EducationLevel.Basic
+            ? dto.BasicEducationStage
+            : null;
+        profile.IntermediateEducationTrack = dto.EducationLevel == Domain.Enums.EducationLevel.Intermediate
+            ? dto.IntermediateEducationTrack
+            : null;
+        profile.PostIntermediateType = dto.EducationLevel == Domain.Enums.EducationLevel.PostIntermediate
+            ? dto.PostIntermediateType
+            : null;
+        profile.PostIntermediateDetail = dto.EducationLevel == Domain.Enums.EducationLevel.PostIntermediate
+            ? dto.PostIntermediateDetail?.Trim()
+            : null;
+        profile.FacultyName = (dto.EducationLevel == Domain.Enums.EducationLevel.Higher || dto.EducationLevel == Domain.Enums.EducationLevel.Postgraduate)
+            ? dto.FacultyName?.Trim()
+            : null;
+        profile.Specialization = dto.Specialization?.Trim();
+        profile.University = dto.University?.Trim();
+        profile.GraduationYear = dto.GraduationYear;
 
         // WORKFLOWS_AND_STATE_MACHINES.md §1: editing an Approved profile automatically reverts it
         // to UnderReview — not a client choice. Documents are shared across every office the job

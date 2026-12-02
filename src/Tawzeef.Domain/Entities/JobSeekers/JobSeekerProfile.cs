@@ -59,6 +59,31 @@ public class JobSeekerProfile : IEntity
 
     public DetailedCareerLevel? DetailedCareerLevel { get; set; }
 
+    // ---- Education fields added 2026-12-02 — the new primary way education is captured; the
+    // older free-text Education property above stays untouched, not removed, not migrated. ----
+
+    public EducationLevel? EducationLevel { get; set; }
+
+    /// <summary>Only meaningful when <see cref="EducationLevel"/> is Basic.</summary>
+    public BasicEducationStage? BasicEducationStage { get; set; }
+
+    /// <summary>Only meaningful when <see cref="EducationLevel"/> is Intermediate.</summary>
+    public IntermediateEducationTrack? IntermediateEducationTrack { get; set; }
+
+    /// <summary>Only meaningful when <see cref="EducationLevel"/> is PostIntermediate.</summary>
+    public PostIntermediateType? PostIntermediateType { get; set; }
+
+    /// <summary>Manual text — diploma type name, or institute/college place name. Only meaningful
+    /// when <see cref="EducationLevel"/> is PostIntermediate.</summary>
+    public string? PostIntermediateDetail { get; set; }
+
+    /// <summary>Only meaningful when <see cref="EducationLevel"/> is Higher or Postgraduate.</summary>
+    public string? FacultyName { get; set; }
+
+    public string? Specialization { get; set; }
+    public string? University { get; set; }
+    public short? GraduationYear { get; set; }
+
     /// <summary>Optional profile photo — never required, no office review workflow attached
     /// (unlike JobSeekerDocument). Opaque storage key from IFileStorage, same as a document's
     /// SecureFileReference (BUSINESS_REQUIREMENTS.md §17.3) — never a public URL. Visible only to

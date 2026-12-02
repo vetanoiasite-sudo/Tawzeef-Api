@@ -24,6 +24,7 @@ public class PermissionChecker(AppDbContext context) : IPermissionChecker
             "hiringfollowupreports.respondown",
             "jobseekercourses.view", "jobseekercourses.create", "jobseekercourses.edit", "jobseekercourses.delete",
             "jobseekerlanguages.view", "jobseekerlanguages.create", "jobseekerlanguages.edit", "jobseekerlanguages.delete",
+            "jobseekerexperiences.view", "jobseekerexperiences.create", "jobseekerexperiences.edit", "jobseekerexperiences.delete",
         ];
 
     /// <summary>Same idea, for an Employer holding an Employer row — mirrors JobSeekerOwnPermissions.

@@ -57,6 +57,9 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : IdentityUser
     public DbSet<City> Cities => Set<City>();
     public DbSet<JobSeekerCourse> JobSeekerCourses => Set<JobSeekerCourse>();
     public DbSet<JobSeekerLanguage> JobSeekerLanguages => Set<JobSeekerLanguage>();
+    public DbSet<JobSeekerExperience> JobSeekerExperiences => Set<JobSeekerExperience>();
+    public DbSet<JobTitleCategory> JobTitleCategories => Set<JobTitleCategory>();
+    public DbSet<JobTitleOption> JobTitleOptions => Set<JobTitleOption>();
     public DbSet<OfficeBanner> OfficeBanners => Set<OfficeBanner>();
     public DbSet<Advertiser> Advertisers => Set<Advertiser>();
     public DbSet<AdvertiserOfficeApplication> AdvertiserOfficeApplications => Set<AdvertiserOfficeApplication>();

@@ -60,6 +60,16 @@ public class JobSeekerProfileDto
     public string? CareerLevel { get; set; }
     public string? DetailedCareerLevel { get; set; }
 
+    public string? EducationLevel { get; set; }
+    public string? BasicEducationStage { get; set; }
+    public string? IntermediateEducationTrack { get; set; }
+    public string? PostIntermediateType { get; set; }
+    public string? PostIntermediateDetail { get; set; }
+    public string? FacultyName { get; set; }
+    public string? Specialization { get; set; }
+    public string? University { get; set; }
+    public short? GraduationYear { get; set; }
+
     /// <summary>Whether a profile photo is set — never a raw URL (the photo is private, not
     /// public like a company logo); the frontend fetches it through the authenticated
     /// GET /api/jobseekers/me/photo (or the office's GET /api/office/job-seekers/{id}/photo).</summary>
@@ -126,6 +136,25 @@ public class UpdateJobSeekerProfileDto
 
     public CareerLevel? CareerLevel { get; set; }
     public DetailedCareerLevel? DetailedCareerLevel { get; set; }
+
+    public EducationLevel? EducationLevel { get; set; }
+    public BasicEducationStage? BasicEducationStage { get; set; }
+    public IntermediateEducationTrack? IntermediateEducationTrack { get; set; }
+    public PostIntermediateType? PostIntermediateType { get; set; }
+
+    [MaxLength(200, ErrorMessage = "تفاصيل المؤهل طويلة أكتر من اللازم.")]
+    public string? PostIntermediateDetail { get; set; }
+
+    [MaxLength(200, ErrorMessage = "اسم الكلية طويل أكتر من اللازم.")]
+    public string? FacultyName { get; set; }
+
+    [MaxLength(200, ErrorMessage = "التخصص طويل أكتر من اللازم.")]
+    public string? Specialization { get; set; }
+
+    [MaxLength(200, ErrorMessage = "اسم الجامعة طويل أكتر من اللازم.")]
+    public string? University { get; set; }
+
+    public short? GraduationYear { get; set; }
 }
 
 /// <summary>Separate from UpdateJobSeekerProfileDto on purpose — a notification preference, not

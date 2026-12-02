@@ -56,3 +56,42 @@ public enum DetailedCareerLevel : byte
     Manager = 6,
     Consultant = 7,
 }
+
+/// <summary>JobSeekerProfile.EducationLevel — confirmed 2026-12-02. Replaces nothing: the older
+/// free-text Education property stays untouched, this is the new primary way education is
+/// captured going forward.</summary>
+public enum EducationLevel : byte
+{
+    Basic = 0,
+    Intermediate = 1,
+    PostIntermediate = 2,
+    Higher = 3,
+    Postgraduate = 4,
+}
+
+/// <summary>JobSeekerProfile.BasicEducationStage — only meaningful when EducationLevel is
+/// Basic.</summary>
+public enum BasicEducationStage : byte
+{
+    Primary = 0,
+    Preparatory = 1,
+    Secondary = 2,
+}
+
+/// <summary>JobSeekerProfile.IntermediateEducationTrack — only meaningful when EducationLevel is
+/// Intermediate.</summary>
+public enum IntermediateEducationTrack : byte
+{
+    Industrial = 0,
+    Commercial = 1,
+    Agricultural = 2,
+    Hotel = 3,
+}
+
+/// <summary>JobSeekerProfile.PostIntermediateType — only meaningful when EducationLevel is
+/// PostIntermediate.</summary>
+public enum PostIntermediateType : byte
+{
+    Diploma5Years = 0,
+    InstituteOrCollege2Years = 1,
+}

@@ -16,6 +16,7 @@ using Tawzeef.Application.Features.JobAdvertisementPackages;
 using Tawzeef.Application.Features.JobAdvertisements;
 using Tawzeef.Application.Features.JobApplications;
 using Tawzeef.Application.Features.JobSeekers;
+using Tawzeef.Application.Features.JobTitles;
 using Tawzeef.Application.Features.Notifications;
 using Tawzeef.Application.Features.OfficeUsers;
 using Tawzeef.Application.Features.Offices;
@@ -34,6 +35,7 @@ public static class ApplicationDI
         services.AddScoped<IJobSeekerProfileService, JobSeekerProfileService>();
         services.AddScoped<IJobSeekerCourseService, JobSeekerCourseService>();
         services.AddScoped<IJobSeekerLanguageService, JobSeekerLanguageService>();
+        services.AddScoped<IJobSeekerExperienceService, JobSeekerExperienceService>();
         services.AddScoped<IJobSeekerReviewService, JobSeekerReviewService>();
         services.AddScoped<IJobSeekerFollowUpService, JobSeekerFollowUpService>();
         services.AddScoped<IEmployerProfileService, EmployerProfileService>();
@@ -59,6 +61,7 @@ public static class ApplicationDI
         services.AddScoped<IPlatformSettingsService, PlatformSettingsService>();
         services.AddScoped<IGovernorateService, GovernorateService>();
         services.AddScoped<ICityService, CityService>();
+        services.AddScoped<IJobTitleService, JobTitleService>();
         services.AddScoped<IBannerService, BannerService>();
         services.AddScoped<IAccountsService, AccountsService>();
         services.AddScoped<IAdvertiserProfileService, AdvertiserProfileService>();

@@ -13,6 +13,7 @@ public class JobSeekersController(
     IJobSeekerProfileService service,
     IJobSeekerCourseService courseService,
     IJobSeekerLanguageService languageService,
+    IJobSeekerExperienceService experienceService,
     IJobSeekerFollowUpService followUpService,
     ICurrentUser currentUser) : ApiControllerBase
 {
@@ -176,6 +177,28 @@ public class JobSeekersController(
     [RequiresPermission("jobseekerlanguages.delete")]
     public async Task<IActionResult> DeleteLanguage(Guid id, CancellationToken ct)
         => Respond(await languageService.DeleteAsync(RequireUserId(), id, ct));
+
+    /// <summary>The job seeker's own work experience history — same self-reported, no-review
+    /// convention as the courses/languages endpoints above.</summary>
+    [HttpGet("me/experiences")]
+    [RequiresPermission("jobseekerexperiences.view")]
+    public async Task<IActionResult> GetMyExperiences(CancellationToken ct)
+        => Respond(await experienceService.GetMyExperiencesAsync(RequireUserId(), ct));
+
+    [HttpPost("me/experiences")]
+    [RequiresPermission("jobseekerexperiences.create")]
+    public async Task<IActionResult> CreateExperience([FromBody] CreateJobSeekerExperienceDto dto, CancellationToken ct)
+        => Respond(await experienceService.CreateAsync(RequireUserId(), dto, ct));
+
+    [HttpPut("me/experiences/{id:guid}")]
+    [RequiresPermission("jobseekerexperiences.edit")]
+    public async Task<IActionResult> UpdateExperience(Guid id, [FromBody] UpdateJobSeekerExperienceDto dto, CancellationToken ct)
+        => Respond(await experienceService.UpdateAsync(RequireUserId(), id, dto, ct));
+
+    [HttpDelete("me/experiences/{id:guid}")]
+    [RequiresPermission("jobseekerexperiences.delete")]
+    public async Task<IActionResult> DeleteExperience(Guid id, CancellationToken ct)
+        => Respond(await experienceService.DeleteAsync(RequireUserId(), id, ct));
 
     /// <summary>The job seeker's own replies to the three self-report notifications
     /// (peppy-greeting-lighthouse.md) — each {id} is the Notification row's RelatedId, naming the

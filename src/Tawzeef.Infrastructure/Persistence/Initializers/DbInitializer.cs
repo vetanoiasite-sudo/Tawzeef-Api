@@ -101,5 +101,43 @@ public class DbInitializer(AppDbContext context) : IDbInitializer
         }
 
         await context.SaveChangesAsync(ct);
+
+        var existingTitleCategoryNames = await context.JobTitleCategories.Select(c => c.Name).ToListAsync(ct);
+        var missingTitleCategories = JobTitleSeed.CategoryNames.Where(n => !existingTitleCategoryNames.Contains(n)).ToList();
+
+        foreach (var name in missingTitleCategories)
+        {
+            context.JobTitleCategories.Add(new JobTitleCategory
+            {
+                Id = Guid.NewGuid(),
+                Name = name,
+                DisplayOrder = JobTitleSeed.CategoryNames.ToList().IndexOf(name),
+            });
+        }
+
+        await context.SaveChangesAsync(ct);
+
+        var titleCategoriesByName = await context.JobTitleCategories.ToDictionaryAsync(c => c.Name, ct);
+        var existingTitleOptionKeys = (await context.JobTitleOptions.Select(o => new { o.CategoryId, o.Name }).ToListAsync(ct))
+            .Select(o => (o.CategoryId, o.Name)).ToHashSet();
+
+        foreach (var (categoryName, optionNames) in JobTitleSeed.OptionsByCategory)
+        {
+            if (!titleCategoriesByName.TryGetValue(categoryName, out var category)) continue;
+
+            for (var i = 0; i < optionNames.Length; i++)
+            {
+                if (existingTitleOptionKeys.Contains((category.Id, optionNames[i]))) continue;
+                context.JobTitleOptions.Add(new JobTitleOption
+                {
+                    Id = Guid.NewGuid(),
+                    CategoryId = category.Id,
+                    Name = optionNames[i],
+                    DisplayOrder = i,
+                });
+            }
+        }
+
+        await context.SaveChangesAsync(ct);
     }
 }

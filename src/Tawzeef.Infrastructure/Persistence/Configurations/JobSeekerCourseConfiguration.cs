@@ -16,6 +16,7 @@ public class JobSeekerCourseConfiguration : IEntityTypeConfiguration<JobSeekerCo
         b.Property(x => x.WhatLearned).HasMaxLength(2000);
         b.Property(x => x.CertificateOriginalFileName).HasMaxLength(260);
         b.Property(x => x.CertificateContentType).HasMaxLength(100);
+        b.Property(x => x.Grade).HasMaxLength(200);
 
         b.HasIndex(x => x.JobSeekerId);
     }
