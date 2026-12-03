@@ -200,11 +200,27 @@ public class CommercialAdService(IUnitOfWork uow, IFileStorage fileStorage, ICon
                 .ToList());
     }
 
+    /// <summary>Anonymous: only what ListPublicAsync would show — Published and not yet expired
+    /// (audit 🟡 2026-12-03; it used to serve any ad's image to anyone with the link).</summary>
     public async Task<CommercialAdImageFileDto?> GetImageFileAsync(Guid id, CancellationToken ct = default)
     {
-        var ad = await uow.Repository<CommercialAd>().FindAsync(a => a.Id == id, ct: ct);
-        if (ad is null) return null;
+        var now = DateTime.UtcNow;
+        var ad = await uow.Repository<CommercialAd>().FindAsync(
+            a => a.Id == id && a.Status == CommercialAdStatus.Published && a.ExpiresAt != null && a.ExpiresAt > now, ct: ct);
+        return ad is null ? null : await OpenImageAsync(ad, ct);
+    }
 
+    /// <summary>The advertiser's own ad, in any status.</summary>
+    public async Task<CommercialAdImageFileDto?> GetMyImageFileAsync(Guid userId, Guid id, CancellationToken ct = default)
+    {
+        var advertiser = await uow.Repository<Advertiser>().FindAsync(a => a.UserId == userId, ct: ct);
+        if (advertiser is null) return null;
+        var ad = await uow.Repository<CommercialAd>().FindAsync(a => a.Id == id && a.AdvertiserId == advertiser.Id, ct: ct);
+        return ad is null ? null : await OpenImageAsync(ad, ct);
+    }
+
+    internal static async Task<CommercialAdImageFileDto> OpenImageAsync(CommercialAd ad, IFileStorage fileStorage, CancellationToken ct)
+    {
         var content = await fileStorage.OpenReadAsync(ad.ImageStorageKey, ct);
         return new CommercialAdImageFileDto
         {
@@ -213,6 +229,8 @@ public class CommercialAdService(IUnitOfWork uow, IFileStorage fileStorage, ICon
             ContentType = ad.ImageContentType,
         };
     }
+
+    private Task<CommercialAdImageFileDto> OpenImageAsync(CommercialAd ad, CancellationToken ct) => OpenImageAsync(ad, fileStorage, ct);
 
     private async Task<(CommercialAd? Ad, string? Error)> LoadMineAsync(Guid userId, Guid id, CancellationToken ct)
     {

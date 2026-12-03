@@ -1,3 +1,4 @@
+using Tawzeef.Application.Common;
 using Tawzeef.Domain.Entities.Offices;
 
 namespace Tawzeef.Application.Features.Offices;
@@ -30,7 +31,7 @@ internal static class OfficeMapping
         Email = e.Email,
         PaymentContactPhone = e.PaymentContactPhone,
         Status = e.Status.ToString(),
-        LogoUrl = e.LogoStorageKey is null ? null : $"/api/offices/{e.Id}/logo",
+        LogoUrl = FileVersion.Url($"/api/offices/{e.Id}/logo", e.LogoStorageKey),
     };
 
     public static PublicOfficeDto ToPublicDto(this EmploymentOffice e) => new()
@@ -38,6 +39,6 @@ internal static class OfficeMapping
         Id = e.Id,
         Name = e.Name,
         City = e.City,
-        LogoUrl = e.LogoStorageKey is null ? null : $"/api/offices/{e.Id}/logo",
+        LogoUrl = FileVersion.Url($"/api/offices/{e.Id}/logo", e.LogoStorageKey),
     };
 }

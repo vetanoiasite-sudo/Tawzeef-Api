@@ -39,11 +39,14 @@ internal static class CommercialAdMapping
     public static CommercialAdDto ToDto(
         this CommercialAd ad, CommercialAdPayment? payment = null, string? officeName = null,
         string? advertiserDisplayName = null, CommercialAdPackage? package = null,
-        string? officePaymentContactPhone = null) => new()
+        string? officePaymentContactPhone = null, bool forOffice = false) => new()
     {
         Id = ad.Id,
         Title = ad.Title,
-        ImageUrl = $"/api/commercial-ads/{ad.Id}/image",
+        // Audit 🟡 (2026-12-03): the public image link served every ad, even unpublished/rejected
+        // ones, to anyone holding the link. Owner and office now get authenticated paths; the
+        // public one (ToPublicDto) serves Published, unexpired ads only.
+        ImageUrl = forOffice ? $"/api/office/commercial-ads/{ad.Id}/image" : $"/api/advertiser/commercial-ads/{ad.Id}/image",
         ClickThroughUrl = ad.ClickThroughUrl,
         Status = ad.Status.ToString(),
         SubmittedAt = ad.SubmittedAt,

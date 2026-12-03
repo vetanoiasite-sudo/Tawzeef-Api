@@ -61,6 +61,11 @@ public class PermissionChecker(AppDbContext context) : IPermissionChecker
             "notifications.viewown",
         ];
 
+    /// <summary>Confirmed 2026-12-03 (product owner, audit 🟡 option A): an Advertiser gets only
+    /// notifications from the shared set — no complaints or suggestions. A complaint is built on a
+    /// real job application relationship, which an advertiser never has, so every attempt failed.</summary>
+    private static readonly HashSet<string> AdvertiserSharedPermissions = ["notifications.viewown"];
+
     public async Task<bool> HasPermissionAsync(ICurrentUser user, string permissionCode, CancellationToken ct = default)
     {
         if (user.IsSuperAdmin) return true;
@@ -91,7 +96,7 @@ public class PermissionChecker(AppDbContext context) : IPermissionChecker
             return EmployerOwnPermissions.Contains(permissionCode) || SharedOwnPermissions.Contains(permissionCode);
 
         if (await context.Advertisers.AnyAsync(a => a.UserId == user.Id, ct))
-            return AdvertiserOwnPermissions.Contains(permissionCode) || SharedOwnPermissions.Contains(permissionCode);
+            return AdvertiserOwnPermissions.Contains(permissionCode) || AdvertiserSharedPermissions.Contains(permissionCode);
 
         return false;
     }

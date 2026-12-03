@@ -76,6 +76,9 @@ public class JobSeekerProfileDto
     /// GET /api/jobseekers/me/photo (or the office's GET /api/office/job-seekers/{id}/photo).</summary>
     public bool HasPhoto { get; set; }
 
+    /// <summary>Changes on every new upload — the frontend re-fetches the photo when it changes.</summary>
+    public string? PhotoVersion { get; set; }
+
     /// <summary>WORKFLOWS_AND_STATE_MACHINES.md §10.3 — count of complaints against this profile
     /// the office has confirmed Valid (RBAC_PERMISSIONS.md §0 item 5: only Valid ones count,
     /// cumulative, no time window). Office-review visibility only: always 0 on the self-service

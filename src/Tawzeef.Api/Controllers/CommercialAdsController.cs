@@ -21,6 +21,17 @@ public class CommercialAdsController(ICommercialAdService service, ICurrentUser 
     public async Task<IActionResult> GetById(Guid id, CancellationToken ct)
         => Respond(await service.GetMineByIdAsync(RequireUserId(), id, ct));
 
+    /// <summary>The advertiser's own ad image in any status — the public image link only serves
+    /// Published ads (audit 🟡 2026-12-03).</summary>
+    [HttpGet("{id:guid}/image")]
+    [RequiresPermission("commercialads.view")]
+    public async Task<IActionResult> GetImage(Guid id, CancellationToken ct)
+    {
+        var image = await service.GetMyImageFileAsync(RequireUserId(), id, ct);
+        if (image is null) return NotFound();
+        return File(image.Content, image.ContentType);
+    }
+
     /// <summary>What the create/edit-ad form's package picker shows — active packages for the
     /// office the advertiser is currently choosing.</summary>
     [HttpGet("packages")]

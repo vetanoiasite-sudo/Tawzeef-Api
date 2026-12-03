@@ -1,3 +1,4 @@
+using Tawzeef.Application.Common;
 using Tawzeef.Domain.Entities.Advertisers;
 using Tawzeef.Domain.Entities.Offices;
 
@@ -12,7 +13,7 @@ internal static class AdvertiserMapping
         RepresentativeName = a.RepresentativeName,
         CompanyPhone = a.CompanyPhone,
         CompanyEmail = a.CompanyEmail,
-        LogoUrl = a.LogoStorageKey is null ? null : $"/api/advertiser/{a.Id}/logo",
+        LogoUrl = FileVersion.Url($"/api/advertiser/{a.Id}/logo", a.LogoStorageKey),
     };
 
     public static AdvertiserOfficeStatusDto ToDto(this AdvertiserOfficeApplication a, EmploymentOffice? office = null) => new()

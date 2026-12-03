@@ -66,6 +66,17 @@ public class OfficeCommercialAdsReviewController(ICommercialAdReviewService serv
         return File(file.Content, string.IsNullOrWhiteSpace(file.ContentType) ? "application/octet-stream" : file.ContentType, file.FileName);
     }
 
+    /// <summary>This office's ad image in any status — the public image link only serves Published
+    /// ads (audit 🟡 2026-12-03).</summary>
+    [HttpGet("{id:guid}/image")]
+    [RequiresPermission("commercialads.review")]
+    public async Task<IActionResult> GetImage(Guid id, CancellationToken ct)
+    {
+        var image = await service.GetImageAsync(RequireOfficeId(), id, ct);
+        if (image is null) return NotFound();
+        return File(image.Content, image.ContentType);
+    }
+
     private Guid RequireUserId() => currentUser.Id ?? throw new UnauthorizedAccessException();
     private Guid RequireOfficeId() => currentUser.OfficeId ?? throw new UnauthorizedAccessException();
 }

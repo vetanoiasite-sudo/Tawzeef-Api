@@ -1,3 +1,4 @@
+using Tawzeef.Application.Common;
 using Tawzeef.Domain.Entities.JobSeekers;
 using Tawzeef.Domain.Entities.Offices;
 
@@ -46,6 +47,7 @@ internal static class JobSeekerProfileMapping
         University = p.University,
         GraduationYear = p.GraduationYear,
         HasPhoto = p.PhotoStorageKey != null,
+        PhotoVersion = FileVersion.Of(p.PhotoStorageKey),
         ValidComplaintCount = validComplaintCount,
         OfficeApplication = officeApplication?.ToDto(office),
         Documents = documents.Select(d => d.ToDto()).ToList(),

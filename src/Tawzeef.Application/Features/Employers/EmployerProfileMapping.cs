@@ -1,3 +1,4 @@
+using Tawzeef.Application.Common;
 using Tawzeef.Domain.Entities.Employers;
 using Tawzeef.Domain.Entities.Offices;
 
@@ -23,7 +24,7 @@ internal static class EmployerProfileMapping
         CompanyPhone = e.CompanyPhone,
         RepresentativeName = e.RepresentativeName,
         RepresentativeRole = e.RepresentativeRole,
-        LogoUrl = e.LogoStorageKey is null ? null : $"/api/employers/{e.Id}/logo",
+        LogoUrl = FileVersion.Url($"/api/employers/{e.Id}/logo", e.LogoStorageKey),
         ValidComplaintCount = validComplaintCount,
         OfficeApplication = officeApplication?.ToDto(office),
         Documents = documents.Select(d => d.ToDto()).ToList(),

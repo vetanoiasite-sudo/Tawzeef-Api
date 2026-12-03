@@ -229,7 +229,7 @@ public class JobSeekerProfileService(
         var profile = await uow.Repository<JobSeekerProfile>().FindAsync(p => p.UserId == userId, ct: ct);
         if (profile is null) return ServiceResult<List<JobSeekerOfficeStatusDto>>.NotFound("لا يوجد ملف باحث عن عمل لهذا المستخدم.");
 
-        var error = await AddOfficeApplicationsAsync(profile.Id, dto.OfficeIds, dto.AllOffices, ct);
+        var error = await AddOfficeApplicationsAsync(profile, dto.OfficeIds, dto.AllOffices, ct);
         if (error is not null) return ServiceResult<List<JobSeekerOfficeStatusDto>>.Invalid(error);
 
         await uow.SaveChangesAsync(ct);
@@ -305,8 +305,9 @@ public class JobSeekerProfileService(
     /// inlines the same shape instead of calling this, since the profile row isn't saved yet at
     /// that point). Silently skips any office already applied to — repeatable, not a one-time
     /// action like the old SelectOfficeAsync.</summary>
-    private async Task<string?> AddOfficeApplicationsAsync(Guid jobSeekerId, List<Guid> officeIds, bool allOffices, CancellationToken ct)
+    private async Task<string?> AddOfficeApplicationsAsync(JobSeekerProfile profile, List<Guid> officeIds, bool allOffices, CancellationToken ct)
     {
+        var jobSeekerId = profile.Id;
         var offices = allOffices
             ? await uow.Repository<EmploymentOffice>().ListAsync(o => o.Status == OfficeStatus.Active, ct: ct)
             : await uow.Repository<EmploymentOffice>().ListAsync(o => officeIds.Contains(o.Id) && o.Status == OfficeStatus.Active, ct: ct);
@@ -326,6 +327,15 @@ public class JobSeekerProfileService(
                 OfficeId = office.Id,
                 ReviewStatus = readyForReview ? JobSeekerReviewStatus.Submitted : JobSeekerReviewStatus.Draft,
             }, ct);
+
+            // Audit 🟡 (2026-12-03): an office added after the documents were complete went straight
+            // to Submitted, but nobody at that office was told — the same notice SubmitForReviewAsync
+            // sends, to the newly added office only.
+            if (readyForReview)
+                await notificationService.CreateForAllOfficeStaffAsync(
+                    office.Id, "JobSeeker.Submitted",
+                    $"باحث عن عمل جديد قدّم ملفه للمراجعة: \"{profile.FullName}\".",
+                    nameof(JobSeekerProfile), profile.Id, ct);
         }
         return null;
     }

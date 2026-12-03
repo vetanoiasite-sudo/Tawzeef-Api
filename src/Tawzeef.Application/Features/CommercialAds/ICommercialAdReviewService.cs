@@ -27,4 +27,6 @@ public interface ICommercialAdReviewService
     /// office's whole accounts ledger (CommercialAdPayment isn't part of that module —
     /// peppy-greeting-lighthouse.md's plan never asked for one).</summary>
     Task<ServiceResult<CommercialAdReceiptFileDto>> GetReceiptAsync(Guid officeId, Guid paymentId, CancellationToken ct = default);
+
+    Task<CommercialAdImageFileDto?> GetImageAsync(Guid officeId, Guid id, CancellationToken ct = default);
 }

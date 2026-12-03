@@ -127,7 +127,7 @@ public class PublicJobSearchService(IUnitOfWork uow) : IPublicJobSearchService
         var namesByEmployer = employers.ToDictionary(e => e.Id, e => e.DisplayName);
         var logoUrlsByEmployer = employers
             .Where(e => e.LogoStorageKey is not null)
-            .ToDictionary(e => e.Id, e => $"/api/employers/{e.Id}/logo");
+            .ToDictionary(e => e.Id, e => FileVersion.Url($"/api/employers/{e.Id}/logo", e.LogoStorageKey)!);
 
         var categoryIds = page.Items.Where(a => a.CategoryId.HasValue).Select(a => a.CategoryId!.Value).Distinct().ToList();
         var categoryNamesById = categoryIds.Count == 0
@@ -275,7 +275,7 @@ public class PublicJobSearchService(IUnitOfWork uow) : IPublicJobSearchService
             MatchedConditions = match?.Matched,
             TotalConditions = match?.Total,
             EmployerDisplayName = employer?.DisplayName ?? string.Empty,
-            EmployerLogoUrl = employer?.LogoStorageKey is null ? null : $"/api/employers/{employer.Id}/logo",
+            EmployerLogoUrl = employer is null ? null : FileVersion.Url($"/api/employers/{employer.Id}/logo", employer.LogoStorageKey),
             OfficeId = ad.OfficeId,
             OfficeName = office?.ArName ?? office?.Name ?? string.Empty,
             PublishedAt = ad.PublishedAt,

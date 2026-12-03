@@ -26,4 +26,5 @@ public interface ICommercialAdService
 
     /// <summary>Public, no auth. Null if the ad has no image on file, or doesn't exist.</summary>
     Task<CommercialAdImageFileDto?> GetImageFileAsync(Guid id, CancellationToken ct = default);
+    Task<CommercialAdImageFileDto?> GetMyImageFileAsync(Guid userId, Guid id, CancellationToken ct = default);
 }

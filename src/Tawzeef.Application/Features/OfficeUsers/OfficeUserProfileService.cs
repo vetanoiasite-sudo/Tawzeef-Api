@@ -98,6 +98,7 @@ public class OfficeUserProfileService(
             Role = user.IsSuperAdmin ? "SuperAdmin" : membership?.Role.ToString() ?? string.Empty,
             OfficeName = officeName,
             HasPhoto = user.PhotoStorageKey != null,
+            PhotoVersion = FileVersion.Of(user.PhotoStorageKey),
         };
     }
 }

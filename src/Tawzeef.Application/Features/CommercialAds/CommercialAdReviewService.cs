@@ -68,7 +68,7 @@ public class CommercialAdReviewService(
         var advertiser = await uow.Repository<Advertiser>().FindAsync(a => a.Id == ad.AdvertiserId, ct: ct);
         var payment = await uow.Repository<CommercialAdPayment>().FindAsync(p => p.CommercialAdId == ad.Id, ct: ct);
         var package = await LoadPackageAsync(ad.CommercialAdPackageId, ct);
-        return ServiceResult<CommercialAdDto>.Success(ad.ToDto(payment, advertiserDisplayName: advertiser?.DisplayName, package: package));
+        return ServiceResult<CommercialAdDto>.Success(ad.ToDto(payment, advertiserDisplayName: advertiser?.DisplayName, package: package, forOffice: true));
     }
 
     public async Task<ServiceResult<CommercialAdDto>> ApproveAsync(Guid officeId, Guid reviewerId, Guid id, CancellationToken ct = default)
@@ -98,7 +98,7 @@ public class CommercialAdReviewService(
 
         await uow.SaveChangesAsync(ct);
 
-        return ServiceResult<CommercialAdDto>.Success(ad.ToDto(package: await LoadPackageAsync(ad.CommercialAdPackageId, ct)));
+        return ServiceResult<CommercialAdDto>.Success(ad.ToDto(package: await LoadPackageAsync(ad.CommercialAdPackageId, ct), forOffice: true));
     }
 
     public async Task<ServiceResult<CommercialAdDto>> RejectAsync(Guid officeId, Guid reviewerId, Guid id, string reason, CancellationToken ct = default)
@@ -116,7 +116,7 @@ public class CommercialAdReviewService(
 
         await uow.SaveChangesAsync(ct);
 
-        return ServiceResult<CommercialAdDto>.Success(ad.ToDto(package: await LoadPackageAsync(ad.CommercialAdPackageId, ct)));
+        return ServiceResult<CommercialAdDto>.Success(ad.ToDto(package: await LoadPackageAsync(ad.CommercialAdPackageId, ct), forOffice: true));
     }
 
     public async Task<ServiceResult<CommercialAdDto>> PauseAsync(Guid officeId, Guid id, CancellationToken ct = default)
@@ -130,7 +130,7 @@ public class CommercialAdReviewService(
         uow.Repository<CommercialAd>().Update(ad);
         await uow.SaveChangesAsync(ct);
 
-        return ServiceResult<CommercialAdDto>.Success(ad.ToDto(package: await LoadPackageAsync(ad.CommercialAdPackageId, ct)));
+        return ServiceResult<CommercialAdDto>.Success(ad.ToDto(package: await LoadPackageAsync(ad.CommercialAdPackageId, ct), forOffice: true));
     }
 
     public async Task<ServiceResult<CommercialAdDto>> ResumeAsync(Guid officeId, Guid id, CancellationToken ct = default)
@@ -146,7 +146,7 @@ public class CommercialAdReviewService(
         uow.Repository<CommercialAd>().Update(ad);
         await uow.SaveChangesAsync(ct);
 
-        return ServiceResult<CommercialAdDto>.Success(ad.ToDto(package: await LoadPackageAsync(ad.CommercialAdPackageId, ct)));
+        return ServiceResult<CommercialAdDto>.Success(ad.ToDto(package: await LoadPackageAsync(ad.CommercialAdPackageId, ct), forOffice: true));
     }
 
     public async Task<ServiceResult<CommercialAdDto>> ConfirmPaymentAsync(
@@ -228,13 +228,21 @@ public class CommercialAdReviewService(
 
         await uow.SaveChangesAsync(ct);
 
-        return ServiceResult<CommercialAdDto>.Success(ad.ToDto(payment, package: package));
+        return ServiceResult<CommercialAdDto>.Success(ad.ToDto(payment, package: package, forOffice: true));
     }
 
     private Task<CommercialAdPackage?> LoadPackageAsync(Guid? packageId, CancellationToken ct) =>
         packageId.HasValue
             ? uow.Repository<CommercialAdPackage>().FindAsync(p => p.Id == packageId.Value, ct: ct)
             : Task.FromResult<CommercialAdPackage?>(null);
+
+    /// <summary>This office's ad image, in any status (audit 🟡 2026-12-03 — the public link now
+    /// serves Published ads only).</summary>
+    public async Task<CommercialAdImageFileDto?> GetImageAsync(Guid officeId, Guid id, CancellationToken ct = default)
+    {
+        var ad = await uow.Repository<CommercialAd>().FindAsync(a => a.Id == id && a.OfficeId == officeId, ct: ct);
+        return ad is null ? null : await CommercialAdService.OpenImageAsync(ad, fileStorage, ct);
+    }
 
     public async Task<ServiceResult<CommercialAdReceiptFileDto>> GetReceiptAsync(Guid officeId, Guid paymentId, CancellationToken ct = default)
     {

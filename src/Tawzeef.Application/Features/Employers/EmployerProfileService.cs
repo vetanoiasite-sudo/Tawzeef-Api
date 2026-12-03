@@ -180,7 +180,7 @@ public class EmployerProfileService(
         var employer = await uow.Repository<Employer>().FindAsync(e => e.UserId == userId, ct: ct);
         if (employer is null) return ServiceResult<List<EmployerOfficeStatusDto>>.NotFound("لا يوجد حساب صاحب عمل لهذا المستخدم.");
 
-        var error = await AddOfficeApplicationsAsync(employer.Id, dto.OfficeIds, dto.AllOffices, ct);
+        var error = await AddOfficeApplicationsAsync(employer, dto.OfficeIds, dto.AllOffices, ct);
         if (error is not null) return ServiceResult<List<EmployerOfficeStatusDto>>.Invalid(error);
 
         await uow.SaveChangesAsync(ct);
@@ -276,7 +276,7 @@ public class EmployerProfileService(
             DisplayName = employer.DisplayName,
             City = employer.City,
             BusinessActivity = employer.BusinessActivity,
-            LogoUrl = employer.LogoStorageKey is null ? null : $"/api/employers/{employer.Id}/logo",
+            LogoUrl = FileVersion.Url($"/api/employers/{employer.Id}/logo", employer.LogoStorageKey),
         });
     }
 
@@ -292,13 +292,14 @@ public class EmployerProfileService(
         Id = e.Id,
         DisplayName = e.DisplayName,
         City = e.City,
-        LogoUrl = e.LogoStorageKey is null ? null : $"/api/employers/{e.Id}/logo",
+        LogoUrl = FileVersion.Url($"/api/employers/{e.Id}/logo", e.LogoStorageKey),
     };
 
     /// <summary>Shared by SubmitToOfficesAsync — the employer's old one-time SelectOfficeAsync, now
     /// repeatable. Silently skips any office already applied to.</summary>
-    private async Task<string?> AddOfficeApplicationsAsync(Guid employerId, List<Guid> officeIds, bool allOffices, CancellationToken ct)
+    private async Task<string?> AddOfficeApplicationsAsync(Employer employer, List<Guid> officeIds, bool allOffices, CancellationToken ct)
     {
+        var employerId = employer.Id;
         var offices = allOffices
             ? await uow.Repository<EmploymentOffice>().ListAsync(o => o.Status == OfficeStatus.Active, ct: ct)
             : await uow.Repository<EmploymentOffice>().ListAsync(o => officeIds.Contains(o.Id) && o.Status == OfficeStatus.Active, ct: ct);
@@ -318,6 +319,13 @@ public class EmployerProfileService(
                 OfficeId = office.Id,
                 VerificationStatus = readyForReview ? EmployerVerificationStatus.Submitted : EmployerVerificationStatus.Draft,
             }, ct);
+
+            // Audit 🟡 (2026-12-03): same notice SubmitForReviewAsync sends, to the newly added office only.
+            if (readyForReview)
+                await notificationService.CreateForAllOfficeStaffAsync(
+                    office.Id, "Employer.Submitted",
+                    $"صاحب عمل جديد قدّم ملفه للمراجعة: \"{employer.DisplayName}\".",
+                    nameof(Employer), employer.Id, ct);
         }
         return null;
     }

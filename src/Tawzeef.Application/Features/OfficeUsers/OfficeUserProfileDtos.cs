@@ -14,6 +14,9 @@ public class OfficeUserProfileDto
     /// office's own logo); the frontend fetches it through the authenticated
     /// GET /api/office-users/me/photo, same convention as JobSeekerProfileDto.HasPhoto.</summary>
     public bool HasPhoto { get; set; }
+
+    /// <summary>Changes on every new upload — the frontend re-fetches the photo when it changes.</summary>
+    public string? PhotoVersion { get; set; }
 }
 
 public class UpdateOfficeUserProfileDto
