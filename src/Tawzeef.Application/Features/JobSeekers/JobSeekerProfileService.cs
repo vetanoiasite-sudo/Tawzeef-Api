@@ -39,6 +39,10 @@ public class JobSeekerProfileService(
         var profile = await uow.Repository<JobSeekerProfile>().FindAsync(p => p.UserId == userId, ct: ct);
         if (profile is null) return ServiceResult<JobSeekerProfileDto>.NotFound("لا يوجد ملف باحث عن عمل لهذا المستخدم.");
 
+        var rangeError = DateRangeRules.ValidateYear(dto.GraduationYear, "سنة التخرج")
+            ?? (dto.YearsOfExperience is > 40 ? "سنوات الخبرة لازم تكون من 0 لـ 40." : null);
+        if (rangeError is not null) return ServiceResult<JobSeekerProfileDto>.Invalid(rangeError);
+
         profile.Email = dto.Email?.Trim();
         profile.Address = dto.Address?.Trim();
         profile.Governorate = dto.Governorate?.Trim();
@@ -77,12 +81,14 @@ public class JobSeekerProfileService(
         profile.PostIntermediateDetail = dto.EducationLevel == Domain.Enums.EducationLevel.PostIntermediate
             ? dto.PostIntermediateDetail?.Trim()
             : null;
-        profile.FacultyName = (dto.EducationLevel == Domain.Enums.EducationLevel.Higher || dto.EducationLevel == Domain.Enums.EducationLevel.Postgraduate)
-            ? dto.FacultyName?.Trim()
-            : null;
-        profile.Specialization = dto.Specialization?.Trim();
-        profile.University = dto.University?.Trim();
-        profile.GraduationYear = dto.GraduationYear;
+        // Faculty/specialization/university/graduation year only exist for Higher/Postgraduate in
+        // both the registration wizard and the profile form — cleared otherwise so switching the
+        // level never leaves stale hidden values behind (confirmed 2026-12-03).
+        var isUniversityLevel = dto.EducationLevel is Domain.Enums.EducationLevel.Higher or Domain.Enums.EducationLevel.Postgraduate;
+        profile.FacultyName = isUniversityLevel ? dto.FacultyName?.Trim() : null;
+        profile.Specialization = isUniversityLevel ? dto.Specialization?.Trim() : null;
+        profile.University = isUniversityLevel ? dto.University?.Trim() : null;
+        profile.GraduationYear = isUniversityLevel ? dto.GraduationYear : null;
 
         // WORKFLOWS_AND_STATE_MACHINES.md §1: editing an Approved profile automatically reverts it
         // to UnderReview — not a client choice. Documents are shared across every office the job

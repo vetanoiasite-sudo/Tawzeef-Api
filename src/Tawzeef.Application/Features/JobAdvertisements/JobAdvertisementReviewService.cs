@@ -105,6 +105,8 @@ public class JobAdvertisementReviewService(
     {
         var ad = await uow.Repository<JobAdvertisement>().FindAsync(a => a.Id == id && a.OfficeId == officeId, ct: ct);
         if (ad is null) return ServiceResult<JobAdvertisementDto>.NotFound("الإعلان ده مش موجود.");
+        if (!IsOfficeEditable(ad.Status))
+            return ServiceResult<JobAdvertisementDto>.Conflict(OfficeEditBlockedMessage);
 
         var (requirements, requirementsError) = await JobAdvertisementRequirements.ValidateAsync(uow, dto, ct);
         if (requirementsError is not null) return ServiceResult<JobAdvertisementDto>.Invalid(requirementsError);
@@ -151,6 +153,8 @@ public class JobAdvertisementReviewService(
     {
         var ad = await uow.Repository<JobAdvertisement>().FindAsync(a => a.Id == id && a.OfficeId == officeId, ct: ct);
         if (ad is null) return ServiceResult<JobAdvertisementDto>.NotFound("الإعلان ده مش موجود.");
+        if (!IsOfficeEditable(ad.Status))
+            return ServiceResult<JobAdvertisementDto>.Conflict(OfficeEditBlockedMessage);
 
         var (category, requiredJobTitle, error) = await JobAdvertisementRequirements.ValidateCategoryAndTitleAsync(
             uow, dto.CategoryId, dto.RequiredJobTitle, ct);
@@ -164,6 +168,15 @@ public class JobAdvertisementReviewService(
 
         return ServiceResult<JobAdvertisementDto>.Success(await BuildDetailDtoAsync(ad, ct));
     }
+
+    /// <summary>Confirmed 2026-12-03: the office edits ads that are in its hands (submitted, under
+    /// review) or live (published/paused) — never the employer's own Draft/Rejected copy, nor a
+    /// Closed/Expired ad's history.</summary>
+    private static bool IsOfficeEditable(JobAdvertisementStatus status) => status is
+        JobAdvertisementStatus.SubmittedForReview or JobAdvertisementStatus.UnderReview
+        or JobAdvertisementStatus.Published or JobAdvertisementStatus.Paused;
+
+    private const string OfficeEditBlockedMessage = "الإعلان ده مينفعش يتعدّل من المكتب في حالته الحالية.";
 
     private async Task<string?> GetCategoryNameAsync(Guid? categoryId, CancellationToken ct)
     {
@@ -198,8 +211,14 @@ public class JobAdvertisementReviewService(
         ad.ApprovedBy = reviewerId;
         ad.ApprovedAt = DateTime.UtcNow;
         ad.RejectionReason = null;
-        ad.PublishedAt = DateTime.UtcNow;
-        ad.ExpiresAt = ad.PublishedAt.Value.AddDays(package.DurationDays);
+        // Confirmed 2026-12-03 (WORKFLOWS_AND_STATE_MACHINES.md §5): re-approving an edited live ad
+        // must NOT restart its clock — only the first publication sets PublishedAt/ExpiresAt.
+        // Resetting them here let an employer get unlimited free extensions by editing a typo.
+        if (ad.PublishedAt is null)
+        {
+            ad.PublishedAt = DateTime.UtcNow;
+            ad.ExpiresAt = ad.PublishedAt.Value.AddDays(ad.PackageDurationDays ?? package.DurationDays);
+        }
         uow.Repository<JobAdvertisement>().Update(ad);
 
         // Confirmed 2026-12-01: the approval message tells the employer who to pay, when the
@@ -255,7 +274,8 @@ public class JobAdvertisementReviewService(
         if (ad.CategoryId is null || ad.MatchNotificationsSentAt is not null) return;
 
         var candidates = await uow.Repository<JobSeekerOfficeApplication>().ListAsync(
-            a => a.OfficeId == ad.OfficeId && a.ReviewStatus == JobSeekerReviewStatus.Approved && a.EmployedAt == null, ct: ct);
+            a => a.OfficeId == ad.OfficeId && a.ReviewStatus == JobSeekerReviewStatus.Approved
+                && (a.EmployedAt == null || a.LeftJobAt != null), ct: ct); // not currently employed (EmploymentStatus)
 
         var jobSeekerIds = candidates.Select(a => a.JobSeekerId).Distinct().ToList();
         var profiles = jobSeekerIds.Count == 0
@@ -311,6 +331,8 @@ public class JobAdvertisementReviewService(
     {
         var ad = await uow.Repository<JobAdvertisement>().FindAsync(a => a.Id == id && a.OfficeId == officeId, ct: ct);
         if (ad is null) return ServiceResult<JobAdvertisementDto>.NotFound("الإعلان ده مش موجود.");
+        if (ad.Status == JobAdvertisementStatus.Paused && ad.ExpiresAt <= DateTime.UtcNow)
+            return ServiceResult<JobAdvertisementDto>.Conflict("مدة الإعلان خلصت وهو موقوف — صاحب العمل يقدر يجدده.");
         if (ad.Status != JobAdvertisementStatus.Paused)
             return ServiceResult<JobAdvertisementDto>.Conflict("الاستئناف بيكون بس للإعلان الموقوف.");
 
@@ -328,8 +350,11 @@ public class JobAdvertisementReviewService(
     {
         var ad = await uow.Repository<JobAdvertisement>().FindAsync(a => a.Id == id && a.OfficeId == officeId, ct: ct);
         if (ad is null) return ServiceResult<JobAdvertisementDto>.NotFound("الإعلان ده مش موجود.");
-        if (ad.Status != JobAdvertisementStatus.Published)
-            return ServiceResult<JobAdvertisementDto>.Conflict("تأكيد السداد بيكون بس للإعلان المنشور.");
+        // Confirmed 2026-12-03: approval publishes immediately and payment only unlocks applicant
+        // data, so an employer paying after the ad ended (Expired/Closed), while it's Paused, or while
+        // an edit is under review must still be recordable — otherwise applicants stayed locked forever.
+        if (ad.PublishedAt is null)
+            return ServiceResult<JobAdvertisementDto>.Conflict("تأكيد السداد بيكون بعد ما الإعلان يتنشر.");
 
         // Still a SELECT-then-INSERT race under concurrent requests on its own (confirmed
         // 2026-12-02) — AdvertisementPaymentConfiguration's unique index on JobAdvertisementId is
@@ -364,8 +389,9 @@ public class JobAdvertisementReviewService(
             OfficeId = officeId,
             EmployerId = ad.EmployerId,
             JobAdvertisementId = ad.Id,
-            Amount = package.Price,
-            Currency = package.Currency,
+            // The price this ad was created with — not the package's current one (2026-12-03).
+            Amount = ad.PackagePrice ?? package.Price,
+            Currency = ad.PackageCurrency ?? package.Currency,
             PaymentStatus = PaymentStatus.Paid,
             PaymentMethod = "Manual",
             PaidAt = DateTime.UtcNow,
@@ -376,6 +402,12 @@ public class JobAdvertisementReviewService(
         };
         await uow.Repository<AdvertisementPayment>().AddAsync(payment, ct);
 
+        // Confirmed 2026-12-03: the payment is committed FIRST. A request that loses the
+        // concurrent-confirm race fails right here on the unique index — its stored receipt file is
+        // deleted (no orphan) and it never reaches the notification below, which sends its email
+        // inline, so the employer no longer gets a "payment confirmed" email from the losing request.
+        await SavePaymentOrDiscardReceiptAsync(receiptStorageKey, ct);
+
         // Confirmed 2026-11-30: Status/PublishedAt/ExpiresAt/CvViewLimit are NOT touched here
         // anymore — they were already set at ApproveAsync (the ad has been live since approval).
         // This action only records the payment, which is what unlocks the employer's view of
@@ -385,6 +417,19 @@ public class JobAdvertisementReviewService(
         await uow.SaveChangesAsync(ct);
 
         return ServiceResult<JobAdvertisementDto>.Success(await BuildDetailDtoAsync(ad, ct));
+    }
+
+    private async Task SavePaymentOrDiscardReceiptAsync(string receiptStorageKey, CancellationToken ct)
+    {
+        try
+        {
+            await uow.SaveChangesAsync(ct);
+        }
+        catch
+        {
+            await fileStorage.DeleteAsync(receiptStorageKey, CancellationToken.None);
+            throw; // GlobalErrorHandlingMiddleware turns the unique-index violation into a 409
+        }
     }
 
     private Task<JobAdvertisementPackage?> LoadPackageAsync(Guid? packageId, CancellationToken ct) =>

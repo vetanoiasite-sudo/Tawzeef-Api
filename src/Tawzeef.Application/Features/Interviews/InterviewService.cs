@@ -25,9 +25,19 @@ public class InterviewService(IUnitOfWork uow, INotificationService notification
     {
         var (application, error) = await LoadOwnedByEmployerAsync(userId, applicationId, ct);
         if (error is not null) return ServiceResult<InterviewDto>.NotFound(error);
+        var contactError = await CheckDirectContactAllowedAsync(application!, ct);
+        if (contactError is not null) return ServiceResult<InterviewDto>.Conflict(contactError);
 
-        var existing = await uow.Repository<Interview>().AnyAsync(i => i.JobApplicationId == applicationId && i.IsActive, ct);
-        if (existing) return ServiceResult<InterviewDto>.Conflict("فيه مقابلة متحددة لطلب التقديم ده بالفعل.");
+        // Confirmed 2026-12-03 (WORKFLOWS §8: "Scheduled → Cancelled: rescheduled away"): a cancelled
+        // interview is retired so a new one can be booked — it used to block the application forever.
+        var existing = await uow.Repository<Interview>().FindAsync(i => i.JobApplicationId == applicationId && i.IsActive, ct: ct);
+        if (existing is not null && existing.Status != InterviewStatus.Cancelled)
+            return ServiceResult<InterviewDto>.Conflict("فيه مقابلة متحددة لطلب التقديم ده بالفعل.");
+        if (existing is not null)
+        {
+            existing.IsActive = false;
+            uow.Repository<Interview>().Update(existing);
+        }
 
         var interview = new Interview
         {
@@ -65,6 +75,8 @@ public class InterviewService(IUnitOfWork uow, INotificationService notification
     {
         var (application, error) = await LoadOwnedByEmployerAsync(userId, applicationId, ct);
         if (error is not null) return ServiceResult<InterviewDto>.NotFound(error);
+        var contactError = await CheckDirectContactAllowedAsync(application!, ct);
+        if (contactError is not null) return ServiceResult<InterviewDto>.Conflict(contactError);
 
         var interview = await uow.Repository<Interview>().FindAsync(i => i.JobApplicationId == application!.Id && i.IsActive, ct: ct);
         if (interview is null) return ServiceResult<InterviewDto>.NotFound("مفيش مقابلة متحددة لطلب التقديم ده.");
@@ -90,13 +102,30 @@ public class InterviewService(IUnitOfWork uow, INotificationService notification
             }
         }
 
-        if (dto.ScheduledAt.HasValue) interview.ScheduledAt = dto.ScheduledAt;
+        if (dto.ScheduledAt.HasValue && dto.ScheduledAt != interview.ScheduledAt)
+        {
+            interview.ScheduledAt = dto.ScheduledAt;
+            interview.ReminderSentAt = null; // the day-before reminder must fire for the NEW date
+        }
         if (dto.LocationOrMeetingDetails is not null) interview.LocationOrMeetingDetails = dto.LocationOrMeetingDetails.Trim();
 
         uow.Repository<Interview>().Update(interview);
         await uow.SaveChangesAsync(ct);
 
         return ServiceResult<InterviewDto>.Success(interview.ToDto());
+    }
+
+    /// <summary>Confirmed 2026-12-03 (RBAC_PERMISSIONS.md §0 item 9: the employer contacts the
+    /// applicant directly only once the ad's payment is confirmed). An interview is direct contact —
+    /// its free-text location/details went straight to the seeker by notification + email, so an
+    /// unpaid employer could put a phone number there and bypass the payment gate entirely. Also
+    /// refused for a withdrawn application.</summary>
+    private async Task<string?> CheckDirectContactAllowedAsync(JobApplication application, CancellationToken ct)
+    {
+        if (application.WithdrawnAt is not null) return "الباحث سحب طلب التقديم ده.";
+        var isPaid = await uow.Repository<AdvertisementPayment>().AnyAsync(
+            p => p.JobAdvertisementId == application.JobAdvertisementId && p.PaymentStatus == PaymentStatus.Paid, ct);
+        return isPaid ? null : "تحديد المقابلات بيتفتح بعد تأكيد سداد الإعلان من المكتب.";
     }
 
     public async Task<ServiceResult<InterviewDto>> GetAsync(Guid userId, Guid? officeId, Guid applicationId, CancellationToken ct = default)

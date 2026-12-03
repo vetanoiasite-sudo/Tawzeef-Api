@@ -307,6 +307,19 @@ namespace Tawzeef.Infrastructure.Migrations
                     b.Property<Guid>("OfficeId")
                         .HasColumnType("uniqueidentifier");
 
+                    b.Property<string>("PackageCurrency")
+                        .HasMaxLength(10)
+                        .HasColumnType("nvarchar(10)");
+
+                    b.Property<int?>("PackageDurationDays")
+                        .HasColumnType("int");
+
+                    b.Property<int?>("PackageLevel")
+                        .HasColumnType("int");
+
+                    b.Property<decimal?>("PackagePrice")
+                        .HasColumnType("decimal(18,2)");
+
                     b.Property<int?>("PlacementLevel")
                         .HasColumnType("int");
 
@@ -1224,6 +1237,16 @@ namespace Tawzeef.Infrastructure.Migrations
                     b.Property<Guid>("OfficeId")
                         .HasColumnType("uniqueidentifier");
 
+                    b.Property<string>("PackageCurrency")
+                        .HasMaxLength(10)
+                        .HasColumnType("nvarchar(10)");
+
+                    b.Property<int?>("PackageDurationDays")
+                        .HasColumnType("int");
+
+                    b.Property<decimal?>("PackagePrice")
+                        .HasColumnType("decimal(18,2)");
+
                     b.Property<DateTime?>("PendingApplicantsLastNotifiedAt")
                         .HasColumnType("datetime2");
 
@@ -1684,7 +1707,7 @@ namespace Tawzeef.Infrastructure.Migrations
                     b.Property<DateTime>("CreationDate")
                         .HasColumnType("datetime2");
 
-                    b.Property<DateOnly>("EndDate")
+                    b.Property<DateOnly?>("EndDate")
                         .HasColumnType("date");
 
                     b.Property<bool>("IsActive")
@@ -2026,8 +2049,8 @@ namespace Tawzeef.Infrastructure.Migrations
 
                     b.Property<string>("Message")
                         .IsRequired()
-                        .HasMaxLength(1000)
-                        .HasColumnType("nvarchar(1000)");
+                        .HasMaxLength(4000)
+                        .HasColumnType("nvarchar(4000)");
 
                     b.Property<Guid?>("OfficeId")
                         .HasColumnType("uniqueidentifier");
@@ -2050,6 +2073,56 @@ namespace Tawzeef.Infrastructure.Migrations
                     b.HasIndex("RecipientUserId", "ReadAt");
 
                     b.ToTable("Notifications", (string)null);
+                });
+
+            modelBuilder.Entity("Tawzeef.Domain.Entities.Offices.DocumentOfficeReview", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid?>("CreatedBy")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTime>("CreationDate")
+                        .HasColumnType("datetime2");
+
+                    b.Property<Guid>("DocumentId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("bit");
+
+                    b.Property<Guid?>("ModifiedBy")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTime?>("ModifiedDate")
+                        .HasColumnType("datetime2");
+
+                    b.Property<Guid>("OfficeId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("RejectionReason")
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
+                    b.Property<byte>("ReviewStatus")
+                        .HasColumnType("tinyint");
+
+                    b.Property<DateTime?>("ReviewedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<Guid?>("ReviewedBy")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("OfficeId");
+
+                    b.HasIndex("DocumentId", "OfficeId")
+                        .IsUnique();
+
+                    b.ToTable("DocumentOfficeReviews", (string)null);
                 });
 
             modelBuilder.Entity("Tawzeef.Domain.Entities.Offices.EmploymentOffice", b =>

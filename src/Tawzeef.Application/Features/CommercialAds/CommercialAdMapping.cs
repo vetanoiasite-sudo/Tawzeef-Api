@@ -32,7 +32,8 @@ internal static class CommercialAdMapping
         AdvertiserDisplayName = advertiserName,
         OfficeId = ad.OfficeId,
         OfficeName = officeName,
-        Package = package?.ToDto(),
+        // The package as this ad bought it (agreed price/level), not its current terms (2026-12-03).
+        Package = package?.AsAgreedFor(ad).ToDto(),
     };
 
     public static CommercialAdDto ToDto(
@@ -62,8 +63,11 @@ internal static class CommercialAdMapping
             PaymentMethod = payment.PaymentMethod,
             PaidAt = payment.PaidAt,
             ReceiptUrl = $"/api/office/commercial-ads/payments/{payment.Id}/receipt",
+            IsOldPrice = AgreedCommercialPackageTerms.IsOldPrice(payment.Amount, payment.Currency, package),
+            CurrentPackagePrice = AgreedCommercialPackageTerms.IsOldPrice(payment.Amount, payment.Currency, package) ? package!.Price : null,
         },
-        Package = package?.ToDto(),
+        // The package as this ad bought it (agreed price/level), not its current terms (2026-12-03).
+        Package = package?.AsAgreedFor(ad).ToDto(),
         PlacementLevel = ad.PlacementLevel,
         OfficePaymentContactPhone = officePaymentContactPhone,
     };

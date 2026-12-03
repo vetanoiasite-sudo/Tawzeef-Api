@@ -18,7 +18,8 @@ public class JobSeekerExperience : IEntity
     public string? Responsibilities { get; set; }
 
     public DateOnly StartDate { get; set; }
-    public DateOnly EndDate { get; set; }
+    /// <summary>Null = still working here (confirmed 2026-12-03).</summary>
+    public DateOnly? EndDate { get; set; }
 
     public Guid? CreatedBy { get; set; }
     public DateTime CreationDate { get; set; } = DateTime.UtcNow;

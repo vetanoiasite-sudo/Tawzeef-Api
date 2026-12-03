@@ -43,7 +43,10 @@ public class JobAdvertisementExpiryService(
 
             var now = DateTime.UtcNow;
             var dueAds = await uow.Repository<JobAdvertisement>().ListAsync(
-                a => a.Status == JobAdvertisementStatus.Published && a.ExpiresAt != null && a.ExpiresAt <= now, ct: ct);
+                // Paused ads too (2026-12-03, WORKFLOWS §5: pause doesn't stop the clock) — a paused ad
+                // past its end used to stay "Paused" forever: no renew, no close, no reminder.
+                a => (a.Status == JobAdvertisementStatus.Published || a.Status == JobAdvertisementStatus.Paused)
+                    && a.ExpiresAt != null && a.ExpiresAt <= now, ct: ct);
 
             if (dueAds.Count == 0) return;
 

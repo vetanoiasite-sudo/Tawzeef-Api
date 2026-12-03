@@ -9,6 +9,8 @@ public class CommercialAdConfiguration : IEntityTypeConfiguration<CommercialAd>
     public void Configure(EntityTypeBuilder<CommercialAd> b)
     {
         b.ToTable("CommercialAds");
+        b.Property(x => x.PackagePrice).HasColumnType("decimal(18,2)");
+        b.Property(x => x.PackageCurrency).HasMaxLength(10);
         b.HasKey(x => x.Id);
 
         b.Property(x => x.Title).IsRequired().HasMaxLength(200);

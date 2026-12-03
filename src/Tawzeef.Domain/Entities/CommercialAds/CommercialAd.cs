@@ -48,6 +48,14 @@ public class CommercialAd : IEntity
     /// edited or deactivated afterward. Null until paid/published.</summary>
     public int? PlacementLevel { get; set; }
 
+    /// <summary>Confirmed 2026-12-03 (product owner): the package terms as they were when the
+    /// advertiser picked the package (same rule as JobAdvertisement.PackagePrice) — payment, the
+    /// published duration and the placement level use these, never the package's live values.</summary>
+    public decimal? PackagePrice { get; set; }
+    public string? PackageCurrency { get; set; }
+    public int? PackageDurationDays { get; set; }
+    public int? PackageLevel { get; set; }
+
     public Guid? CreatedBy { get; set; }
     public DateTime CreationDate { get; set; } = DateTime.UtcNow;
     public Guid? ModifiedBy { get; set; }

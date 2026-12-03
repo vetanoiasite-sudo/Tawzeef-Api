@@ -3,6 +3,7 @@ using Tawzeef.Domain.Entities.Employers;
 using Tawzeef.Domain.Entities.JobAdvertisements;
 using Tawzeef.Domain.Entities.JobApplications;
 using Tawzeef.Domain.Entities.JobSeekers;
+using Tawzeef.Domain.Entities.Offices;
 using Tawzeef.Domain.Enums;
 using Tawzeef.Infrastructure.Persistence;
 using Tawzeef.Tests.TestHelpers;
@@ -80,6 +81,8 @@ public class CvQuotaTests
         await uow.Repository<JobSeekerProfile>().AddAsync(jobSeeker);
         await uow.Repository<JobApplication>().AddAsync(application);
         await uow.Repository<JobSeekerDocument>().AddAsync(cv);
+        // Per-office review (2026-12-03): the CV is approved by the ad's own office.
+        await uow.Repository<DocumentOfficeReview>().AddAsync(new DocumentOfficeReview { Id = Guid.NewGuid(), DocumentId = cv.Id, OfficeId = application.OfficeId, ReviewStatus = DocumentReviewStatus.Approved });
         await uow.Repository<AdvertisementPayment>().AddAsync(BuildPayment(officeId, employer.Id, ad.Id));
         await uow.SaveChangesAsync();
 
@@ -108,6 +111,8 @@ public class CvQuotaTests
         await uow.Repository<JobSeekerProfile>().AddAsync(jobSeeker);
         await uow.Repository<JobApplication>().AddAsync(application);
         await uow.Repository<JobSeekerDocument>().AddAsync(cv);
+        // Per-office review (2026-12-03): the CV is approved by the ad's own office.
+        await uow.Repository<DocumentOfficeReview>().AddAsync(new DocumentOfficeReview { Id = Guid.NewGuid(), DocumentId = cv.Id, OfficeId = application.OfficeId, ReviewStatus = DocumentReviewStatus.Approved });
         await uow.Repository<AdvertisementPayment>().AddAsync(BuildPayment(officeId, employer.Id, ad.Id));
         await uow.SaveChangesAsync();
 
@@ -133,6 +138,8 @@ public class CvQuotaTests
         await uow.Repository<JobSeekerProfile>().AddAsync(jobSeeker);
         await uow.Repository<JobApplication>().AddAsync(application);
         await uow.Repository<JobSeekerDocument>().AddAsync(cv);
+        // Per-office review (2026-12-03): the CV is approved by the ad's own office.
+        await uow.Repository<DocumentOfficeReview>().AddAsync(new DocumentOfficeReview { Id = Guid.NewGuid(), DocumentId = cv.Id, OfficeId = application.OfficeId, ReviewStatus = DocumentReviewStatus.Approved });
         await uow.Repository<AdvertisementPayment>().AddAsync(BuildPayment(officeId, employer.Id, ad.Id));
         await uow.SaveChangesAsync();
 
@@ -158,6 +165,9 @@ public class CvQuotaTests
         await uow.Repository<JobSeekerProfile>().AddAsync(jobSeeker);
         await uow.Repository<JobApplication>().AddAsync(application);
         await uow.Repository<JobSeekerDocument>().AddAsync(cv);
+        // Another office approved the shared CV, but the ad's own office hasn't — still hidden
+        // (per-office review, 2026-12-03).
+        await uow.Repository<DocumentOfficeReview>().AddAsync(new DocumentOfficeReview { Id = Guid.NewGuid(), DocumentId = cv.Id, OfficeId = Guid.NewGuid(), ReviewStatus = DocumentReviewStatus.Approved });
         await uow.Repository<AdvertisementPayment>().AddAsync(BuildPayment(officeId, employer.Id, ad.Id));
         await uow.SaveChangesAsync();
 
@@ -182,6 +192,8 @@ public class CvQuotaTests
         await uow.Repository<JobSeekerProfile>().AddAsync(jobSeeker);
         await uow.Repository<JobApplication>().AddAsync(application);
         await uow.Repository<JobSeekerDocument>().AddAsync(cv);
+        // Per-office review (2026-12-03): the CV is approved by the ad's own office.
+        await uow.Repository<DocumentOfficeReview>().AddAsync(new DocumentOfficeReview { Id = Guid.NewGuid(), DocumentId = cv.Id, OfficeId = application.OfficeId, ReviewStatus = DocumentReviewStatus.Approved });
         await uow.Repository<AdvertisementPayment>().AddAsync(BuildPayment(officeId, employer.Id, ad.Id));
         await uow.SaveChangesAsync();
 

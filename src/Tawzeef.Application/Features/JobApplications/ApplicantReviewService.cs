@@ -1,4 +1,5 @@
 using Tawzeef.Application.Common;
+using Tawzeef.Application.Features.JobSeekers;
 using Tawzeef.Application.Features.Notifications;
 using Tawzeef.Domain.Common;
 using Tawzeef.Domain.Contracts;
@@ -103,6 +104,9 @@ public class ApplicantReviewService(IUnitOfWork uow, IFileStorage fileStorage, I
     {
         var (application, _, error) = await LoadOwnedByEmployerAsync(userId, applicationId, ct);
         if (error is not null) return ServiceResult.NotFound(error);
+        // A withdrawn application is closed — changing its outcome emailed the seeker about a job
+        // they had already withdrawn from (2026-12-03).
+        if (application!.WithdrawnAt is not null) return ServiceResult.Conflict("الباحث سحب طلب التقديم ده.");
 
         var oldEmployerStatus = (byte)application!.EmployerFacingStatus;
         var oldSeekerStatus = (byte)application.JobSeekerFacingStatus;
@@ -174,9 +178,13 @@ public class ApplicantReviewService(IUnitOfWork uow, IFileStorage fileStorage, I
         // uploaded, an employer must never see one the office hasn't reviewed and approved yet
         // (same gate as every other document type, just checked here since Cv is the only one an
         // employer ever reads directly instead of through the office's own review screens).
-        var document = await uow.Repository<JobSeekerDocument>().FindAsync(
-            d => d.JobSeekerId == application.JobSeekerId && d.DocumentType == JobSeekerDocumentType.Cv
-                && d.IsActive && d.ReviewStatus == DocumentReviewStatus.Approved, ct: ct);
+        // Per-office review (2026-12-03): what counts is the decision of the office this ad belongs
+        // to — another office rejecting the same shared CV doesn't hide it here, and vice versa.
+        var cv = await uow.Repository<JobSeekerDocument>().FindAsync(
+            d => d.JobSeekerId == application.JobSeekerId && d.DocumentType == JobSeekerDocumentType.Cv && d.IsActive, ct: ct);
+        var approvedHere = cv is not null && (await OfficeDocumentReviews.ForOfficeAsync(uow, application.OfficeId, [cv.Id], ct))
+            .GetValueOrDefault(cv.Id)?.ReviewStatus == DocumentReviewStatus.Approved;
+        var document = approvedHere ? cv : null;
         if (document is null) return ServiceResult<CvFileDto>.NotFound("المتقدم ده معهوش سيرة ذاتية مرفوعة ومعتمدة.");
 
         if (!alreadyUnlocked)
@@ -219,6 +227,23 @@ public class ApplicantReviewService(IUnitOfWork uow, IFileStorage fileStorage, I
             CareerSummary = profile.CareerSummary,
             Education = profile.Education,
             YearsOfExperience = profile.YearsOfExperience,
+            CareerLevel = profile.CareerLevel?.ToString(),
+            DetailedCareerLevel = profile.DetailedCareerLevel?.ToString(),
+            HasComputerSkills = profile.HasComputerSkills,
+            ComputerSkillsDetail = profile.ComputerSkillsDetail,
+            EducationLevel = profile.EducationLevel?.ToString(),
+            BasicEducationStage = profile.BasicEducationStage?.ToString(),
+            IntermediateEducationTrack = profile.IntermediateEducationTrack?.ToString(),
+            PostIntermediateType = profile.PostIntermediateType?.ToString(),
+            PostIntermediateDetail = profile.PostIntermediateDetail,
+            FacultyName = profile.FacultyName,
+            Specialization = profile.Specialization,
+            University = profile.University,
+            GraduationYear = profile.GraduationYear,
+            Languages = (await uow.Repository<JobSeekerLanguage>().ListAsync(l => l.JobSeekerId == profile.Id && l.IsActive, ct: ct))
+                .OrderBy(l => l.CreationDate).Select(JobSeekerLanguageService.ToDto).ToList(),
+            Experiences = (await uow.Repository<JobSeekerExperience>().ListAsync(e => e.JobSeekerId == profile.Id && e.IsActive, ct: ct))
+                .OrderByDescending(e => e.StartDate).Select(JobSeekerExperienceService.ToDto).ToList(),
             HasPhoto = profile.PhotoStorageKey != null,
             EmployerFacingStatus = application.EmployerFacingStatus.ToString(),
             AppliedAt = application.AppliedAt,

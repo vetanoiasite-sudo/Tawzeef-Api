@@ -17,14 +17,35 @@ public class CreateComplaintDto
     [Required(ErrorMessage = "لازم تحدد المشكو منه.")]
     public Guid SubjectId { get; set; }
 
+    /// <summary>The office where the sender and the subject actually dealt with each other — one of
+    /// the options GET api/complaints/subjects returned. Optional for older clients: the first
+    /// shared office is used when omitted.</summary>
+    public Guid? OfficeId { get; set; }
+
     [Required(ErrorMessage = "نص الشكوى مطلوب."), MaxLength(2000, ErrorMessage = "نص الشكوى طويل أكتر من اللازم.")]
     public string ComplaintText { get; set; } = string.Empty;
+}
+
+/// <summary>Confirmed 2026-12-03 (product owner): the complainant picks the other party from people
+/// they actually dealt with — a job seeker sees the companies whose ads they applied to, an employer
+/// sees the applicants to their own ads — instead of typing an internal id.</summary>
+public class ComplaintSubjectOptionDto
+{
+    public string SubjectType { get; set; } = string.Empty;
+    public Guid SubjectId { get; set; }
+    public string SubjectName { get; set; } = string.Empty;
+    public Guid OfficeId { get; set; }
+    public string OfficeName { get; set; } = string.Empty;
+    /// <summary>The job titles that connect them — so the complainant recognizes the right one.</summary>
+    public List<string> JobTitles { get; set; } = [];
 }
 
 public class ComplaintDto
 {
     public Guid Id { get; set; }
     public string SenderType { get; set; } = string.Empty;
+    /// <summary>Who sent it (job seeker name / company name) — office review views only.</summary>
+    public string? SenderName { get; set; }
     public string SubjectType { get; set; } = string.Empty;
     public Guid SubjectId { get; set; }
     public string SubjectName { get; set; } = string.Empty;

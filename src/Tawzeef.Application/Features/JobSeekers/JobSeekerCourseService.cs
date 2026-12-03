@@ -36,6 +36,9 @@ public class JobSeekerCourseService(IUnitOfWork uow, IFileStorage fileStorage, I
         var profile = await uow.Repository<JobSeekerProfile>().FindAsync(p => p.UserId == userId, ct: ct);
         if (profile is null) return ServiceResult<JobSeekerCourseDto>.NotFound("لا يوجد ملف باحث عن عمل لهذا المستخدم.");
 
+        var dateError = ValidateDates(dto);
+        if (dateError is not null) return ServiceResult<JobSeekerCourseDto>.Invalid(dateError);
+
         var course = new JobSeekerCourse
         {
             Id = Guid.NewGuid(),
@@ -59,6 +62,9 @@ public class JobSeekerCourseService(IUnitOfWork uow, IFileStorage fileStorage, I
     {
         var course = await FindOwnCourseAsync(userId, id, ct);
         if (course is null) return ServiceResult<JobSeekerCourseDto>.NotFound("الكورس غير موجود.");
+
+        var dateError = ValidateDates(dto);
+        if (dateError is not null) return ServiceResult<JobSeekerCourseDto>.Invalid(dateError);
 
         course.Title = dto.Title.Trim();
         course.Institution = dto.Institution.Trim();
@@ -142,7 +148,13 @@ public class JobSeekerCourseService(IUnitOfWork uow, IFileStorage fileStorage, I
         return await uow.Repository<JobSeekerCourse>().FindAsync(c => c.Id == id && c.JobSeekerId == profile.Id && c.IsActive, ct: ct);
     }
 
-    private static JobSeekerCourseDto ToDto(JobSeekerCourse c) => new()
+    private static string? ValidateDates(CreateJobSeekerCourseDto dto) =>
+        DateRangeRules.ValidateYear(dto.AchievedYear, "سنة الحصول")
+        ?? (dto.Kind == Domain.Enums.JobSeekerCourseKind.Training
+            ? DateRangeRules.ValidateMonth(dto.AchievedMonth, dto.AchievedYear, "شهر الحصول")
+            : null);
+
+    internal static JobSeekerCourseDto ToDto(JobSeekerCourse c) => new()
     {
         Id = c.Id,
         Title = c.Title,

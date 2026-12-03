@@ -83,10 +83,22 @@ public static class JobMatchCalculator
         _ => null,
     };
 
-    private static double YearsOfExperience(JobSeekerProfile seeker, IReadOnlyCollection<JobSeekerExperience> experiences) =>
-        experiences.Count > 0
-            ? experiences.Sum(e => Math.Max(0, e.EndDate.DayNumber - e.StartDate.DayNumber)) / 365.25
-            : seeker.YearsOfExperience ?? 0;
+    /// <summary>Confirmed 2026-12-03: the badge ("مطابق X%") is shown only when the category
+    /// matches AND the ad specifies at least one condition besides the category — otherwise a
+    /// requirement-less legacy ad reads "100%" and another category's ad reads "0%", both
+    /// meaningless. Ranking still uses the percent either way.</summary>
+    public static bool IsDisplayable(JobAdvertisement ad, JobSeekerProfile seeker, JobMatchResult result) =>
+        result.Total > 1 && ad.CategoryId != null && ad.CategoryId == seeker.DesiredCategoryId;
+
+    /// <summary>A null EndDate means "still working here" (confirmed 2026-12-03) — counted up to
+    /// today.</summary>
+    private static double YearsOfExperience(JobSeekerProfile seeker, IReadOnlyCollection<JobSeekerExperience> experiences)
+    {
+        if (experiences.Count == 0) return seeker.YearsOfExperience ?? 0;
+
+        var today = DateOnly.FromDateTime(DateTime.UtcNow);
+        return experiences.Sum(e => Math.Max(0, (e.EndDate ?? today).DayNumber - e.StartDate.DayNumber)) / 365.25;
+    }
 
     private static bool ConscriptionApplies(JobSeekerProfile seeker) =>
         seeker.Gender == Gender.Male || (seeker.Gender == null && seeker.ConscriptionStatus != null);

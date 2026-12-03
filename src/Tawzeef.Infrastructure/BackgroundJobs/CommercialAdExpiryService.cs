@@ -36,7 +36,10 @@ public class CommercialAdExpiryService(
 
             var now = DateTime.UtcNow;
             var dueAds = await uow.Repository<CommercialAd>().ListAsync(
-                a => a.Status == CommercialAdStatus.Published && a.ExpiresAt != null && a.ExpiresAt <= now, ct: ct);
+                // Paused ads too (2026-12-03): pausing never extends the paid period, and a paused ad
+                // past its end used to stay "Paused" forever.
+                a => (a.Status == CommercialAdStatus.Published || a.Status == CommercialAdStatus.Paused)
+                    && a.ExpiresAt != null && a.ExpiresAt <= now, ct: ct);
 
             if (dueAds.Count == 0) return;
 

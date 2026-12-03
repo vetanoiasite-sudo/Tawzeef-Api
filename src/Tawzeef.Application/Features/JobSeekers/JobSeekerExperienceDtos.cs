@@ -13,8 +13,13 @@ public class CreateJobSeekerExperienceDto
     [MaxLength(2000, ErrorMessage = "المسؤوليات طويلة أكتر من اللازم.")]
     public string? Responsibilities { get; set; }
 
-    public DateOnly StartDate { get; set; }
-    public DateOnly EndDate { get; set; }
+    // Nullable + [Required] so a missing start date is rejected instead of binding to 0001-01-01
+    // (which inflated years of experience in JobMatchCalculator).
+    [Required(ErrorMessage = "تاريخ البداية مطلوب.")]
+    public DateOnly? StartDate { get; set; }
+
+    /// <summary>Null = still working here (confirmed 2026-12-03).</summary>
+    public DateOnly? EndDate { get; set; }
 }
 
 /// <summary>Full-replace PUT, same convention as every other profile-update DTO in this
@@ -28,5 +33,5 @@ public class JobSeekerExperienceDto
     public string JobTitle { get; set; } = string.Empty;
     public string? Responsibilities { get; set; }
     public DateOnly StartDate { get; set; }
-    public DateOnly EndDate { get; set; }
+    public DateOnly? EndDate { get; set; }
 }

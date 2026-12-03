@@ -21,6 +21,7 @@
     <ProjectReference Include="..\..\src\Tawzeef.Application\Tawzeef.Application.csproj" />
     <ProjectReference Include="..\..\src\Tawzeef.Domain\Tawzeef.Domain.csproj" />
     <ProjectReference Include="..\..\src\Tawzeef.Infrastructure\Tawzeef.Infrastructure.csproj" />
+    <ProjectReference Include="..\..\src\Tawzeef.Api\Tawzeef.Api.csproj" />
   </ItemGroup>
 
 </Project>

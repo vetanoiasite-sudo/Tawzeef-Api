@@ -119,8 +119,18 @@ public class CommercialAdService(IUnitOfWork uow, IFileStorage fileStorage, ICon
             ImageOriginalFileName = imageFileName,
             ImageContentType = imageContentType,
         }.ApplyFrom(dto);
+        ad.SnapshotPackage(package); // the price this ad keeps, whatever the office changes later
         await uow.Repository<CommercialAd>().AddAsync(ad, ct);
-        await uow.SaveChangesAsync(ct);
+        try
+        {
+            await uow.SaveChangesAsync(ct);
+        }
+        catch
+        {
+            // Never leave an orphaned creative on disk when the row didn't make it (2026-12-03).
+            await fileStorage.DeleteAsync(storageKey, CancellationToken.None);
+            throw;
+        }
 
         return ServiceResult<CommercialAdDto>.Success(ad.ToDto(package: package));
     }
@@ -138,7 +148,10 @@ public class CommercialAdService(IUnitOfWork uow, IFileStorage fileStorage, ICon
         if (package is null) return ServiceResult<CommercialAdDto>.NotFound("الباقة غير موجودة.");
         if (!package.IsActive) return ServiceResult<CommercialAdDto>.Invalid("هذه الباقة متوقفة ولا يمكن استخدامها حاليًا.");
 
+        var packageChanged = ad.CommercialAdPackageId != dto.CommercialAdPackageId;
         ad.ApplyFrom(dto);
+        // Switching package takes its CURRENT terms; the same package keeps the original ones.
+        if (packageChanged || ad.PackagePrice is null) ad.SnapshotPackage(package);
         if (ad.Status == CommercialAdStatus.Rejected)
         {
             ad.Status = CommercialAdStatus.Draft;

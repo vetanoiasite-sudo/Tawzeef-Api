@@ -38,7 +38,7 @@ public class JobAdvertisementPackagePaymentTests
     }
 
     [Fact]
-    public async Task ConfirmPaymentAsync_AdIsNotPublished_ReturnsConflict()
+    public async Task ConfirmPaymentAsync_AdNeverPublished_ReturnsConflict()
     {
         await using var context = InMemoryDbContextFactory.Create();
         var uow = new UnitOfWork(context);
@@ -50,6 +50,7 @@ public class JobAdvertisementPackagePaymentTests
         };
         var (employer, ad) = BuildPublishedAd(officeId, package.Id);
         ad.Status = JobAdvertisementStatus.UnderReview;
+        ad.PublishedAt = null; // still in its first review — nothing to pay for yet
 
         await uow.Repository<Employer>().AddAsync(employer);
         await uow.Repository<JobAdvertisementPackage>().AddAsync(package);
@@ -64,6 +65,39 @@ public class JobAdvertisementPackagePaymentTests
 
         Assert.False(result.IsSuccess);
         Assert.Equal(Application.Common.ResultError.Conflict, result.Error);
+    }
+
+    /// <summary>Confirmed 2026-12-03: payment only unlocks applicant data, so it must still be
+    /// recordable after the ad ended — it used to be refused for anything but Published.</summary>
+    [Theory]
+    [InlineData(JobAdvertisementStatus.Expired)]
+    [InlineData(JobAdvertisementStatus.Closed)]
+    [InlineData(JobAdvertisementStatus.Paused)]
+    public async Task ConfirmPaymentAsync_PreviouslyPublishedAd_IsAccepted(JobAdvertisementStatus status)
+    {
+        await using var context = InMemoryDbContextFactory.Create();
+        var uow = new UnitOfWork(context);
+        var officeId = Guid.NewGuid();
+        var package = new JobAdvertisementPackage
+        {
+            Id = Guid.NewGuid(), OfficeId = officeId, Name = "متقدمة", Level = 2,
+            Price = 200, Currency = "EGP", CvViewLimit = 30, DurationDays = 20,
+        };
+        var (employer, ad) = BuildPublishedAd(officeId, package.Id);
+        ad.Status = status;
+
+        await uow.Repository<Employer>().AddAsync(employer);
+        await uow.Repository<JobAdvertisementPackage>().AddAsync(package);
+        await uow.Repository<JobAdvertisement>().AddAsync(ad);
+        await uow.SaveChangesAsync();
+
+        var service = new JobAdvertisementReviewService(
+            uow, new FakeNotificationService(), new FakeFileStorage(), new ConfigurationBuilder().Build());
+
+        var result = await service.ConfirmPaymentAsync(
+            officeId, Guid.NewGuid(), ad.Id, new MemoryStream([1]), "r.pdf", "application/pdf", 1);
+
+        Assert.True(result.IsSuccess);
     }
 
     [Fact]

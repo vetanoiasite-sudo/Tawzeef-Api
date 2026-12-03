@@ -145,6 +145,7 @@ public class PublicJobSearchService(IUnitOfWork uow) : IPublicJobSearchService
             Items = page.Items.Select(a =>
             {
                 var match = matchesByAd.GetValueOrDefault(a.Id);
+                if (match is not null && !JobMatchCalculator.IsDisplayable(a, jobSeekerProfile!, match)) match = null;
                 return new JobListItemDto
                 {
                     Id = a.Id,
@@ -245,6 +246,7 @@ public class PublicJobSearchService(IUnitOfWork uow) : IPublicJobSearchService
 
                 var (seekerLanguages, seekerExperiences) = await LoadSeekerMatchDataAsync(profile.Id, ct);
                 match = JobMatchCalculator.Calculate(ad, adLanguages, profile, seekerLanguages, seekerExperiences);
+                if (!JobMatchCalculator.IsDisplayable(ad, profile, match)) match = null;
             }
         }
 

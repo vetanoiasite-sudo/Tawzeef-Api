@@ -92,6 +92,10 @@ public class JobAdvertisementReasonDto
 
 public class AdvertisementPaymentDto
 {
+    /// <summary>Paid at a price that's no longer the package's current one — shown as "سعر قديم"
+    /// (product owner, 2026-12-03), with the current price for comparison.</summary>
+    public bool IsOldPrice { get; set; }
+    public decimal? CurrentPackagePrice { get; set; }
     public Guid Id { get; set; }
     public string PaymentStatus { get; set; } = string.Empty;
     public decimal Amount { get; set; }

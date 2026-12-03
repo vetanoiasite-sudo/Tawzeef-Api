@@ -89,6 +89,18 @@ public class JobSeekerProfileDto
     public JobSeekerOfficeStatusDto? OfficeApplication { get; set; }
 
     public List<JobSeekerDocumentDto> Documents { get; set; } = [];
+
+    /// <summary>Populated only on the office's review detail (JobSeekerReviewService.GetByIdAsync)
+    /// so the reviewer sees the same languages/experiences the job seeker entered (confirmed
+    /// 2026-12-03). Null elsewhere — the job seeker reads their own via /me/languages and
+    /// /me/experiences.</summary>
+    public List<JobSeekerLanguageDto>? Languages { get; set; }
+    public List<JobSeekerExperienceDto>? Experiences { get; set; }
+    /// <summary>Office review detail only, like Languages/Experiences (added 2026-12-03).</summary>
+    public List<JobSeekerCourseDto>? Courses { get; set; }
+
+    /// <summary>Name of DesiredCategoryId's JobCategory — office review detail only.</summary>
+    public string? DesiredCategoryName { get; set; }
 }
 
 /// <summary>Only the "complete profile" fields (BUSINESS_REQUIREMENTS.md §5.1 Step 2–3) —

@@ -100,7 +100,7 @@ public class EmployerReviewService(IUnitOfWork uow, IFileStorage fileStorage, IN
         var office = await uow.Repository<EmploymentOffice>().FindAsync(o => o.Id == officeId, ct: ct);
         var documents = await uow.Repository<EmployerDocument>().ListAsync(d => d.EmployerId == employer!.Id && d.IsActive, ct: ct);
         var validComplaintCount = await CountValidComplaintsAsync(employer!.Id, ct);
-        return ServiceResult<EmployerProfileDto>.Success(employer.ToDto(documents, validComplaintCount, application, office));
+        return ServiceResult<EmployerProfileDto>.Success(employer.ToDto(await OfficeViewAsync(officeId, documents, ct), validComplaintCount, application, office));
     }
 
     public async Task<ServiceResult<EmployerProfileDto>> UpdateAsync(
@@ -125,7 +125,7 @@ public class EmployerReviewService(IUnitOfWork uow, IFileStorage fileStorage, IN
 
         var documents = await uow.Repository<EmployerDocument>().ListAsync(d => d.EmployerId == employer.Id && d.IsActive, ct: ct);
         var validComplaintCount = await CountValidComplaintsAsync(employer.Id, ct);
-        return ServiceResult<EmployerProfileDto>.Success(employer.ToDto(documents, validComplaintCount, application));
+        return ServiceResult<EmployerProfileDto>.Success(employer.ToDto(await OfficeViewAsync(officeId, documents, ct), validComplaintCount, application));
     }
 
     private async Task<int> CountValidComplaintsAsync(Guid employerId, CancellationToken ct) =>
@@ -143,10 +143,12 @@ public class EmployerReviewService(IUnitOfWork uow, IFileStorage fileStorage, IN
 
         // Re-review is allowed from any prior status (Pending, Approved, or Rejected) — an office
         // reviewer must be able to correct a mistaken decision, not just a Pending one.
-        document!.ReviewStatus = DocumentReviewStatus.Approved;
+        // Confirmed 2026-12-03 (product owner): each office reviews separately — this is THIS
+        // office's decision; the document's own columns become the owner-facing summary.
+        (document!.ReviewStatus, document.RejectionReason) = await OfficeDocumentReviews.RecordAsync(
+            uow, document.Id, officeId, DocumentReviewStatus.Approved, null, reviewerId, ct);
         document.ReviewedBy = reviewerId;
         document.ReviewedAt = DateTime.UtcNow;
-        document.RejectionReason = null;
         uow.Repository<EmployerDocument>().Update(document);
 
         var (employer, application, _) = await LoadReviewableEmployerWithApplicationAsync(officeId, employerId, ct);
@@ -166,8 +168,10 @@ public class EmployerReviewService(IUnitOfWork uow, IFileStorage fileStorage, IN
         if (employer is not null && application is not null && application.VerificationStatus == EmployerVerificationStatus.UnderReview)
         {
             var documents = await uow.Repository<EmployerDocument>().ListAsync(d => d.EmployerId == employer.Id && d.IsActive, ct: ct);
+            // THIS office's approvals only (the one just recorded isn't saved yet, hence the Id check).
+            var officeReviews = await OfficeDocumentReviews.ForOfficeAsync(uow, officeId, documents.Select(d => d.Id), ct);
             var approvedTypes = documents
-                .Where(d => d.ReviewStatus == DocumentReviewStatus.Approved)
+                .Where(d => d.Id == document.Id || OfficeDocumentReviews.StatusIn(officeReviews, d.Id) == DocumentReviewStatus.Approved)
                 .Select(d => d.DocumentType)
                 .ToHashSet();
             var allApproved = Enum.GetValues<EmployerDocumentType>().All(approvedTypes.Contains);
@@ -188,7 +192,8 @@ public class EmployerReviewService(IUnitOfWork uow, IFileStorage fileStorage, IN
 
         await uow.SaveChangesAsync(ct);
 
-        return ServiceResult<EmployerDocumentDto>.Success(document.ToDto());
+        return ServiceResult<EmployerDocumentDto>.Success(
+            AsSeenByOffice(document, DocumentReviewStatus.Approved, null).ToDto());
     }
 
     public async Task<ServiceResult<EmployerDocumentDto>> RejectDocumentAsync(
@@ -198,10 +203,11 @@ public class EmployerReviewService(IUnitOfWork uow, IFileStorage fileStorage, IN
         if (error is not null) return ServiceResult<EmployerDocumentDto>.NotFound(error);
 
         // Re-review allowed from any prior status — see ApproveDocumentAsync's comment above.
-        document!.ReviewStatus = DocumentReviewStatus.Rejected;
+        // This office's decision only — other offices' decisions on the same document stand (2026-12-03).
+        (document!.ReviewStatus, document.RejectionReason) = await OfficeDocumentReviews.RecordAsync(
+            uow, document.Id, officeId, DocumentReviewStatus.Rejected, reason.Trim(), reviewerId, ct);
         document.ReviewedBy = reviewerId;
         document.ReviewedAt = DateTime.UtcNow;
-        document.RejectionReason = reason.Trim();
         uow.Repository<EmployerDocument>().Update(document);
 
         var (employer, _, _) = await LoadReviewableEmployerWithApplicationAsync(officeId, employerId, ct);
@@ -209,13 +215,14 @@ public class EmployerReviewService(IUnitOfWork uow, IFileStorage fileStorage, IN
         {
             await notificationService.CreateAsync(
                 officeId, employer.UserId, "EmployerDocument.Rejected",
-                $"تم رفض مستند \"{DocumentTypeLabel(document.DocumentType)}\" — السبب: {document.RejectionReason}",
+                $"تم رفض مستند \"{DocumentTypeLabel(document.DocumentType)}\" — السبب: {reason.Trim()}",
                 nameof(EmployerDocument), document.Id, ct);
         }
 
         await uow.SaveChangesAsync(ct);
 
-        return ServiceResult<EmployerDocumentDto>.Success(document.ToDto());
+        return ServiceResult<EmployerDocumentDto>.Success(
+            AsSeenByOffice(document, DocumentReviewStatus.Rejected, reason.Trim()).ToDto());
     }
 
     public async Task<ServiceResult<EmployerProfileDto>> ApproveProfileAsync(
@@ -230,7 +237,10 @@ public class EmployerReviewService(IUnitOfWork uow, IFileStorage fileStorage, IN
 
         // WORKFLOWS_AND_STATE_MACHINES.md §3: can only reach Approved once every active document
         // is individually Approved.
-        var approvedTypes = documents.Where(d => d.ReviewStatus == DocumentReviewStatus.Approved).Select(d => d.DocumentType).ToHashSet();
+        var officeReviews = await OfficeDocumentReviews.ForOfficeAsync(uow, officeId, documents.Select(d => d.Id), ct);
+        var approvedTypes = documents
+            .Where(d => OfficeDocumentReviews.StatusIn(officeReviews, d.Id) == DocumentReviewStatus.Approved)
+            .Select(d => d.DocumentType).ToHashSet();
         var notReady = Enum.GetValues<EmployerDocumentType>().Where(t => !approvedTypes.Contains(t)).ToList();
         if (notReady.Count > 0)
             return ServiceResult<EmployerProfileDto>.Invalid(
@@ -249,7 +259,7 @@ public class EmployerReviewService(IUnitOfWork uow, IFileStorage fileStorage, IN
 
         await uow.SaveChangesAsync(ct);
 
-        return ServiceResult<EmployerProfileDto>.Success(employer.ToDto(documents, await CountValidComplaintsAsync(employer.Id, ct), application));
+        return ServiceResult<EmployerProfileDto>.Success(employer.ToDto(await OfficeViewAsync(officeId, documents, ct), await CountValidComplaintsAsync(employer.Id, ct), application));
     }
 
     public async Task<ServiceResult<EmployerProfileDto>> RejectProfileAsync(
@@ -272,7 +282,7 @@ public class EmployerReviewService(IUnitOfWork uow, IFileStorage fileStorage, IN
         await uow.SaveChangesAsync(ct);
 
         var documents = await uow.Repository<EmployerDocument>().ListAsync(d => d.EmployerId == employer.Id && d.IsActive, ct: ct);
-        return ServiceResult<EmployerProfileDto>.Success(employer.ToDto(documents, await CountValidComplaintsAsync(employer.Id, ct), application));
+        return ServiceResult<EmployerProfileDto>.Success(employer.ToDto(await OfficeViewAsync(officeId, documents, ct), await CountValidComplaintsAsync(employer.Id, ct), application));
     }
 
     public async Task<ServiceResult<EmployerProfileDto>> StopCooperationAsync(
@@ -309,7 +319,7 @@ public class EmployerReviewService(IUnitOfWork uow, IFileStorage fileStorage, IN
         await uow.SaveChangesAsync(ct);
 
         var documents = await uow.Repository<EmployerDocument>().ListAsync(d => d.EmployerId == employer.Id && d.IsActive, ct: ct);
-        return ServiceResult<EmployerProfileDto>.Success(employer.ToDto(documents, await CountValidComplaintsAsync(employer.Id, ct), application));
+        return ServiceResult<EmployerProfileDto>.Success(employer.ToDto(await OfficeViewAsync(officeId, documents, ct), await CountValidComplaintsAsync(employer.Id, ct), application));
     }
 
     public async Task<ServiceResult<EmployerProfileDto>> ResumeCooperationAsync(
@@ -345,12 +355,39 @@ public class EmployerReviewService(IUnitOfWork uow, IFileStorage fileStorage, IN
         await uow.SaveChangesAsync(ct);
 
         var documents = await uow.Repository<EmployerDocument>().ListAsync(d => d.EmployerId == employer.Id && d.IsActive, ct: ct);
-        return ServiceResult<EmployerProfileDto>.Success(employer.ToDto(documents, await CountValidComplaintsAsync(employer.Id, ct), application));
+        return ServiceResult<EmployerProfileDto>.Success(employer.ToDto(await OfficeViewAsync(officeId, documents, ct), await CountValidComplaintsAsync(employer.Id, ct), application));
     }
 
     /// <summary>The tenant-isolation boundary for this whole file (TenantIsolationTests.cs): an
     /// office only sees an employer it has its own EmployerOfficeApplication row for — the
     /// employer itself no longer carries a single OfficeId.</summary>
+    /// <summary>The documents as THIS office sees them — its own decision per document
+    /// (DocumentOfficeReview), not the owner-facing summary on the row. Detached copies, mapping only.</summary>
+    private async Task<List<EmployerDocument>> OfficeViewAsync(Guid officeId, IReadOnlyCollection<EmployerDocument> documents, CancellationToken ct)
+    {
+        var reviews = await OfficeDocumentReviews.ForOfficeAsync(uow, officeId, documents.Select(d => d.Id), ct);
+        return documents.Select(d =>
+        {
+            var r = reviews.GetValueOrDefault(d.Id);
+            return AsSeenByOffice(d, r?.ReviewStatus ?? DocumentReviewStatus.Pending, r?.RejectionReason);
+        }).ToList();
+    }
+
+    private static EmployerDocument AsSeenByOffice(EmployerDocument d, DocumentReviewStatus status, string? reason) => new()
+    {
+        Id = d.Id,
+        EmployerId = d.EmployerId,
+        DocumentType = d.DocumentType,
+        SecureFileReference = d.SecureFileReference,
+        OriginalFileName = d.OriginalFileName,
+        MimeType = d.MimeType,
+        FileSizeBytes = d.FileSizeBytes,
+        ReviewStatus = status,
+        RejectionReason = status == DocumentReviewStatus.Rejected ? reason : null,
+        UploadedAt = d.UploadedAt,
+        IsActive = d.IsActive,
+    };
+
     private async Task<(Employer? Employer, EmployerOfficeApplication? Application, string? Error)> LoadReviewableEmployerWithApplicationAsync(
         Guid officeId, Guid employerId, CancellationToken ct)
     {

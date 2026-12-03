@@ -1,5 +1,6 @@
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Tawzeef.Api.Authorization;
 using Tawzeef.Api.Common;
 using Tawzeef.Application.Features.PlatformSettings;
 using Tawzeef.Domain.Contracts;
@@ -14,7 +15,10 @@ namespace Tawzeef.Api.Controllers;
 [Route("api/[controller]")]
 public class PlatformSettingsController(IPlatformSettingsService service, ICurrentUser currentUser) : ApiControllerBase
 {
+    // Confirmed 2026-12-03 (product owner): platform-wide settings are SuperAdmin-only, per
+    // RBAC_PERMISSIONS.md — office admins used to be able to change them for every office.
     [HttpGet]
+    [SuperAdminOnly]
     public async Task<IActionResult> GetPlatformSettings(CancellationToken ct)
         => Respond(await service.ListAsync(ct));
 
@@ -26,6 +30,7 @@ public class PlatformSettingsController(IPlatformSettingsService service, ICurre
         => Respond(await service.GetSupportedCurrenciesAsync(ct));
 
     [HttpPut("{key}")]
+    [SuperAdminOnly]
     public async Task<IActionResult> UpdatePlatformSetting(string key, [FromBody] UpdatePlatformSettingDto dto, CancellationToken ct)
         => Respond(await service.UpdateAsync(key, RequireUserId(), dto, ct));
 

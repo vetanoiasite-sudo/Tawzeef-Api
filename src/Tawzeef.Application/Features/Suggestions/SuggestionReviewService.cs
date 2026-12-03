@@ -1,4 +1,5 @@
 using Tawzeef.Application.Common;
+using Tawzeef.Application.Features.Complaints;
 using Tawzeef.Application.Features.Notifications;
 using Tawzeef.Domain.Common;
 using Tawzeef.Domain.Contracts;
@@ -19,9 +20,11 @@ public class SuggestionReviewService(IUnitOfWork uow, INotificationService notif
             s => s.OfficeId == officeId && (!query.Status.HasValue || s.Status == query.Status.Value),
             orderBy: s => s.CreationDate, descending: true, ct: ct);
 
+        var senderNames = await SenderNameResolver.ResolveAsync(uow, page.Items.Select(s => s.SubmittedByUserId), ct);
+
         return ServiceResult<PagedResult<SuggestionDto>>.Success(new PagedResult<SuggestionDto>
         {
-            Items = page.Items.Select(s => s.ToDto()).ToList(),
+            Items = page.Items.Select(s => s.ToDto(senderNames.GetValueOrDefault(s.SubmittedByUserId))).ToList(),
             PageIndex = page.PageIndex,
             PageSize = page.PageSize,
             TotalCount = page.TotalCount,
@@ -42,7 +45,8 @@ public class SuggestionReviewService(IUnitOfWork uow, INotificationService notif
             await uow.SaveChangesAsync(ct);
         }
 
-        return ServiceResult<SuggestionDto>.Success(suggestion.ToDto());
+        return ServiceResult<SuggestionDto>.Success(suggestion.ToDto(
+            (await SenderNameResolver.ResolveAsync(uow, [suggestion.SubmittedByUserId], ct)).GetValueOrDefault(suggestion.SubmittedByUserId)));
     }
 
     public async Task<ServiceResult<SuggestionDto>> RespondAsync(Guid officeId, Guid id, string officeNotes, CancellationToken ct = default)
@@ -65,6 +69,7 @@ public class SuggestionReviewService(IUnitOfWork uow, INotificationService notif
 
         await uow.SaveChangesAsync(ct);
 
-        return ServiceResult<SuggestionDto>.Success(suggestion.ToDto());
+        return ServiceResult<SuggestionDto>.Success(suggestion.ToDto(
+            (await SenderNameResolver.ResolveAsync(uow, [suggestion.SubmittedByUserId], ct)).GetValueOrDefault(suggestion.SubmittedByUserId)));
     }
 }

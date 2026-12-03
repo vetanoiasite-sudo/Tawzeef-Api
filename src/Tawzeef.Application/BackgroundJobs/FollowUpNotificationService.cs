@@ -81,7 +81,7 @@ public class FollowUpNotificationService(
     {
         var now = DateTime.UtcNow;
         var due = await uow.Repository<JobSeekerOfficeApplication>().ListAsync(
-            a => a.ReviewStatus == JobSeekerReviewStatus.Approved && a.EmployedAt == null
+            a => a.ReviewStatus == JobSeekerReviewStatus.Approved && (a.EmployedAt == null || a.LeftJobAt != null)
                 && a.NextEmploymentCheckDueAt != null && a.NextEmploymentCheckDueAt <= now, ct: ct);
         if (due.Count == 0) return;
 
@@ -157,7 +157,9 @@ public class FollowUpNotificationService(
     {
         var now = DateTime.UtcNow;
         var due = await uow.Repository<HiringFollowUpReport>().ListAsync(
-            r => r.JobApplicationId != null && r.EmployerRespondedAt == null && r.DueAt <= now
+            // Status != Completed (2026-12-03): once the office closes the follow-up, stop asking the
+            // employer — there was no UI for them to answer, so this used to nag weekly forever.
+            r => r.JobApplicationId != null && r.EmployerRespondedAt == null && r.Status != FollowUpReportStatus.Completed && r.DueAt <= now
                 && (r.EmployerLastNotifiedAt == null || r.EmployerLastNotifiedAt <= now.Subtract(ReminderInterval)), ct: ct);
         if (due.Count == 0) return;
 
@@ -242,16 +244,22 @@ public class FollowUpNotificationService(
         var now = DateTime.UtcNow;
         var cutoff = now.AddDays(-1);
         var due = await uow.Repository<Interview>().ListAsync(
-            i => i.ScheduledAt != null && i.ScheduledAt <= cutoff
+            // Never ask "how did it go?" about a cancelled interview (2026-12-03).
+            i => i.ScheduledAt != null && i.ScheduledAt <= cutoff && i.Status != InterviewStatus.Cancelled
                 && i.JobSeekerFeedbackOutcome == InterviewSeekerFeedback.Pending
                 && (i.JobSeekerFeedbackLastNotifiedAt == null || i.JobSeekerFeedbackLastNotifiedAt <= now.Subtract(ReminderInterval)), ct: ct);
         if (due.Count == 0) return;
 
         var context = await ResolveInterviewContextAsync(uow, due, ct);
+        var dueApplicationIds = due.Select(i => i.JobApplicationId).Distinct().ToList();
+        var withdrawnApplicationIds = (await uow.Repository<JobApplication>().ListAsync(
+                a => dueApplicationIds.Contains(a.Id) && a.WithdrawnAt != null, ct: ct))
+            .Select(a => a.Id).ToHashSet();
 
         foreach (var interview in due)
         {
             if (!context.TryGetValue(interview.Id, out var c)) continue;
+            if (withdrawnApplicationIds.Contains(interview.JobApplicationId)) continue; // seeker withdrew
 
             await notificationService.CreateAsync(
                 interview.OfficeId, c.Profile.UserId, "Interview.SeekerFeedbackRequest",
@@ -312,6 +320,15 @@ public class FollowUpNotificationService(
         var candidateAds = await uow.Repository<JobAdvertisement>().ListAsync(
             a => a.Status == JobAdvertisementStatus.Published
                 && (a.PendingApplicantsLastNotifiedAt == null || a.PendingApplicantsLastNotifiedAt <= cutoff), ct: ct);
+        if (candidateAds.Count == 0) return;
+
+        // Only PAID ads (2026-12-03): before payment the employer can't see applicants' contact
+        // details, so "go contact your applicants" was a reminder they couldn't act on.
+        var candidateIds = candidateAds.Select(a => a.Id).ToList();
+        var paidAdIds = (await uow.Repository<AdvertisementPayment>().ListAsync(
+                p => candidateIds.Contains(p.JobAdvertisementId) && p.PaymentStatus == PaymentStatus.Paid, ct: ct))
+            .Select(p => p.JobAdvertisementId).ToHashSet();
+        candidateAds = candidateAds.Where(a => paidAdIds.Contains(a.Id)).ToList();
         if (candidateAds.Count == 0) return;
 
         var adIds = candidateAds.Select(a => a.Id).ToList();

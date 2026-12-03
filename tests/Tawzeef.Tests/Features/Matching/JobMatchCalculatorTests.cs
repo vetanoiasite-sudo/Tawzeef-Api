@@ -32,8 +32,38 @@ public class JobMatchCalculatorTests
     private static JobAdvertisementLanguageRequirement Requirement(LanguageCode code, LanguageProficiencyLevel minLevel) =>
         new() { Id = Guid.NewGuid(), LanguageCode = code, MinLevel = minLevel };
 
-    private static JobSeekerExperience Experience(DateOnly start, DateOnly end) =>
+    private static JobSeekerExperience Experience(DateOnly start, DateOnly? end) =>
         new() { Id = Guid.NewGuid(), CompanyName = "Co", JobTitle = "T", StartDate = start, EndDate = end };
+
+    [Fact]
+    public void YearsOfExperience_OngoingJob_CountsUpToToday()
+    {
+        var ad = Ad();
+        ad.RequiredMinYearsOfExperience = 3;
+        var today = DateOnly.FromDateTime(DateTime.UtcNow);
+
+        var ongoingFourYears = new[] { Experience(today.AddYears(-4), null) };
+        Assert.Equal(new JobMatchResult(2, 2, 100), Calc(ad, Seeker(), experiences: ongoingFourYears));
+
+        var ongoingOneYear = new[] { Experience(today.AddYears(-1), null) };
+        Assert.Equal(new JobMatchResult(1, 2, 50), Calc(ad, Seeker(), experiences: ongoingOneYear));
+    }
+
+    [Fact]
+    public void IsDisplayable_OnlyWhenCategoryMatchesAndAdHasAnotherCondition()
+    {
+        var categoryOnlyAd = Ad();
+        var seeker = Seeker();
+        Assert.False(JobMatchCalculator.IsDisplayable(categoryOnlyAd, seeker, Calc(categoryOnlyAd, seeker)));
+
+        var adWithCondition = Ad();
+        adWithCondition.RequiredComputerSkills = true;
+        Assert.True(JobMatchCalculator.IsDisplayable(adWithCondition, seeker, Calc(adWithCondition, seeker)));
+
+        var otherCategorySeeker = Seeker();
+        otherCategorySeeker.DesiredCategoryId = Guid.NewGuid();
+        Assert.False(JobMatchCalculator.IsDisplayable(adWithCondition, otherCategorySeeker, Calc(adWithCondition, otherCategorySeeker)));
+    }
 
     [Fact]
     public void CategoryOnly_Matching_Is100Percent()

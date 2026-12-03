@@ -17,6 +17,7 @@ public class Notification
     public string EventType { get; set; } = string.Empty;
     public string? RelatedType { get; set; }
     public Guid? RelatedId { get; set; }
+    public const int MessageMaxLength = 4000;
     public string Message { get; set; } = string.Empty;
 
     public DateTime? ReadAt { get; set; }

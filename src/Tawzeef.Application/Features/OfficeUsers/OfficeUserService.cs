@@ -48,8 +48,11 @@ public class OfficeUserService(
         if (await userManager.FindByEmailAsync(email) is not null)
             return ServiceResult.Conflict("البريد الإلكتروني ده متسجل بحساب تاني بالفعل.");
 
+        // Only an invite that can still be accepted blocks a new one (2026-12-03) — an expired one
+        // used to block that email forever, while the accept page told the invitee to ask for a new invite.
+        var now = DateTime.UtcNow;
         var hasPendingInvite = await uow.Repository<OfficeStaffInvite>().AnyAsync(
-            i => i.Email == email && i.AcceptedAt == null, ct);
+            i => i.Email == email && i.AcceptedAt == null && i.ExpiresAt > now, ct);
         if (hasPendingInvite) return ServiceResult.Conflict("فيه دعوة متبعتة للبريد الإلكتروني ده لسه مستنية الرد.");
 
         if (dto.Role.IsFullAccess() && dto.PermissionCodes.Count > 0)

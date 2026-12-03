@@ -47,7 +47,8 @@ internal static class JobAdvertisementMapping
         EmployerDisplayName = employerDisplayName,
         OfficeId = ad.OfficeId,
         OfficeName = officeName,
-        Package = package?.ToDto(),
+        // The package as this ad bought it (agreed price), not its current price (2026-12-03).
+        Package = package?.AsAgreedFor(ad).ToDto(),
     };
 
     public static JobAdvertisementDto ToDto(
@@ -88,12 +89,20 @@ internal static class JobAdvertisementMapping
         EmployerDisplayName = employerDisplayName,
         OfficeId = ad.OfficeId,
         OfficeName = officeName,
-        Payment = payment?.ToDto(),
-        Package = package?.ToDto(),
+        Payment = payment is null ? null : WithOldPriceFlag(payment.ToDto(), package),
+        // The package as this ad bought it (agreed price), not its current price (2026-12-03).
+        Package = package?.AsAgreedFor(ad).ToDto(),
         CvViewLimit = ad.CvViewLimit,
         CvViewsUsed = ad.CvViewsUsed,
         OfficePaymentContactPhone = officePaymentContactPhone,
     };
+
+    private static AdvertisementPaymentDto WithOldPriceFlag(AdvertisementPaymentDto dto, JobAdvertisementPackage? currentPackage)
+    {
+        dto.IsOldPrice = AgreedPackageTerms.IsOldPrice(dto.Amount, dto.Currency, currentPackage);
+        dto.CurrentPackagePrice = dto.IsOldPrice ? currentPackage!.Price : null;
+        return dto;
+    }
 
     public static AdvertisementPaymentDto ToDto(this AdvertisementPayment p) => new()
     {

@@ -3,6 +3,7 @@ using Tawzeef.Application.Features.Notifications;
 using Tawzeef.Domain.Common;
 using Tawzeef.Domain.Contracts;
 using Tawzeef.Domain.Entities.Complaints;
+using Tawzeef.Domain.Entities.JobAdvertisements;
 using Tawzeef.Domain.Entities.JobSeekers;
 using Tawzeef.Domain.Entities.Offices;
 using Tawzeef.Domain.Enums;
@@ -120,7 +121,18 @@ public class JobSeekerReviewService(IUnitOfWork uow, IFileStorage fileStorage, I
         var office = await uow.Repository<EmploymentOffice>().FindAsync(o => o.Id == officeId, ct: ct);
         var documents = await uow.Repository<JobSeekerDocument>().ListAsync(d => d.JobSeekerId == profile!.Id && d.IsActive, ct: ct);
         var validComplaintCount = await CountValidComplaintsAsync(profile!.Id, ct);
-        return ServiceResult<JobSeekerProfileDto>.Success(profile!.ToDto(documents, validComplaintCount, application, office));
+        var dto = profile!.ToDto(await OfficeViewAsync(officeId, documents, ct), validComplaintCount, application, office);
+
+        var languages = await uow.Repository<JobSeekerLanguage>().ListAsync(l => l.JobSeekerId == profile.Id && l.IsActive, ct: ct);
+        var experiences = await uow.Repository<JobSeekerExperience>().ListAsync(e => e.JobSeekerId == profile.Id && e.IsActive, ct: ct);
+        dto.Languages = languages.OrderBy(l => l.CreationDate).Select(JobSeekerLanguageService.ToDto).ToList();
+        dto.Experiences = experiences.OrderByDescending(e => e.StartDate).Select(JobSeekerExperienceService.ToDto).ToList();
+        var courses = await uow.Repository<JobSeekerCourse>().ListAsync(c => c.JobSeekerId == profile.Id && c.IsActive, ct: ct);
+        dto.Courses = courses.OrderByDescending(c => c.CreationDate).Select(JobSeekerCourseService.ToDto).ToList();
+        if (profile.DesiredCategoryId is { } categoryId)
+            dto.DesiredCategoryName = (await uow.Repository<JobCategory>().FindAsync(c => c.Id == categoryId, ct: ct))?.Name;
+
+        return ServiceResult<JobSeekerProfileDto>.Success(dto);
     }
 
     private async Task<int> CountValidComplaintsAsync(Guid jobSeekerProfileId, CancellationToken ct) =>
@@ -138,10 +150,12 @@ public class JobSeekerReviewService(IUnitOfWork uow, IFileStorage fileStorage, I
 
         // Re-review is allowed from any prior status (Pending, Approved, or Rejected) — an office
         // reviewer must be able to correct a mistaken decision, not just a Pending one.
-        document!.ReviewStatus = DocumentReviewStatus.Approved;
+        // Confirmed 2026-12-03 (product owner): each office reviews separately — this is THIS
+        // office's decision; the document's own columns become the owner-facing summary.
+        (document!.ReviewStatus, document.RejectionReason) = await OfficeDocumentReviews.RecordAsync(
+            uow, document.Id, officeId, DocumentReviewStatus.Approved, null, reviewerId, ct);
         document.ReviewedBy = reviewerId;
         document.ReviewedAt = DateTime.UtcNow;
-        document.RejectionReason = null;
         uow.Repository<JobSeekerDocument>().Update(document);
 
         var (profile, application, _) = await LoadReviewableProfileWithApplicationAsync(officeId, profileId, ct);
@@ -161,8 +175,10 @@ public class JobSeekerReviewService(IUnitOfWork uow, IFileStorage fileStorage, I
         if (profile is not null && application is not null && application.ReviewStatus == JobSeekerReviewStatus.UnderReview)
         {
             var documents = await uow.Repository<JobSeekerDocument>().ListAsync(d => d.JobSeekerId == profile.Id && d.IsActive, ct: ct);
+            // THIS office's approvals only (the one just recorded isn't saved yet, hence the Id check).
+            var officeReviews = await OfficeDocumentReviews.ForOfficeAsync(uow, officeId, documents.Select(d => d.Id), ct);
             var approvedTypes = documents
-                .Where(d => d.ReviewStatus == DocumentReviewStatus.Approved)
+                .Where(d => d.Id == document.Id || OfficeDocumentReviews.StatusIn(officeReviews, d.Id) == DocumentReviewStatus.Approved)
                 .Select(d => d.DocumentType)
                 .ToHashSet();
             var allApproved = JobSeekerRequiredDocuments.Types.All(approvedTypes.Contains);
@@ -184,7 +200,8 @@ public class JobSeekerReviewService(IUnitOfWork uow, IFileStorage fileStorage, I
 
         await uow.SaveChangesAsync(ct);
 
-        return ServiceResult<JobSeekerDocumentDto>.Success(document.ToDto());
+        return ServiceResult<JobSeekerDocumentDto>.Success(
+            AsSeenByOffice(document, DocumentReviewStatus.Approved, null).ToDto());
     }
 
     public async Task<ServiceResult<JobSeekerDocumentDto>> RejectDocumentAsync(
@@ -194,10 +211,11 @@ public class JobSeekerReviewService(IUnitOfWork uow, IFileStorage fileStorage, I
         if (error is not null) return ServiceResult<JobSeekerDocumentDto>.NotFound(error);
 
         // Re-review allowed from any prior status — see ApproveDocumentAsync's comment above.
-        document!.ReviewStatus = DocumentReviewStatus.Rejected;
+        // This office's decision only — other offices' decisions on the same document stand (2026-12-03).
+        (document!.ReviewStatus, document.RejectionReason) = await OfficeDocumentReviews.RecordAsync(
+            uow, document.Id, officeId, DocumentReviewStatus.Rejected, reason.Trim(), reviewerId, ct);
         document.ReviewedBy = reviewerId;
         document.ReviewedAt = DateTime.UtcNow;
-        document.RejectionReason = reason.Trim();
         uow.Repository<JobSeekerDocument>().Update(document);
 
         var (profile, _, _) = await LoadReviewableProfileWithApplicationAsync(officeId, profileId, ct);
@@ -205,13 +223,14 @@ public class JobSeekerReviewService(IUnitOfWork uow, IFileStorage fileStorage, I
         {
             await notificationService.CreateAsync(
                 officeId, profile.UserId, "JobSeekerDocument.Rejected",
-                $"تم رفض مستند \"{DocumentTypeLabel(document.DocumentType)}\" — السبب: {document.RejectionReason}",
+                $"تم رفض مستند \"{DocumentTypeLabel(document.DocumentType)}\" — السبب: {reason.Trim()}",
                 nameof(JobSeekerDocument), document.Id, ct);
         }
 
         await uow.SaveChangesAsync(ct);
 
-        return ServiceResult<JobSeekerDocumentDto>.Success(document.ToDto());
+        return ServiceResult<JobSeekerDocumentDto>.Success(
+            AsSeenByOffice(document, DocumentReviewStatus.Rejected, reason.Trim()).ToDto());
     }
 
     public async Task<ServiceResult<JobSeekerProfileDto>> ApproveProfileAsync(
@@ -226,7 +245,10 @@ public class JobSeekerReviewService(IUnitOfWork uow, IFileStorage fileStorage, I
 
         // WORKFLOWS_AND_STATE_MACHINES.md §1: can only reach Approved once every active document
         // is individually Approved.
-        var approvedTypes = documents.Where(d => d.ReviewStatus == DocumentReviewStatus.Approved).Select(d => d.DocumentType).ToHashSet();
+        var officeReviews = await OfficeDocumentReviews.ForOfficeAsync(uow, officeId, documents.Select(d => d.Id), ct);
+        var approvedTypes = documents
+            .Where(d => OfficeDocumentReviews.StatusIn(officeReviews, d.Id) == DocumentReviewStatus.Approved)
+            .Select(d => d.DocumentType).ToHashSet();
         var notReady = JobSeekerRequiredDocuments.Types.Where(t => !approvedTypes.Contains(t)).ToList();
         if (notReady.Count > 0)
             return ServiceResult<JobSeekerProfileDto>.Invalid(
@@ -246,7 +268,7 @@ public class JobSeekerReviewService(IUnitOfWork uow, IFileStorage fileStorage, I
 
         await uow.SaveChangesAsync(ct);
 
-        return ServiceResult<JobSeekerProfileDto>.Success(profile.ToDto(documents, await CountValidComplaintsAsync(profile.Id, ct), application));
+        return ServiceResult<JobSeekerProfileDto>.Success(profile.ToDto(await OfficeViewAsync(officeId, documents, ct), await CountValidComplaintsAsync(profile.Id, ct), application));
     }
 
     public async Task<ServiceResult<JobSeekerProfileDto>> RejectProfileAsync(
@@ -269,7 +291,7 @@ public class JobSeekerReviewService(IUnitOfWork uow, IFileStorage fileStorage, I
         await uow.SaveChangesAsync(ct);
 
         var documents = await uow.Repository<JobSeekerDocument>().ListAsync(d => d.JobSeekerId == profile.Id && d.IsActive, ct: ct);
-        return ServiceResult<JobSeekerProfileDto>.Success(profile.ToDto(documents, await CountValidComplaintsAsync(profile.Id, ct), application));
+        return ServiceResult<JobSeekerProfileDto>.Success(profile.ToDto(await OfficeViewAsync(officeId, documents, ct), await CountValidComplaintsAsync(profile.Id, ct), application));
     }
 
     public async Task<ServiceResult<JobSeekerProfileDto>> SuspendAsync(
@@ -306,7 +328,7 @@ public class JobSeekerReviewService(IUnitOfWork uow, IFileStorage fileStorage, I
         await uow.SaveChangesAsync(ct);
 
         var documents = await uow.Repository<JobSeekerDocument>().ListAsync(d => d.JobSeekerId == profile.Id && d.IsActive, ct: ct);
-        return ServiceResult<JobSeekerProfileDto>.Success(profile.ToDto(documents, await CountValidComplaintsAsync(profile.Id, ct), application));
+        return ServiceResult<JobSeekerProfileDto>.Success(profile.ToDto(await OfficeViewAsync(officeId, documents, ct), await CountValidComplaintsAsync(profile.Id, ct), application));
     }
 
     public async Task<ServiceResult<JobSeekerProfileDto>> ReinstateAsync(
@@ -342,7 +364,7 @@ public class JobSeekerReviewService(IUnitOfWork uow, IFileStorage fileStorage, I
         await uow.SaveChangesAsync(ct);
 
         var documents = await uow.Repository<JobSeekerDocument>().ListAsync(d => d.JobSeekerId == profile.Id && d.IsActive, ct: ct);
-        return ServiceResult<JobSeekerProfileDto>.Success(profile.ToDto(documents, await CountValidComplaintsAsync(profile.Id, ct), application));
+        return ServiceResult<JobSeekerProfileDto>.Success(profile.ToDto(await OfficeViewAsync(officeId, documents, ct), await CountValidComplaintsAsync(profile.Id, ct), application));
     }
 
     public async Task<ServiceResult<PagedResult<EmployedJobSeekerListItemDto>>> ListEmployedAsync(
@@ -387,6 +409,33 @@ public class JobSeekerReviewService(IUnitOfWork uow, IFileStorage fileStorage, I
             TotalCount = ordered.Count,
         });
     }
+
+    /// <summary>The documents as THIS office sees them — its own decision per document
+    /// (DocumentOfficeReview), not the owner-facing summary on the row. Detached copies, mapping only.</summary>
+    private async Task<List<JobSeekerDocument>> OfficeViewAsync(Guid officeId, IReadOnlyCollection<JobSeekerDocument> documents, CancellationToken ct)
+    {
+        var reviews = await OfficeDocumentReviews.ForOfficeAsync(uow, officeId, documents.Select(d => d.Id), ct);
+        return documents.Select(d =>
+        {
+            var r = reviews.GetValueOrDefault(d.Id);
+            return AsSeenByOffice(d, r?.ReviewStatus ?? DocumentReviewStatus.Pending, r?.RejectionReason);
+        }).ToList();
+    }
+
+    private static JobSeekerDocument AsSeenByOffice(JobSeekerDocument d, DocumentReviewStatus status, string? reason) => new()
+    {
+        Id = d.Id,
+        JobSeekerId = d.JobSeekerId,
+        DocumentType = d.DocumentType,
+        SecureFileReference = d.SecureFileReference,
+        OriginalFileName = d.OriginalFileName,
+        MimeType = d.MimeType,
+        FileSizeBytes = d.FileSizeBytes,
+        ReviewStatus = status,
+        RejectionReason = status == DocumentReviewStatus.Rejected ? reason : null,
+        UploadedAt = d.UploadedAt,
+        IsActive = d.IsActive,
+    };
 
     private async Task<(JobSeekerProfile? Profile, string? Error)> LoadReviewableProfileAsync(Guid officeId, Guid profileId, CancellationToken ct)
     {

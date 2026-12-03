@@ -20,7 +20,7 @@ public class JobSeekerFollowUpService(IUnitOfWork uow, INotificationService noti
             a => a.Id == officeApplicationId && a.JobSeekerId == profile.Id, ct: ct);
         if (application is null) return ServiceResult.NotFound("طلب التقديم للمكتب ده مش موجود.");
 
-        if (application.EmployedAt is not null)
+        if (EmploymentStatus.IsCurrentlyEmployed(application))
             return ServiceResult.Conflict("متسجل بالفعل إنه موظف.");
 
         if (!dto.FoundJob)
@@ -33,9 +33,7 @@ public class JobSeekerFollowUpService(IUnitOfWork uow, INotificationService noti
         }
 
         var now = DateTime.UtcNow;
-        application.EmployedAt = now;
-        application.NextEmploymentCheckDueAt = null;
-        uow.Repository<JobSeekerOfficeApplication>().Update(application);
+        await EmploymentStatus.MarkEmployedAsync(uow, profile.Id, now, ct);
 
         var report = new HiringFollowUpReport
         {
@@ -78,10 +76,7 @@ public class JobSeekerFollowUpService(IUnitOfWork uow, INotificationService noti
 
         if (!dto.StillEmployed && officeApplication is not null)
         {
-            officeApplication.LeftJobAt = DateTime.UtcNow;
-            officeApplication.LeftJobNotes = dto.Notes?.Trim();
-            officeApplication.NextEmploymentCheckDueAt = DateTime.UtcNow.AddMonths(1);
-            uow.Repository<JobSeekerOfficeApplication>().Update(officeApplication);
+            await EmploymentStatus.MarkLeftJobAsync(uow, profile.Id, DateTime.UtcNow, dto.Notes?.Trim(), ct);
 
             await notificationService.CreateForOfficeAdminsAsync(
                 officeApplication.OfficeId, "JobSeekerEmployment.LeftJob",

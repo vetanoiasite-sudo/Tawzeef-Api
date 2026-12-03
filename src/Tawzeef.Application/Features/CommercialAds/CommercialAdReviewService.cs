@@ -137,6 +137,8 @@ public class CommercialAdReviewService(
     {
         var ad = await uow.Repository<CommercialAd>().FindAsync(a => a.Id == id && a.OfficeId == officeId, ct: ct);
         if (ad is null) return ServiceResult<CommercialAdDto>.NotFound("الإعلان ده مش موجود.");
+        if (ad.Status == CommercialAdStatus.Paused && ad.ExpiresAt <= DateTime.UtcNow)
+            return ServiceResult<CommercialAdDto>.Conflict("مدة الإعلان خلصت وهو موقوف.");
         if (ad.Status != CommercialAdStatus.Paused)
             return ServiceResult<CommercialAdDto>.Conflict("الاستئناف بيكون بس للإعلان الموقوف.");
 
@@ -190,8 +192,9 @@ public class CommercialAdReviewService(
             OfficeId = officeId,
             AdvertiserId = ad.AdvertiserId,
             CommercialAdId = ad.Id,
-            Amount = package.Price,
-            Currency = package.Currency,
+            // The terms this ad was created with — not the package's current ones (2026-12-03).
+            Amount = ad.PackagePrice ?? package.Price,
+            Currency = ad.PackageCurrency ?? package.Currency,
             PaymentStatus = PaymentStatus.Paid,
             PaymentMethod = "Manual",
             PaidAt = DateTime.UtcNow,
@@ -204,9 +207,22 @@ public class CommercialAdReviewService(
 
         ad.Status = CommercialAdStatus.Published;
         ad.PublishedAt = DateTime.UtcNow;
-        ad.ExpiresAt = ad.PublishedAt.Value.AddDays(package.DurationDays);
-        ad.PlacementLevel = package.Level;
+        ad.ExpiresAt = ad.PublishedAt.Value.AddDays(ad.PackageDurationDays ?? package.DurationDays);
+        ad.PlacementLevel = ad.PackageLevel ?? package.Level;
         uow.Repository<CommercialAd>().Update(ad);
+
+        // Confirmed 2026-12-03: commit the payment + publish FIRST — the losing request of a
+        // concurrent confirm fails here on the unique index, its receipt file is deleted, and it
+        // never sends the advertiser the (inline-email) "published" notification below.
+        try
+        {
+            await uow.SaveChangesAsync(ct);
+        }
+        catch
+        {
+            await fileStorage.DeleteAsync(receiptStorageKey, CancellationToken.None);
+            throw; // GlobalErrorHandlingMiddleware turns the unique-index violation into a 409
+        }
 
         await NotifyAdvertiserAsync(ad, "CommercialAd.Published", $"تم نشر إعلانك التجاري \"{ad.Title}\" بنجاح.", ct);
 

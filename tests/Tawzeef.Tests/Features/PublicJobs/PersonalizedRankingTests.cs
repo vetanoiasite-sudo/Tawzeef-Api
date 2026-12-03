@@ -49,9 +49,11 @@ public class PersonalizedRankingTests
         Assert.True(result.IsSuccess);
         Assert.Equal(2, result.Data!.Items.Count);
         Assert.Equal(olderMatchingAd.Id, result.Data.Items[0].Id);
-        Assert.Equal(50, result.Data.Items[0].MatchPercent); // category unmatched, title matched
+        // Ranked by percent (50% vs 0%), but the badge is hidden — the category doesn't match
+        // (JobMatchCalculator.IsDisplayable, confirmed 2026-12-03).
+        Assert.Null(result.Data.Items[0].MatchPercent);
         Assert.Equal(newerNonMatchingAd.Id, result.Data.Items[1].Id);
-        Assert.Equal(0, result.Data.Items[1].MatchPercent);
+        Assert.Null(result.Data.Items[1].MatchPercent);
     }
 
     [Fact]
@@ -90,10 +92,11 @@ public class PersonalizedRankingTests
 
         Assert.True(result.IsSuccess);
         Assert.Equal(olderCategoryMatchAd.Id, result.Data!.Items[0].Id);
-        Assert.Equal(100, result.Data.Items[0].MatchPercent);
-        Assert.Equal(1, result.Data.Items[0].MatchedConditions);
-        Assert.Equal(1, result.Data.Items[0].TotalConditions);
+        // Category-only ad: ranked first, but no "100%" badge (nothing beyond the category to show).
+        Assert.Null(result.Data.Items[0].MatchPercent);
+        Assert.Null(result.Data.Items[0].TotalConditions);
         Assert.Equal(newerNoMatchAd.Id, result.Data.Items[1].Id);
+        Assert.Null(result.Data.Items[1].MatchPercent);
     }
 
     [Fact]
@@ -210,7 +213,7 @@ public class PersonalizedRankingTests
 
         Assert.True(result.IsSuccess);
         Assert.Equal(olderCareerLevelMatchAd.Id, result.Data!.Items[0].Id);
-        Assert.Equal(50, result.Data.Items[0].MatchPercent);
+        Assert.Null(result.Data.Items[0].MatchPercent); // seeker has no category → badge hidden
         Assert.Equal(newerNoMatchAd.Id, result.Data.Items[1].Id);
     }
 
@@ -246,6 +249,40 @@ public class PersonalizedRankingTests
         Assert.True(result.IsSuccess);
         Assert.Equal(newerAd.Id, result.Data!.Items[0].Id);
         Assert.Equal(olderAd.Id, result.Data.Items[1].Id);
-        Assert.All(result.Data.Items, i => Assert.Equal(0, i.MatchPercent));
+        Assert.All(result.Data.Items, i => Assert.Null(i.MatchPercent));
+    }
+
+    [Fact]
+    public async Task SearchAsync_CategoryMatchesAndAdHasConditions_ShowsBadge()
+    {
+        await using var context = InMemoryDbContextFactory.Create();
+        var uow = new UnitOfWork(context);
+        var employer = NewEmployer();
+        var seekerUserId = Guid.NewGuid();
+        var categoryId = Guid.NewGuid();
+
+        var ad = new JobAdvertisement
+        {
+            Id = Guid.NewGuid(), OfficeId = Guid.NewGuid(), EmployerId = employer.Id, Title = "وظيفة",
+            CategoryId = categoryId, RequiredComputerSkills = true, RequiredCareerLevel = CareerLevel.Manager,
+            Status = JobAdvertisementStatus.Published, PublishedAt = DateTime.UtcNow,
+        };
+        var profile = new JobSeekerProfile
+        {
+            Id = Guid.NewGuid(), UserId = seekerUserId, FullName = "Ali", MobileNumber = "01000000003",
+            DesiredCategoryId = categoryId, HasComputerSkills = true,
+        };
+
+        await uow.Repository<Employer>().AddAsync(employer);
+        await uow.Repository<JobAdvertisement>().AddAsync(ad);
+        await uow.Repository<JobSeekerProfile>().AddAsync(profile);
+        await uow.SaveChangesAsync();
+
+        var result = await new PublicJobSearchService(uow).SearchAsync(
+            new JobSearchQueryDto { PageIndex = 0, PageSize = 20 }, requestingUserId: seekerUserId);
+
+        Assert.Equal(67, result.Data!.Items[0].MatchPercent);
+        Assert.Equal(2, result.Data.Items[0].MatchedConditions);
+        Assert.Equal(3, result.Data.Items[0].TotalConditions);
     }
 }

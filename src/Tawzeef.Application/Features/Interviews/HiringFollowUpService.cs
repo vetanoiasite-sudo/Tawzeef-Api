@@ -1,4 +1,5 @@
 using Tawzeef.Application.Common;
+using Tawzeef.Application.Features.JobSeekers;
 using Tawzeef.Domain.Common;
 using Tawzeef.Domain.Contracts;
 using Tawzeef.Domain.Entities.Employers;
@@ -35,6 +36,8 @@ public class HiringFollowUpService(IUnitOfWork uow) : IHiringFollowUpService
     {
         var application = await uow.Repository<JobApplication>().FindAsync(a => a.Id == applicationId && a.OfficeId == officeId, ct: ct);
         if (application is null) return ServiceResult<HiringFollowUpDto>.NotFound("طلب التقديم ده مش موجود.");
+        if (application.WithdrawnAt is not null)
+            return ServiceResult<HiringFollowUpDto>.Conflict("الباحث سحب طلب التقديم ده.");
 
         var alreadyExists = await uow.Repository<HiringFollowUpReport>().AnyAsync(r => r.JobApplicationId == applicationId && r.IsActive, ct);
         if (alreadyExists) return ServiceResult<HiringFollowUpDto>.Conflict("طلب التقديم ده متسجل بالفعل إنه اتوظف بيه.");
@@ -45,6 +48,10 @@ public class HiringFollowUpService(IUnitOfWork uow) : IHiringFollowUpService
         // follow-up report's creation — JobApplication.HiredAt is stamped here.
         application.HiredAt = hiredAt;
         uow.Repository<JobApplication>().Update(application);
+
+        // Confirmed 2026-12-03: an office-recorded hire now marks the seeker employed too (it used
+        // to only stamp the JobApplication — see EmploymentStatus's doc comment).
+        await EmploymentStatus.MarkEmployedAsync(uow, application.JobSeekerId, hiredAt, ct);
 
         var report = new HiringFollowUpReport
         {
@@ -77,6 +84,15 @@ public class HiringFollowUpService(IUnitOfWork uow) : IHiringFollowUpService
         report.CompletedAt = DateTime.UtcNow;
         report.CompletedBy = reviewerId;
         uow.Repository<HiringFollowUpReport>().Update(report);
+
+        // The office's follow-up found the seeker no longer works there — back to searching.
+        if (dto.StillEmployed == false)
+        {
+            var application = await uow.Repository<JobApplication>().GetByIdAsync(applicationId, ct);
+            if (application is not null)
+                await EmploymentStatus.MarkLeftJobAsync(uow, application.JobSeekerId, DateTime.UtcNow, dto.Notes?.Trim(), ct);
+        }
+
         await uow.SaveChangesAsync(ct);
 
         return ServiceResult<HiringFollowUpDto>.Success(ToDto(report));

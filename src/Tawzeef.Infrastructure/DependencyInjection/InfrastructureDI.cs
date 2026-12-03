@@ -36,6 +36,11 @@ public static class InfrastructureDI
             // AuthService.RegisterJobSeekerAsync/RegisterEmployerAsync instead (AuthDtos.cs).
             options.User.RequireUniqueEmail = false;
             options.Password.RequiredLength = 8;
+            // Confirmed 2026-12-03: password guessing on /api/auth/login was unlimited — 5 wrong
+            // passwords lock the account for 15 minutes (AuthService.LoginAsync drives the counter).
+            options.Lockout.AllowedForNewUsers = true;
+            options.Lockout.MaxFailedAccessAttempts = 5;
+            options.Lockout.DefaultLockoutTimeSpan = TimeSpan.FromMinutes(15);
         })
             .AddEntityFrameworkStores<AppDbContext>()
             // Confirmed 2026-11-29: every user-facing message in this app is simple Egyptian-

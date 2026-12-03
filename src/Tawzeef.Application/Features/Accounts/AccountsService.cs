@@ -1,3 +1,4 @@
+using Tawzeef.Application.Features.JobAdvertisements;
 using Tawzeef.Application.Common;
 using Tawzeef.Domain.Common;
 using Tawzeef.Domain.Contracts;
@@ -93,8 +94,23 @@ public class AccountsService(IUnitOfWork uow, IFileStorage fileStorage) : IAccou
             : await uow.Repository<ApplicationUser>().ListAsync(u => recorderIds.Contains(u.Id), ct: ct);
         var namesByRecorder = recorders.ToDictionary(u => u.Id, u => u.FullName);
 
-        return payments.Select(p => new AccountsPaymentListItemDto
+        var adIds = payments.Select(p => p.JobAdvertisementId).Distinct().ToList();
+        var ads = adIds.Count == 0 ? [] : await uow.Repository<JobAdvertisement>().ListAsync(a => adIds.Contains(a.Id), ct: ct);
+        var packageIds = ads.Where(a => a.JobAdvertisementPackageId != null).Select(a => a.JobAdvertisementPackageId!.Value).Distinct().ToList();
+        var packagesById = packageIds.Count == 0
+            ? new Dictionary<Guid, JobAdvertisementPackage>()
+            : (await uow.Repository<JobAdvertisementPackage>().ListAsync(p => packageIds.Contains(p.Id), ct: ct)).ToDictionary(p => p.Id);
+        var packageByAd = ads.ToDictionary(a => a.Id, a => a.JobAdvertisementPackageId is { } id ? packagesById.GetValueOrDefault(id) : null);
+
+        return payments.Select(p =>
         {
+            var package = packageByAd.GetValueOrDefault(p.JobAdvertisementId);
+            var isOld = AgreedPackageTerms.IsOldPrice(p.Amount, p.Currency, package);
+            return new AccountsPaymentListItemDto
+        {
+            IsOldPrice = isOld,
+            CurrentPackagePrice = isOld ? package!.Price : null,
+            PackageName = package?.Name,
             Id = p.Id,
             EmployerDisplayName = namesByEmployer.GetValueOrDefault(p.EmployerId, string.Empty),
             Amount = p.Amount,
@@ -102,17 +118,20 @@ public class AccountsService(IUnitOfWork uow, IFileStorage fileStorage) : IAccou
             PaidAt = p.PaidAt,
             RecordedByName = namesByRecorder.GetValueOrDefault(p.RecordedBy, string.Empty),
             ReceiptUrl = $"/api/office/accounts/payments/{p.Id}/receipt",
+        };
         }).ToList();
     }
 
-    /// <summary>Defaults to the current UTC month when both are omitted — the "this month, last
-    /// month, and so on" navigation the product asked for.</summary>
+    /// <summary>Defaults to the current month when both are omitted — the "this month, last
+    /// month, and so on" navigation the product asked for. Confirmed 2026-12-03: the month is an
+    /// EGYPT calendar month (a payment at 00:30 Cairo on the 1st belongs to the new month), returned
+    /// as the matching UTC range for querying the UTC-stored PaidAt.</summary>
     private static (DateTime Start, DateTime End) ResolveMonthRange(int? year, int? month)
     {
-        var now = DateTime.UtcNow;
+        var now = EgyptTime.Now;
         var y = year ?? now.Year;
         var m = month is >= 1 and <= 12 ? month.Value : now.Month;
-        var start = new DateTime(y, m, 1, 0, 0, 0, DateTimeKind.Utc);
-        return (start, start.AddMonths(1));
+        var localStart = new DateTime(y, m, 1, 0, 0, 0, DateTimeKind.Unspecified);
+        return (EgyptTime.ToUtc(localStart), EgyptTime.ToUtc(localStart.AddMonths(1)));
     }
 }

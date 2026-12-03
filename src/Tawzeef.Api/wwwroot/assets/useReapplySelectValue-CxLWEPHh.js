@@ -1,0 +1,1 @@
+import{a as e,n as t}from"./jsx-runtime-Wy9s6hX0.js";var n=e(t(),1);function r(e,t,r,i){(0,n.useEffect)(()=>{t&&t.length!==0&&i(e,r(e))},[e,t,r,i])}export{r as t};

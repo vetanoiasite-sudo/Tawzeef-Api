@@ -83,6 +83,25 @@ public class ApplicantProfileDto
     public string? CareerSummary { get; set; }
     public string? Education { get; set; }
     public byte? YearsOfExperience { get; set; }
+
+    // Structured job data from the registration wizard (confirmed 2026-12-03) — the legacy
+    // free-text Education above is empty for every account registered since 2026-12-02.
+    public string? CareerLevel { get; set; }
+    public string? DetailedCareerLevel { get; set; }
+    public bool HasComputerSkills { get; set; }
+    public string? ComputerSkillsDetail { get; set; }
+    public string? EducationLevel { get; set; }
+    public string? BasicEducationStage { get; set; }
+    public string? IntermediateEducationTrack { get; set; }
+    public string? PostIntermediateType { get; set; }
+    public string? PostIntermediateDetail { get; set; }
+    public string? FacultyName { get; set; }
+    public string? Specialization { get; set; }
+    public string? University { get; set; }
+    public short? GraduationYear { get; set; }
+    public List<Tawzeef.Application.Features.JobSeekers.JobSeekerLanguageDto> Languages { get; set; } = [];
+    public List<Tawzeef.Application.Features.JobSeekers.JobSeekerExperienceDto> Experiences { get; set; } = [];
+
     public bool HasPhoto { get; set; }
     public string EmployerFacingStatus { get; set; } = string.Empty;
     public DateTime AppliedAt { get; set; }

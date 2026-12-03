@@ -17,6 +17,12 @@ public class ComplaintsController(IComplaintService service, ICurrentUser curren
     public async Task<IActionResult> Create([FromBody] CreateComplaintDto dto, CancellationToken ct)
         => Respond(await service.CreateAsync(RequireUserId(), dto, ct));
 
+    /// <summary>Who this user may complain about — the parties they really dealt with.</summary>
+    [HttpGet("subjects")]
+    [RequiresPermission("complaints.create")]
+    public async Task<IActionResult> ListSubjects(CancellationToken ct)
+        => Respond(await service.ListSubjectOptionsAsync(RequireUserId(), ct));
+
     [HttpGet("mine")]
     [RequiresPermission("complaints.viewown")]
     public async Task<IActionResult> ListMine([FromQuery] int pageIndex, [FromQuery] int pageSize, CancellationToken ct)

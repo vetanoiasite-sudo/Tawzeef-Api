@@ -28,6 +28,8 @@ public class AuthService(
     public async Task<ServiceResult> RequestOtpAsync(RequestOtpDto dto, CancellationToken ct = default)
     {
         var phoneNumber = dto.PhoneNumber.Trim();
+        var throttle = await CheckOtpThrottleAsync(o => o.PhoneNumber == phoneNumber, ct);
+        if (throttle is not null) return ServiceResult.Invalid(throttle);
         var code = GenerateNumericCode(6);
 
         await uow.Repository<OtpVerification>().AddAsync(new OtpVerification
@@ -42,6 +44,26 @@ public class AuthService(
 
         await otpSender.SendAsync(phoneNumber, code, ct);
         return ServiceResult.Success();
+    }
+
+    /// <summary>Confirmed 2026-12-03: each new code came with 5 fresh guesses and nothing limited
+    /// how many codes one address could request — so a reset code could be brute-forced by asking
+    /// again, and anyone could flood someone else's inbox/phone. Per address: one code a minute, at
+    /// most 5 an hour (per-IP limits sit in front of this in AuthController). OtpVerification has no
+    /// creation stamp, so "created at" is ExpiresAt minus the fixed lifetime.</summary>
+    private async Task<string?> CheckOtpThrottleAsync(
+        System.Linq.Expressions.Expression<Func<OtpVerification, bool>> sameAddress, CancellationToken ct)
+    {
+        var now = DateTime.UtcNow;
+        var lifetime = TimeSpan.FromMinutes(OtpLifetimeMinutes);
+        var recent = await uow.Repository<OtpVerification>().ListAsync(sameAddress, ct: ct);
+        var createdTimes = recent.Select(o => o.ExpiresAt - lifetime).Where(t => t > now.AddHours(-1)).ToList();
+
+        if (createdTimes.Any(t => t > now.AddMinutes(-1)))
+            return "استنى دقيقة قبل ما تطلب رمز جديد.";
+        if (createdTimes.Count >= 5)
+            return "طلبت رموز كتير الساعة دي — استنى شوية وجرّب تاني.";
+        return null;
     }
 
     public async Task<ServiceResult<OtpVerifiedDto>> VerifyOtpAsync(VerifyOtpDto dto, CancellationToken ct = default)
@@ -77,6 +99,8 @@ public class AuthService(
     public async Task<ServiceResult> RequestEmailOtpAsync(RequestEmailOtpDto dto, CancellationToken ct = default)
     {
         var email = dto.Email.Trim();
+        var throttle = await CheckOtpThrottleAsync(o => o.Email == email, ct);
+        if (throttle is not null) return ServiceResult.Invalid(throttle);
         var code = GenerateNumericCode(6);
 
         await uow.Repository<OtpVerification>().AddAsync(new OtpVerification
@@ -180,6 +204,13 @@ public class AuthService(
         if (!addResult.Succeeded)
             return ServiceResult.Invalid(addResult.Errors.Select(e => e.Description));
 
+        // Confirmed 2026-12-03: a reset must sign out every existing session (e.g. whoever knew the
+        // old password) — rotating the stamp invalidates all earlier tokens (ActiveAccountTokenCheck).
+        // Also lifts any lockout, since the owner just proved control of the email.
+        await userManager.UpdateSecurityStampAsync(user);
+        await userManager.SetLockoutEndDateAsync(user, null);
+        await userManager.ResetAccessFailedCountAsync(user);
+
         otp.VerifiedTokenUsedAt = DateTime.UtcNow;
         uow.Repository<OtpVerification>().Update(otp);
         await uow.SaveChangesAsync(ct);
@@ -280,7 +311,7 @@ public class AuthService(
 
         await uow.SaveChangesAsync(ct);
 
-        var (accessToken, expiresAt) = tokenGenerator.GenerateToken(user.Id, user.FullName, isSuperAdmin: false, officeId: null);
+        var (accessToken, expiresAt) = tokenGenerator.GenerateToken(user.Id, user.FullName, isSuperAdmin: false, officeId: null, user.SecurityStamp);
         return ServiceResult<AuthResultDto>.Success(new AuthResultDto
         {
             UserId = user.Id,
@@ -358,7 +389,7 @@ public class AuthService(
 
         await uow.SaveChangesAsync(ct);
 
-        var (accessToken, expiresAt) = tokenGenerator.GenerateToken(user.Id, user.FullName, isSuperAdmin: false, officeId: null);
+        var (accessToken, expiresAt) = tokenGenerator.GenerateToken(user.Id, user.FullName, isSuperAdmin: false, officeId: null, user.SecurityStamp);
         return ServiceResult<AuthResultDto>.Success(new AuthResultDto
         {
             UserId = user.Id,
@@ -438,7 +469,7 @@ public class AuthService(
 
         await uow.SaveChangesAsync(ct);
 
-        var (accessToken, expiresAt) = tokenGenerator.GenerateToken(user.Id, user.FullName, isSuperAdmin: false, officeId: null);
+        var (accessToken, expiresAt) = tokenGenerator.GenerateToken(user.Id, user.FullName, isSuperAdmin: false, officeId: null, user.SecurityStamp);
         return ServiceResult<AuthResultDto>.Success(new AuthResultDto
         {
             UserId = user.Id,
@@ -513,7 +544,7 @@ public class AuthService(
 
         await uow.SaveChangesAsync(ct);
 
-        var (accessToken, expiresAt) = tokenGenerator.GenerateToken(user.Id, user.FullName, isSuperAdmin: false, officeId: membership.OfficeId);
+        var (accessToken, expiresAt) = tokenGenerator.GenerateToken(user.Id, user.FullName, isSuperAdmin: false, officeId: membership.OfficeId, user.SecurityStamp);
         return ServiceResult<AuthResultDto>.Success(new AuthResultDto
         {
             UserId = user.Id,
@@ -550,14 +581,32 @@ public class AuthService(
                 user = await userManager.FindByIdAsync(profile.UserId.ToString());
             }
         }
-        if (user is null || !await userManager.CheckPasswordAsync(user, dto.Password))
-            return ServiceResult<AuthResultDto>.Invalid("البريد الإلكتروني/رقم الهاتف أو كلمة المرور غير صحيحة.");
+        const string wrongCredentials = "البريد الإلكتروني/رقم الهاتف أو كلمة المرور غير صحيحة.";
+        if (user is null) return ServiceResult<AuthResultDto>.Invalid(wrongCredentials);
+
+        // Confirmed 2026-12-03: lockout after 5 wrong passwords (InfrastructureDI's Lockout
+        // options) — online password guessing used to be unlimited.
+        if (await userManager.IsLockedOutAsync(user))
+            return ServiceResult<AuthResultDto>.Forbidden("الحساب اتقفل مؤقتًا بسبب محاولات دخول غلط كتير — جرّب تاني بعد 15 دقيقة، أو استرجع كلمة المرور.");
+
+        if (!await userManager.CheckPasswordAsync(user, dto.Password))
+        {
+            await userManager.AccessFailedAsync(user);
+            return ServiceResult<AuthResultDto>.Invalid(wrongCredentials);
+        }
+        await userManager.ResetAccessFailedCountAsync(user);
 
         if (user.AccountStatus != AccountStatus.Active)
             return ServiceResult<AuthResultDto>.Forbidden("هذا الحساب غير مفعّل.");
 
         var membership = await uow.Repository<Tawzeef.Domain.Entities.Offices.UserOfficeMembership>().FindAsync(
             m => m.UserId == user.Id && m.MembershipStatus == MembershipStatus.Active, ct: ct);
+
+        // Confirmed 2026-12-03 (product owner): staff of a deactivated office can't sign in
+        // (ActiveAccountTokenCheck also ends sessions that were already open).
+        if (membership is not null && !user.IsSuperAdmin
+            && !await uow.Repository<EmploymentOffice>().AnyAsync(o => o.Id == membership.OfficeId && o.Status == OfficeStatus.Active, ct))
+            return ServiceResult<AuthResultDto>.Forbidden("مكتب التوظيف بتاعك متوقف حاليًا، فمينفعش تدخل لحد ما يتفعّل تاني.");
 
         string role;
         Guid? jobSeekerProfileId = null;
@@ -599,7 +648,7 @@ public class AuthService(
 
         var permissionCodes = await ResolvePermissionCodesAsync(membership, ct);
 
-        var (accessToken, expiresAt) = tokenGenerator.GenerateToken(user.Id, user.FullName, user.IsSuperAdmin, membership?.OfficeId);
+        var (accessToken, expiresAt) = tokenGenerator.GenerateToken(user.Id, user.FullName, user.IsSuperAdmin, membership?.OfficeId, user.SecurityStamp);
         return ServiceResult<AuthResultDto>.Success(new AuthResultDto
         {
             UserId = user.Id,

@@ -3,6 +3,7 @@ using Tawzeef.Domain.Entities.Employers;
 using Tawzeef.Domain.Entities.JobAdvertisements;
 using Tawzeef.Domain.Entities.JobApplications;
 using Tawzeef.Domain.Entities.JobSeekers;
+using Tawzeef.Domain.Entities.Offices;
 using Tawzeef.Domain.Enums;
 using Tawzeef.Infrastructure.Persistence;
 using Tawzeef.Tests.TestHelpers;
@@ -73,6 +74,8 @@ public class PaymentGatingTests
         await uow.Repository<JobSeekerProfile>().AddAsync(jobSeeker);
         await uow.Repository<JobApplication>().AddAsync(application);
         await uow.Repository<JobSeekerDocument>().AddAsync(cv);
+        // Per-office review (2026-12-03): the CV is approved by the ad's own office.
+        await uow.Repository<DocumentOfficeReview>().AddAsync(new DocumentOfficeReview { Id = Guid.NewGuid(), DocumentId = cv.Id, OfficeId = application.OfficeId, ReviewStatus = DocumentReviewStatus.Approved });
         await uow.SaveChangesAsync();
         // No AdvertisementPayment row at all — unpaid.
 
@@ -97,6 +100,8 @@ public class PaymentGatingTests
         await uow.Repository<JobSeekerProfile>().AddAsync(jobSeeker);
         await uow.Repository<JobApplication>().AddAsync(application);
         await uow.Repository<JobSeekerDocument>().AddAsync(cv);
+        // Per-office review (2026-12-03): the CV is approved by the ad's own office.
+        await uow.Repository<DocumentOfficeReview>().AddAsync(new DocumentOfficeReview { Id = Guid.NewGuid(), DocumentId = cv.Id, OfficeId = application.OfficeId, ReviewStatus = DocumentReviewStatus.Approved });
         await uow.Repository<AdvertisementPayment>().AddAsync(new AdvertisementPayment
         {
             Id = Guid.NewGuid(),
@@ -130,6 +135,8 @@ public class PaymentGatingTests
         await uow.Repository<JobSeekerProfile>().AddAsync(jobSeeker);
         await uow.Repository<JobApplication>().AddAsync(application);
         await uow.Repository<JobSeekerDocument>().AddAsync(cv);
+        // Per-office review (2026-12-03): the CV is approved by the ad's own office.
+        await uow.Repository<DocumentOfficeReview>().AddAsync(new DocumentOfficeReview { Id = Guid.NewGuid(), DocumentId = cv.Id, OfficeId = application.OfficeId, ReviewStatus = DocumentReviewStatus.Approved });
         await uow.Repository<AdvertisementPayment>().AddAsync(new AdvertisementPayment
         {
             Id = Guid.NewGuid(),
@@ -164,6 +171,8 @@ public class PaymentGatingTests
         await uow.Repository<JobSeekerProfile>().AddAsync(jobSeeker);
         await uow.Repository<JobApplication>().AddAsync(application);
         await uow.Repository<JobSeekerDocument>().AddAsync(cv);
+        // Per-office review (2026-12-03): the CV is approved by the ad's own office.
+        await uow.Repository<DocumentOfficeReview>().AddAsync(new DocumentOfficeReview { Id = Guid.NewGuid(), DocumentId = cv.Id, OfficeId = application.OfficeId, ReviewStatus = DocumentReviewStatus.Approved });
         await uow.SaveChangesAsync();
 
         var service = new ApplicantReviewService(uow, new FakeFileStorage(), new FakeNotificationService());
@@ -190,6 +199,8 @@ public class PaymentGatingTests
         await uow.Repository<JobSeekerProfile>().AddAsync(jobSeeker);
         await uow.Repository<JobApplication>().AddAsync(application);
         await uow.Repository<JobSeekerDocument>().AddAsync(cv);
+        // Per-office review (2026-12-03): the CV is approved by the ad's own office.
+        await uow.Repository<DocumentOfficeReview>().AddAsync(new DocumentOfficeReview { Id = Guid.NewGuid(), DocumentId = cv.Id, OfficeId = application.OfficeId, ReviewStatus = DocumentReviewStatus.Approved });
         await uow.Repository<AdvertisementPayment>().AddAsync(new AdvertisementPayment
         {
             Id = Guid.NewGuid(),
@@ -225,6 +236,8 @@ public class PaymentGatingTests
         await uow.Repository<JobSeekerProfile>().AddAsync(jobSeeker);
         await uow.Repository<JobApplication>().AddAsync(application);
         await uow.Repository<JobSeekerDocument>().AddAsync(cv);
+        // Per-office review (2026-12-03): the CV is approved by the ad's own office.
+        await uow.Repository<DocumentOfficeReview>().AddAsync(new DocumentOfficeReview { Id = Guid.NewGuid(), DocumentId = cv.Id, OfficeId = application.OfficeId, ReviewStatus = DocumentReviewStatus.Approved });
         await uow.SaveChangesAsync();
         // Still no payment at all.
 

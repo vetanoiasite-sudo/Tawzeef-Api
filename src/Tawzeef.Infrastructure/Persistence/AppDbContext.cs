@@ -67,6 +67,14 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : IdentityUser
     public DbSet<CommercialAd> CommercialAds => Set<CommercialAd>();
     public DbSet<CommercialAdPayment> CommercialAdPayments => Set<CommercialAdPayment>();
 
+    /// <summary>All DateTime columns round-trip as UTC — see UtcDateTimeConverter's doc comment.</summary>
+    protected override void ConfigureConventions(ModelConfigurationBuilder configurationBuilder)
+    {
+        base.ConfigureConventions(configurationBuilder);
+        configurationBuilder.Properties<DateTime>().HaveConversion<UtcDateTimeConverter>();
+        configurationBuilder.Properties<DateTime?>().HaveConversion<UtcDateTimeConverter>();
+    }
+
     protected override void OnModelCreating(ModelBuilder builder)
     {
         base.OnModelCreating(builder);

@@ -42,6 +42,7 @@ public class PaymentDoubleConfirmationTests
             EmployerId = employer.Id,
             Title = "Chef",
             Status = JobAdvertisementStatus.Published,
+            PublishedAt = DateTime.UtcNow,
             JobAdvertisementPackageId = package.Id,
         };
         await uow.Repository<Employer>().AddAsync(employer);

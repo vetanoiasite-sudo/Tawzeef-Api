@@ -21,6 +21,9 @@ public class RespondSuggestionDto
 public class SuggestionDto
 {
     public Guid Id { get; set; }
+    /// <summary>BUSINESS_REQUIREMENTS §11.2: the office sees the sender's type and identity (2026-12-03).</summary>
+    public string SenderType { get; set; } = string.Empty;
+    public string? SenderName { get; set; }
     public string Content { get; set; } = string.Empty;
     public string Status { get; set; } = string.Empty;
     public string? OfficeNotes { get; set; }

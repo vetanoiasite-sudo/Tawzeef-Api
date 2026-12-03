@@ -19,6 +19,8 @@ public class JobAdvertisementConfiguration : IEntityTypeConfiguration<JobAdverti
         b.Property(x => x.RequiredJobTitle).HasMaxLength(200);
         b.Property(x => x.SalaryMin).HasColumnType("decimal(18,2)");
         b.Property(x => x.SalaryMax).HasColumnType("decimal(18,2)");
+        b.Property(x => x.PackagePrice).HasColumnType("decimal(18,2)");
+        b.Property(x => x.PackageCurrency).HasMaxLength(10);
         b.Property(x => x.RejectionReason).HasMaxLength(500);
 
         // DATABASE_DOCUMENTATION.md §5 — the hot path for public search and the expiry read-time filter.

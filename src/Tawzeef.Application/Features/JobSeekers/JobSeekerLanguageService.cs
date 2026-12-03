@@ -24,6 +24,8 @@ public class JobSeekerLanguageService(IUnitOfWork uow) : IJobSeekerLanguageServi
 
         var (otherLanguageName, error) = ResolveOtherLanguageName(dto);
         if (error is not null) return ServiceResult<JobSeekerLanguageDto>.Invalid(error);
+        if (await IsDuplicateAsync(profile.Id, dto.LanguageCode, otherLanguageName, exceptId: null, ct))
+            return ServiceResult<JobSeekerLanguageDto>.Conflict(DuplicateMessage);
 
         var language = new JobSeekerLanguage
         {
@@ -50,6 +52,8 @@ public class JobSeekerLanguageService(IUnitOfWork uow) : IJobSeekerLanguageServi
 
         var (otherLanguageName, error) = ResolveOtherLanguageName(dto);
         if (error is not null) return ServiceResult<JobSeekerLanguageDto>.Invalid(error);
+        if (await IsDuplicateAsync(language.JobSeekerId, dto.LanguageCode, otherLanguageName, exceptId: language.Id, ct))
+            return ServiceResult<JobSeekerLanguageDto>.Conflict(DuplicateMessage);
 
         language.LanguageCode = dto.LanguageCode;
         language.OtherLanguageName = otherLanguageName;
@@ -87,6 +91,20 @@ public class JobSeekerLanguageService(IUnitOfWork uow) : IJobSeekerLanguageServi
         return await uow.Repository<JobSeekerLanguage>().FindAsync(l => l.Id == id && l.JobSeekerId == profile.Id && l.IsActive, ct: ct);
     }
 
+    private const string DuplicateMessage = "اللغة دي متضافة قبل كده — عدّل مستواها بدل ما تضيفها تاني.";
+
+    /// <summary>Confirmed 2026-12-03: one row per language per job seeker — a duplicate double-counts
+    /// nothing in matching (Any()) but shows twice to the office/employer with possibly conflicting
+    /// levels. "Other" languages compare by their typed name, case-insensitively.</summary>
+    private async Task<bool> IsDuplicateAsync(Guid jobSeekerId, LanguageCode code, string? otherName, Guid? exceptId, CancellationToken ct)
+    {
+        var existing = await uow.Repository<JobSeekerLanguage>().ListAsync(
+            l => l.JobSeekerId == jobSeekerId && l.IsActive && l.LanguageCode == code && (exceptId == null || l.Id != exceptId), ct: ct);
+        return code != LanguageCode.Other
+            ? existing.Count > 0
+            : existing.Any(l => string.Equals(l.OtherLanguageName?.Trim(), otherName, StringComparison.OrdinalIgnoreCase));
+    }
+
     private static (string? OtherLanguageName, string? Error) ResolveOtherLanguageName(CreateJobSeekerLanguageDto dto)
     {
         if (!Enum.IsDefined(dto.LanguageCode)) return (null, "اللغة دي مش موجودة.");
@@ -96,7 +114,7 @@ public class JobSeekerLanguageService(IUnitOfWork uow) : IJobSeekerLanguageServi
         return string.IsNullOrEmpty(name) ? (null, "اكتب اسم اللغة.") : (name, null);
     }
 
-    private static JobSeekerLanguageDto ToDto(JobSeekerLanguage l) => new()
+    internal static JobSeekerLanguageDto ToDto(JobSeekerLanguage l) => new()
     {
         Id = l.Id,
         LanguageCode = l.LanguageCode.ToString(),

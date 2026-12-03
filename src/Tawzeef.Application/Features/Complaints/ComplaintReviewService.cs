@@ -30,13 +30,17 @@ public class ComplaintReviewService(
                 && (!query.Status.HasValue || c.Status == query.Status.Value)
                 && (!query.ValidityDecision.HasValue || c.ValidityDecision == query.ValidityDecision.Value)
                 && (!query.SubjectType.HasValue || c.SubjectType == query.SubjectType.Value),
+            orderBy: c => c.CreationDate,
+            descending: true,
             ct: ct);
 
         var names = await ComplaintSubjectResolver.ResolveNamesAsync(uow, page.Items, ct);
+        var senderNames = await SenderNameResolver.ResolveAsync(uow, page.Items.Select(c => c.SubmittedByUserId), ct);
 
         return ServiceResult<PagedResult<ComplaintDto>>.Success(new PagedResult<ComplaintDto>
         {
-            Items = page.Items.Select(c => c.ToDto(names.GetValueOrDefault(c.SubjectId, string.Empty))).ToList(),
+            Items = page.Items.Select(c => c.ToDto(
+                names.GetValueOrDefault(c.SubjectId, string.Empty), senderNames.GetValueOrDefault(c.SubmittedByUserId))).ToList(),
             PageIndex = page.PageIndex,
             PageSize = page.PageSize,
             TotalCount = page.TotalCount,
@@ -59,7 +63,7 @@ public class ComplaintReviewService(
         }
 
         var subjectName = await ComplaintSubjectResolver.ResolveOneNameAsync(uow, complaint.SubjectType, complaint.SubjectId, ct);
-        return ServiceResult<ComplaintDto>.Success(complaint.ToDto(subjectName));
+        return ServiceResult<ComplaintDto>.Success(complaint.ToDto(subjectName, await SenderNameOfAsync(complaint, ct)));
     }
 
     public async Task<ServiceResult<ComplaintDto>> TriageAsync(
@@ -74,6 +78,7 @@ public class ComplaintReviewService(
         if (complaint.Status is not (ComplaintStatus.UnderReview or ComplaintStatus.WaitingForInformation))
             return ServiceResult<ComplaintDto>.Conflict("الفرز بيكون بس للشكوى اللي لسه تحت المراجعة.");
 
+        var wasAlreadyValid = complaint.ValidityDecision == ComplaintValidityDecision.Valid;
         complaint.ValidityDecision = validityDecision;
         complaint.ReviewedBy = reviewerId;
         complaint.ReviewedAt = DateTime.UtcNow;
@@ -83,7 +88,8 @@ public class ComplaintReviewService(
         // alert/task for the office — never an automatic suspension. Fired exactly once, the
         // triage that makes the count *reach* 3 (not every triage past it), so OfficeAdmins get one
         // notification per subject, not one per complaint.
-        if (validityDecision == ComplaintValidityDecision.Valid)
+        // Re-marking an already-Valid complaint must not fire the threshold alert again (2026-12-03).
+        if (validityDecision == ComplaintValidityDecision.Valid && !wasAlreadyValid)
         {
             // Counts against the database, which doesn't see this complaint's own pending change
             // yet (SaveChangesAsync hasn't run) — exclude it by id and add 1 for it explicitly,
@@ -103,7 +109,7 @@ public class ComplaintReviewService(
         await uow.SaveChangesAsync(ct);
 
         var subjectName = await ComplaintSubjectResolver.ResolveOneNameAsync(uow, complaint.SubjectType, complaint.SubjectId, ct);
-        return ServiceResult<ComplaintDto>.Success(complaint.ToDto(subjectName));
+        return ServiceResult<ComplaintDto>.Success(complaint.ToDto(subjectName, await SenderNameOfAsync(complaint, ct)));
     }
 
     public async Task<ServiceResult<ComplaintDto>> ResolveAsync(
@@ -117,6 +123,10 @@ public class ComplaintReviewService(
 
         if (complaint.Status is not (ComplaintStatus.UnderReview or ComplaintStatus.WaitingForInformation))
             return ServiceResult<ComplaintDto>.Conflict("الحل بيكون بس للشكوى اللي لسه تحت المراجعة.");
+        // Confirmed 2026-12-03: closing a complaint before deciding Valid/Invalid locked it out of
+        // triage forever, so a real complaint could never count toward the 3-complaint threshold.
+        if (complaint.ValidityDecision == ComplaintValidityDecision.Pending)
+            return ServiceResult<ComplaintDto>.Conflict("حدّد الأول الشكوى صحيحة ولا لأ قبل ما تقفلها.");
 
         complaint.Status = outcome;
         complaint.ResolutionNotes = resolutionNotes.Trim();
@@ -138,8 +148,11 @@ public class ComplaintReviewService(
         await uow.SaveChangesAsync(ct);
 
         var subjectName = await ComplaintSubjectResolver.ResolveOneNameAsync(uow, complaint.SubjectType, complaint.SubjectId, ct);
-        return ServiceResult<ComplaintDto>.Success(complaint.ToDto(subjectName));
+        return ServiceResult<ComplaintDto>.Success(complaint.ToDto(subjectName, await SenderNameOfAsync(complaint, ct)));
     }
+
+    private async Task<string?> SenderNameOfAsync(Complaint complaint, CancellationToken ct) =>
+        (await SenderNameResolver.ResolveAsync(uow, [complaint.SubmittedByUserId], ct)).GetValueOrDefault(complaint.SubmittedByUserId);
 
     public async Task<ServiceResult<DecideResultDto>> DecideAsync(
         Guid officeId, Guid reviewerId, Guid id, OfficeDecisionType decisionType, string reason, CancellationToken ct = default)

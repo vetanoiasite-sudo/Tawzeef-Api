@@ -12,29 +12,35 @@ namespace Tawzeef.Api.Controllers;
 public class OfficesController(IOfficeService service, ICurrentUser currentUser) : ApiControllerBase
 {
     [HttpGet]
+    [SuperAdminOnly]
     public async Task<IActionResult> GetOffices(CancellationToken ct)
         => Respond(await service.ListAsync(ct));
 
     [HttpPost]
+    [SuperAdminOnly]
     public async Task<IActionResult> CreateOffice([FromBody] CreateOfficeDto dto, CancellationToken ct)
         => Respond(await service.CreateAsync(dto, ct));
 
     [HttpPut("{id:guid}")]
+    [SuperAdminOnly]
     public async Task<IActionResult> UpdateOffice(Guid id, [FromBody] UpdateOfficeDto dto, CancellationToken ct)
         => Respond(await service.UpdateAsync(id, dto, ct));
 
     [HttpPost("{id:guid}/activate")]
+    [SuperAdminOnly]
     [RequiresPermission("offices.edit")]
     public async Task<IActionResult> ActivateOffice(Guid id, CancellationToken ct)
         => Respond(await service.ActivateAsync(id, ct));
 
     [HttpPost("{id:guid}/deactivate")]
+    [SuperAdminOnly]
     [RequiresPermission("offices.deactivate")]
     public async Task<IActionResult> DeactivateOffice(Guid id, CancellationToken ct)
         => Respond(await service.DeactivateAsync(id, ct));
 
     /// <summary>SuperAdmin dashboard tiles — cheap counts, no new entities.</summary>
     [HttpGet("stats")]
+    [SuperAdminOnly]
     [RequiresPermission("offices.view")]
     public async Task<IActionResult> GetStats(CancellationToken ct)
         => Respond(await service.GetStatsAsync(ct));
@@ -83,6 +89,7 @@ public class OfficesController(IOfficeService service, ICurrentUser currentUser)
     /// plain controller-level CSV writer, no new dependency — matches this codebase's
     /// dependency-light style.</summary>
     [HttpGet("export")]
+    [SuperAdminOnly]
     [RequiresPermission("offices.view")]
     public async Task<IActionResult> GetOfficesExport(CancellationToken ct)
     {
@@ -114,6 +121,7 @@ public class OfficesController(IOfficeService service, ICurrentUser currentUser)
     /// <summary>No review workflow — a logo upload just replaces the previous one. Reuses
     /// offices.edit, same as every other SuperAdmin office edit.</summary>
     [HttpPost("{id:guid}/logo")]
+    [SuperAdminOnly]
     [RequiresPermission("offices.edit")]
     public async Task<IActionResult> UploadLogo(Guid id, IFormFile file, CancellationToken ct)
     {

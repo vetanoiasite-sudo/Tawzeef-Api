@@ -34,6 +34,12 @@ public class AccountsPaymentListItemDto
 
     /// <summary>A relative, authenticated API path (GET /api/office/accounts/payments/{id}/receipt).</summary>
     public string ReceiptUrl { get; set; } = string.Empty;
+
+    /// <summary>Confirmed 2026-12-03 (product owner): marks a payment made at a price that's no
+    /// longer the package's current one ("سعر قديم"), with the current price for comparison.</summary>
+    public bool IsOldPrice { get; set; }
+    public decimal? CurrentPackagePrice { get; set; }
+    public string? PackageName { get; set; }
 }
 
 public class AccountsMonthSummaryDto

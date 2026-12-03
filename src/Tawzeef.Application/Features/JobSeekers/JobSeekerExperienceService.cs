@@ -21,6 +21,9 @@ public class JobSeekerExperienceService(IUnitOfWork uow) : IJobSeekerExperienceS
         var profile = await uow.Repository<JobSeekerProfile>().FindAsync(p => p.UserId == userId, ct: ct);
         if (profile is null) return ServiceResult<JobSeekerExperienceDto>.NotFound("لا يوجد ملف باحث عن عمل لهذا المستخدم.");
 
+        var dateError = ValidateDates(dto);
+        if (dateError is not null) return ServiceResult<JobSeekerExperienceDto>.Invalid(dateError);
+
         var experience = new JobSeekerExperience
         {
             Id = Guid.NewGuid(),
@@ -28,7 +31,7 @@ public class JobSeekerExperienceService(IUnitOfWork uow) : IJobSeekerExperienceS
             CompanyName = dto.CompanyName.Trim(),
             JobTitle = dto.JobTitle.Trim(),
             Responsibilities = dto.Responsibilities?.Trim(),
-            StartDate = dto.StartDate,
+            StartDate = dto.StartDate!.Value,
             EndDate = dto.EndDate,
             CreatedBy = userId,
         };
@@ -43,10 +46,13 @@ public class JobSeekerExperienceService(IUnitOfWork uow) : IJobSeekerExperienceS
         var experience = await FindOwnExperienceAsync(userId, id, ct);
         if (experience is null) return ServiceResult<JobSeekerExperienceDto>.NotFound("الخبرة غير موجودة.");
 
+        var dateError = ValidateDates(dto);
+        if (dateError is not null) return ServiceResult<JobSeekerExperienceDto>.Invalid(dateError);
+
         experience.CompanyName = dto.CompanyName.Trim();
         experience.JobTitle = dto.JobTitle.Trim();
         experience.Responsibilities = dto.Responsibilities?.Trim();
-        experience.StartDate = dto.StartDate;
+        experience.StartDate = dto.StartDate!.Value;
         experience.EndDate = dto.EndDate;
         experience.ModifiedBy = userId;
         experience.ModifiedDate = DateTime.UtcNow;
@@ -78,7 +84,22 @@ public class JobSeekerExperienceService(IUnitOfWork uow) : IJobSeekerExperienceS
         return await uow.Repository<JobSeekerExperience>().FindAsync(e => e.Id == id && e.JobSeekerId == profile.Id && e.IsActive, ct: ct);
     }
 
-    private static JobSeekerExperienceDto ToDto(JobSeekerExperience e) => new()
+    /// <summary>Dates feed years-of-experience in JobMatchCalculator, so nonsense here would skew
+    /// every job match — rejected up front.</summary>
+    private static string? ValidateDates(CreateJobSeekerExperienceDto dto)
+    {
+        var today = DateOnly.FromDateTime(DateTime.UtcNow);
+        if (dto.StartDate is not { } start) return "تاريخ البداية مطلوب.";
+        if (start.Year < 1950 || start > today) return "تاريخ البداية غير صحيح.";
+        if (dto.EndDate is { } end)
+        {
+            if (end < start) return "تاريخ النهاية لازم يكون بعد تاريخ البداية.";
+            if (end > today) return "تاريخ النهاية مينفعش يكون في المستقبل.";
+        }
+        return null;
+    }
+
+    internal static JobSeekerExperienceDto ToDto(JobSeekerExperience e) => new()
     {
         Id = e.Id,
         CompanyName = e.CompanyName,

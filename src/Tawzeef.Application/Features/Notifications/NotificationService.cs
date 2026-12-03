@@ -69,7 +69,11 @@ public class NotificationService(
             OfficeId = officeId,
             RecipientUserId = recipientUserId,
             EventType = eventType,
-            Message = message,
+            // Safety cap (2026-12-03): a notification must never be the reason the action that
+            // triggered it fails — the stored copy is trimmed, the email below still gets it all.
+            Message = message.Length <= Notification.MessageMaxLength
+                ? message
+                : message[..(Notification.MessageMaxLength - 1)] + "…",
             RelatedType = relatedType,
             RelatedId = relatedId,
         }, ct);

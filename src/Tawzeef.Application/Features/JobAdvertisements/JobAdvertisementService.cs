@@ -96,6 +96,10 @@ public class JobAdvertisementService(IUnitOfWork uow, INotificationService notif
             a => a.EmployerId == employer.Id && a.OfficeId == dto.OfficeId, ct: ct);
         if (officeApplication is null)
             return ServiceResult<JobAdvertisementDto>.Forbidden("أكمل ملف الشركة وتقدّم لهذا المكتب قبل نشر إعلانات وظائف من خلاله.");
+        // Confirmed 2026-12-03 (WORKFLOWS §4 / TC-EMP-03): while the office has stopped cooperation,
+        // creating ads there is denied outright — the employer used to find out only at submit.
+        if (officeApplication.CooperationStatus != EmployerCooperationStatus.Active)
+            return ServiceResult<JobAdvertisementDto>.Forbidden("المكتب ده موقف التعاون مع شركتك حاليًا، فمينفعش تنزل إعلانات من خلاله.");
 
         var (requirements, requirementsError) = await JobAdvertisementRequirements.ValidateAsync(uow, dto, ct);
         if (requirementsError is not null) return ServiceResult<JobAdvertisementDto>.Invalid(requirementsError);
@@ -108,7 +112,7 @@ public class JobAdvertisementService(IUnitOfWork uow, INotificationService notif
         if (!package.IsActive) return ServiceResult<JobAdvertisementDto>.Invalid("هذه الباقة متوقفة ولا يمكن استخدامها حاليًا.");
 
         var ad = new JobAdvertisement { Id = Guid.NewGuid(), OfficeId = dto.OfficeId, EmployerId = employer.Id }.ApplyFrom(dto);
-        ad.CvViewLimit = package.CvViewLimit;
+        ad.SnapshotPackage(package); // the price this ad keeps, whatever the office changes later
         await JobAdvertisementRequirements.ApplyAsync(uow, ad, dto, requirements!, ct);
         await uow.Repository<JobAdvertisement>().AddAsync(ad, ct);
         await uow.SaveChangesAsync(ct);
@@ -130,15 +134,25 @@ public class JobAdvertisementService(IUnitOfWork uow, INotificationService notif
         var (requirements, requirementsError) = await JobAdvertisementRequirements.ValidateAsync(uow, dto, ct);
         if (requirementsError is not null) return ServiceResult<JobAdvertisementDto>.Invalid(requirementsError);
 
-        // Confirmed 2026-11-30: the employer can still change their package while editing a
-        // Draft/Rejected ad (or a live Published one, which demotes back to UnderReview below).
+        // Confirmed 2026-12-03: the package can change only BEFORE the ad was ever published. Once
+        // live, its duration and price are fixed (the payment is recorded against it) — changing
+        // it afterwards let an employer pay for the cheap package, then switch to the unlimited-CV
+        // one for free. A Draft/Rejected ad that was never published can still pick any package.
+        var packageChanged = dto.JobAdvertisementPackageId != ad.JobAdvertisementPackageId;
+        if (packageChanged && ad.PublishedAt is not null)
+            return ServiceResult<JobAdvertisementDto>.Invalid("مينفعش تغيّر الباقة بعد ما الإعلان اتنشر.");
+
         var package = await uow.Repository<JobAdvertisementPackage>().FindAsync(
             p => p.Id == dto.JobAdvertisementPackageId && p.OfficeId == ad.OfficeId, ct: ct);
         if (package is null) return ServiceResult<JobAdvertisementDto>.NotFound("الباقة غير موجودة.");
-        if (!package.IsActive) return ServiceResult<JobAdvertisementDto>.Invalid("هذه الباقة متوقفة ولا يمكن استخدامها حاليًا.");
+        // An unchanged package stays usable even if the office deactivated it since.
+        if (packageChanged && !package.IsActive)
+            return ServiceResult<JobAdvertisementDto>.Invalid("هذه الباقة متوقفة ولا يمكن استخدامها حاليًا.");
 
         ad.ApplyFrom(dto);
-        ad.CvViewLimit = package.CvViewLimit;
+        // A different package takes that package's CURRENT terms; keeping the same package keeps the
+        // terms this ad was created with (2026-12-03). Pre-snapshot rows get filled on first edit.
+        if (packageChanged || ad.PackagePrice is null) ad.SnapshotPackage(package);
         await JobAdvertisementRequirements.ApplyAsync(uow, ad, dto, requirements!, ct);
 
         // WORKFLOWS_AND_STATE_MACHINES.md §5: editing a live ad sends it back for re-approval
@@ -259,6 +273,11 @@ public class JobAdvertisementService(IUnitOfWork uow, INotificationService notif
             JobAdvertisementPackageId = ad.JobAdvertisementPackageId,
             CvViewLimit = ad.CvViewLimit,
         };
+        // A renewal is a new purchase — it takes the package's CURRENT price (2026-12-03).
+        var renewalPackage = ad.JobAdvertisementPackageId is { } renewalPackageId
+            ? await uow.Repository<JobAdvertisementPackage>().FindAsync(p => p.Id == renewalPackageId, ct: ct)
+            : null;
+        if (renewalPackage is not null) renewed.SnapshotPackage(renewalPackage);
         await uow.Repository<JobAdvertisement>().AddAsync(renewed, ct);
 
         var originalLanguages = await JobAdvertisementRequirements.LoadLanguagesAsync(uow, ad.Id, ct);

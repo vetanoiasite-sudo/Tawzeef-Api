@@ -79,7 +79,10 @@ builder.Services
             OnTokenValidated = async ctx =>
             {
                 var users = ctx.HttpContext.RequestServices.GetRequiredService<UserManager<ApplicationUser>>();
-                if (await ActiveAccountTokenCheck.ValidateAsync(ctx.Principal, users) != AccountTokenOutcome.Active)
+                var db = ctx.HttpContext.RequestServices.GetRequiredService<Tawzeef.Infrastructure.Persistence.AppDbContext>();
+                if (await ActiveAccountTokenCheck.ValidateAsync(ctx.Principal, users,
+                        officeId => db.EmploymentOffices.AnyAsync(o => o.Id == officeId && o.Status == Tawzeef.Domain.Enums.OfficeStatus.Active))
+                    != AccountTokenOutcome.Active)
                     ctx.Fail("The account this token belongs to is no longer active.");
             },
         };
@@ -97,9 +100,48 @@ builder.Services.AddCors(options =>
         .WithExposedHeaders("X-Pagination"));
 });
 
+// Confirmed 2026-12-03: the anonymous POST /api/auth/check-availability answers "is this national
+// ID / mobile / email already registered?", so without a cap anyone could enumerate who is
+// registered. A per-client-IP fixed window keeps it usable for real sign-ups (one registration
+// uses 2 checks; an office helping several people from one machine stays well under the cap).
+builder.Services.AddRateLimiter(options =>
+{
+    options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
+    options.OnRejected = async (ctx, ct) =>
+    {
+        ctx.HttpContext.Response.ContentType = "application/json";
+        await ctx.HttpContext.Response.WriteAsJsonAsync(new
+        {
+            isSuccess = false,
+            errorMessages = new[] { "محاولات كتير في وقت قصير — استنى شوية وجرّب تاني." },
+        }, ct);
+    };
+    void AddPerIpPolicy(string name, int permitLimit) =>
+        options.AddPolicy(name, httpContext =>
+            System.Threading.RateLimiting.RateLimitPartition.GetFixedWindowLimiter(
+                httpContext.Connection.RemoteIpAddress?.ToString() ?? "unknown",
+                _ => new System.Threading.RateLimiting.FixedWindowRateLimiterOptions
+                {
+                    PermitLimit = permitLimit,
+                    Window = TimeSpan.FromMinutes(10),
+                    QueueLimit = 0,
+                }));
+
+    AddPerIpPolicy(Tawzeef.Api.Common.RateLimitPolicies.RegistrationAvailability, 30);
+    AddPerIpPolicy(Tawzeef.Api.Common.RateLimitPolicies.AuthAttempts, 20);
+    AddPerIpPolicy(Tawzeef.Api.Common.RateLimitPolicies.OtpSend, 10);
+});
+
+// Behind a local reverse proxy/tunnel the socket peer is the proxy, not the user — read the real
+// client IP from X-Forwarded-For. Only loopback proxies are trusted (ForwardedHeadersOptions'
+// default KnownProxies), so a remote caller can't spoof its IP to dodge the limit above.
+builder.Services.Configure<Microsoft.AspNetCore.Builder.ForwardedHeadersOptions>(o =>
+    o.ForwardedHeaders = Microsoft.AspNetCore.HttpOverrides.ForwardedHeaders.XForwardedFor
+        | Microsoft.AspNetCore.HttpOverrides.ForwardedHeaders.XForwardedProto);
+
 // 6. Controllers + global permission filter, Swagger.
 builder.Services.AddControllers(o => o.Filters.Add<PermissionAuthorizationFilter>())
-    .AddJsonOptions(o => o.JsonSerializerOptions.Converters.Add(new System.Text.Json.Serialization.JsonStringEnumConverter()))
+    .AddJsonOptions(o => o.JsonSerializerOptions.Converters.Add(new Tawzeef.Api.Common.StrictStringEnumConverterFactory()))
     .ConfigureApiBehaviorOptions(o => o.InvalidModelStateResponseFactory = ctx =>
     {
         var errors = ctx.ModelState.Values.SelectMany(v => v.Errors).Select(e => e.ErrorMessage).ToArray();
@@ -121,6 +163,7 @@ using (var scope = app.Services.CreateScope())
 // 8. Assert every endpoint is classified — refuse to boot otherwise.
 PermissionEndpointAudit.AssertEveryEndpointIsClassified(app.Services);
 
+app.UseForwardedHeaders(); // first, so everything after sees the real client IP
 app.UseCors();
 app.UseGlobalErrorHandling(); // before auth, so auth failures are shaped too
 
@@ -138,6 +181,7 @@ app.UseStaticFiles();
 
 app.UseAuthentication();
 app.UseAuthorization();
+app.UseRateLimiter();
 
 app.MapControllers();
 app.MapGet("/health", () => Results.Ok(new { status = "ok" })).AllowAnonymous();

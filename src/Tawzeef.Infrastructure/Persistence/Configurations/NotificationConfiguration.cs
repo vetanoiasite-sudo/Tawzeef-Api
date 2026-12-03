@@ -13,7 +13,10 @@ public class NotificationConfiguration : IEntityTypeConfiguration<Notification>
 
         b.Property(x => x.EventType).IsRequired().HasMaxLength(80);
         b.Property(x => x.RelatedType).HasMaxLength(60);
-        b.Property(x => x.Message).IsRequired().HasMaxLength(1000);
+        // Widened 1000 → 4000 (2026-12-03): messages embed office-written text allowed up to 2000
+        // chars (resolution notes, suggestion replies, suspension reasons) — at 1000 a long note
+        // made the whole action fail with a truncation error. NotificationService also caps it.
+        b.Property(x => x.Message).IsRequired().HasMaxLength(Notification.MessageMaxLength);
 
         // DATABASE_DOCUMENTATION.md §7: the exact index the unread-count query runs against.
         b.HasIndex(x => new { x.RecipientUserId, x.ReadAt });

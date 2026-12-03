@@ -84,6 +84,15 @@ public class JobAdvertisement : IEntity
     /// A package's own CvViewLimit can change later without affecting an already-paid ad.</summary>
     public int? CvViewLimit { get; set; }
 
+    /// <summary>Confirmed 2026-12-03 (product owner): the package terms as they were when the
+    /// employer picked the package — an ad that already exists keeps this price even if the office
+    /// later changes the package; only ads created (or re-packaged/renewed) after the change get the
+    /// new price. Payment and expiry use these, never the package's live values. Null only on rows
+    /// predating this column (then the live package is used).</summary>
+    public decimal? PackagePrice { get; set; }
+    public string? PackageCurrency { get; set; }
+    public int? PackageDurationDays { get; set; }
+
     /// <summary>How many distinct applicants have had their CV unlocked so far — see
     /// ApplicantReviewService.GetCvAsync and JobApplication.CvViewedAt.</summary>
     public int CvViewsUsed { get; set; }

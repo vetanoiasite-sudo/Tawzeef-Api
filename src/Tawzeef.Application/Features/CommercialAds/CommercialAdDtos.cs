@@ -42,12 +42,16 @@ public class UpdateCommercialAdDto
 
 public class CommercialAdReasonDto
 {
-    [Required(ErrorMessage = "السبب مطلوب."), MaxLength(1000, ErrorMessage = "السبب طويل أكتر من اللازم.")]
+    // 500 = CommercialAds.RejectionReason's column length — 1000 here let 501–1000 chars fail as a 500.
+    [Required(ErrorMessage = "السبب مطلوب."), MaxLength(500, ErrorMessage = "السبب طويل أكتر من اللازم (500 حرف بحد أقصى).")]
     public string Reason { get; set; } = string.Empty;
 }
 
 public class CommercialAdPaymentDto
 {
+    /// <summary>Paid at a price that's no longer the package's current one (2026-12-03).</summary>
+    public bool IsOldPrice { get; set; }
+    public decimal? CurrentPackagePrice { get; set; }
     public Guid Id { get; set; }
     public string PaymentStatus { get; set; } = string.Empty;
     public decimal Amount { get; set; }
