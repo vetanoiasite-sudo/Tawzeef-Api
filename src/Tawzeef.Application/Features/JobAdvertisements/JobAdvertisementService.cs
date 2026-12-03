@@ -249,13 +249,10 @@ public class JobAdvertisementService(IUnitOfWork uow, INotificationService notif
             EmployerId = ad.EmployerId,
             Title = ad.Title,
             Description = ad.Description,
-            WorkingHours = ad.WorkingHours,
             Address = ad.Address,
             Governorate = ad.Governorate,
             City = ad.City,
-            EmploymentType = ad.EmploymentType,
             SalaryMin = ad.SalaryMin,
-            SalaryMax = ad.SalaryMax,
             VacancyCount = ad.VacancyCount,
             // Confirmed 2026-12-02: the category is the employer's own pick now, so it carries over
             // with every requirement field (and the language rows below) — this copy-list was a past bug.
@@ -265,7 +262,6 @@ public class JobAdvertisementService(IUnitOfWork uow, INotificationService notif
             RequiredDetailedCareerLevel = ad.RequiredDetailedCareerLevel,
             RequiredComputerSkills = ad.RequiredComputerSkills,
             RequiredEducationLevel = ad.RequiredEducationLevel,
-            RequiredMinYearsOfExperience = ad.RequiredMinYearsOfExperience,
             RequiredConscription = ad.RequiredConscription,
             RenewedFromAdvertisementId = ad.Id,
             // Confirmed 2026-11-30: carries over the same package the employer already picked —
@@ -273,6 +269,8 @@ public class JobAdvertisementService(IUnitOfWork uow, INotificationService notif
             JobAdvertisementPackageId = ad.JobAdvertisementPackageId,
             CvViewLimit = ad.CvViewLimit,
         };
+        // Every 2026-12-03 job term too (one shared copy so none is forgotten).
+        JobAdvertisementTerms.CopyTo(ad, renewed);
         // A renewal is a new purchase — it takes the package's CURRENT price (2026-12-03).
         var renewalPackage = ad.JobAdvertisementPackageId is { } renewalPackageId
             ? await uow.Repository<JobAdvertisementPackage>().FindAsync(p => p.Id == renewalPackageId, ct: ct)

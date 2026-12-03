@@ -11,12 +11,13 @@ namespace Tawzeef.Application.Features.Employers;
 
 public class EmployerReviewService(IUnitOfWork uow, IFileStorage fileStorage, INotificationService notificationService) : IEmployerReviewService
 {
-    private static string DocumentTypeLabel(EmployerDocumentType t) => t switch
+    private static string DocumentTypeLabel(EmployerDocumentType t) => EmployerRequiredDocuments.Label(t);
+
+    private static string BusinessTypeLabel(EmployerBusinessType t) => t switch
     {
-        EmployerDocumentType.CommercialRegister => "السجل التجاري",
-        EmployerDocumentType.TaxCard => "البطاقة الضريبية",
-        EmployerDocumentType.OwnerNationalId => "بطاقة الرقم القومي للمالك",
-        _ => t.ToString(),
+        EmployerBusinessType.Pharmacy => "صيدلية",
+        EmployerBusinessType.Shop => "محل",
+        _ => "أخرى",
     };
 
     /// <summary>employers.viewdocuments — a reviewer streams the actual file, not just its
@@ -109,9 +110,42 @@ public class EmployerReviewService(IUnitOfWork uow, IFileStorage fileStorage, IN
         var (employer, application, error) = await LoadReviewableEmployerWithApplicationAsync(officeId, employerId, ct);
         if (error is not null) return ServiceResult<EmployerProfileDto>.NotFound(error);
 
+        // 2026-12-03: website/phone format checked; the recruitment officer is NOT required here —
+        // the office may not know it (only the employer's own form requires it).
+        var (website, websiteError) = EmployerContactRules.NormalizeWebsite(dto.Website);
+        var validationError = websiteError ?? EmployerContactRules.ValidatePhoneIfPresent(dto.HiringContactPhone);
+        if (dto.BusinessType is { } requestedType && !Enum.IsDefined(requestedType)) validationError ??= "نوع النشاط غير صالح.";
+        if (validationError is not null) return ServiceResult<EmployerProfileDto>.Invalid(validationError);
+
         // Same field set as EmployerProfileService.UpdateMyProfileAsync — deliberately no
-        // RevertApprovalIfNeeded here (this method's own doc comment explains why).
-        employer!.BusinessActivity = dto.BusinessActivity?.Trim();
+        // RevertApprovalIfNeeded here for typo fixes (this method's own doc comment explains why)...
+        var previousRequired = EmployerRequiredDocuments.For(employer!.BusinessType);
+        if (dto.BusinessType is { } newType) employer.BusinessType = newType;
+        employer.Website = website;
+        employer.HiringContactName = string.IsNullOrWhiteSpace(dto.HiringContactName) ? null : dto.HiringContactName.Trim();
+        employer.HiringContactPhone = string.IsNullOrWhiteSpace(dto.HiringContactPhone) ? null : dto.HiringContactPhone.Trim();
+        employer.HiringContactEmail = string.IsNullOrWhiteSpace(dto.HiringContactEmail) ? null : dto.HiringContactEmail.Trim();
+
+        // ...except when the office changes the business type so MORE documents become required
+        // (e.g. Other -> Pharmacy): no office's approval covers what's now required, so they all go
+        // back to UnderReview until the new documents are uploaded and approved.
+        var newlyRequired = EmployerRequiredDocuments.For(employer.BusinessType).Except(previousRequired).ToList();
+        if (newlyRequired.Count > 0)
+        {
+            var approvedAnywhere = await uow.Repository<EmployerOfficeApplication>().ListAsync(
+                a => a.EmployerId == employer.Id && a.VerificationStatus == EmployerVerificationStatus.Approved, ct: ct);
+            foreach (var approved in approvedAnywhere)
+            {
+                approved.VerificationStatus = EmployerVerificationStatus.UnderReview;
+                uow.Repository<EmployerOfficeApplication>().Update(approved);
+            }
+            await notificationService.CreateAsync(
+                officeId, employer.UserId, "EmployerProfile.DocumentsRequired",
+                $"نوع نشاط شركتك اتحدد كـ\"{BusinessTypeLabel(employer.BusinessType)}\" — ارفع: {string.Join("، ", newlyRequired.Select(EmployerRequiredDocuments.Label))}.",
+                nameof(Employer), employer.Id, ct);
+        }
+
+        employer.BusinessActivity = dto.BusinessActivity?.Trim();
         employer.Address = dto.Address?.Trim();
         employer.Governorate = dto.Governorate?.Trim();
         employer.City = dto.City?.Trim();
@@ -174,7 +208,7 @@ public class EmployerReviewService(IUnitOfWork uow, IFileStorage fileStorage, IN
                 .Where(d => d.Id == document.Id || OfficeDocumentReviews.StatusIn(officeReviews, d.Id) == DocumentReviewStatus.Approved)
                 .Select(d => d.DocumentType)
                 .ToHashSet();
-            var allApproved = Enum.GetValues<EmployerDocumentType>().All(approvedTypes.Contains);
+            var allApproved = EmployerRequiredDocuments.For(employer.BusinessType).All(approvedTypes.Contains);
             if (allApproved)
             {
                 application.VerificationStatus = EmployerVerificationStatus.Approved;
@@ -241,10 +275,10 @@ public class EmployerReviewService(IUnitOfWork uow, IFileStorage fileStorage, IN
         var approvedTypes = documents
             .Where(d => OfficeDocumentReviews.StatusIn(officeReviews, d.Id) == DocumentReviewStatus.Approved)
             .Select(d => d.DocumentType).ToHashSet();
-        var notReady = Enum.GetValues<EmployerDocumentType>().Where(t => !approvedTypes.Contains(t)).ToList();
+        var notReady = EmployerRequiredDocuments.For(employer!.BusinessType).Where(t => !approvedTypes.Contains(t)).ToList();
         if (notReady.Count > 0)
             return ServiceResult<EmployerProfileDto>.Invalid(
-                $"يجب الموافقة على كل المستندات المطلوبة أولًا — لم تتم الموافقة على: {string.Join(", ", notReady)}.");
+                $"يجب الموافقة على كل المستندات المطلوبة أولًا — لم تتم الموافقة على: {string.Join("، ", notReady.Select(EmployerRequiredDocuments.Label))}.");
 
         application.VerificationStatus = EmployerVerificationStatus.Approved;
         application.ApprovedBy = reviewerId;

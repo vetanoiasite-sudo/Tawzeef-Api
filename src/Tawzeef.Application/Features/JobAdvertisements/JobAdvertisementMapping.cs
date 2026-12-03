@@ -12,13 +12,10 @@ internal static class JobAdvertisementMapping
         ad.JobAdvertisementPackageId = dto.JobAdvertisementPackageId;
         ad.Title = dto.Title.Trim();
         ad.Description = dto.Description?.Trim();
-        ad.WorkingHours = dto.WorkingHours?.Trim();
         ad.Address = dto.Address?.Trim();
         ad.Governorate = dto.Governorate?.Trim();
         ad.City = dto.City?.Trim();
-        ad.EmploymentType = dto.EmploymentType;
         ad.SalaryMin = dto.SalaryMin;
-        ad.SalaryMax = dto.SalaryMax;
         ad.VacancyCount = dto.VacancyCount <= 0 ? 1 : dto.VacancyCount;
         return ad;
     }
@@ -39,7 +36,7 @@ internal static class JobAdvertisementMapping
         RequiredDetailedCareerLevel = ad.RequiredDetailedCareerLevel?.ToString(),
         RequiredComputerSkills = ad.RequiredComputerSkills,
         RequiredEducationLevel = ad.RequiredEducationLevel?.ToString(),
-        RequiredMinYearsOfExperience = ad.RequiredMinYearsOfExperience,
+        RequiredExperience = ad.RequiredExperience?.ToString(),
         RequiredConscription = ad.RequiredConscription?.ToString(),
         SubmittedAt = ad.SubmittedAt,
         PublishedAt = ad.PublishedAt,
@@ -60,22 +57,19 @@ internal static class JobAdvertisementMapping
         Id = ad.Id,
         Title = ad.Title,
         Description = ad.Description,
-        WorkingHours = ad.WorkingHours,
         Address = ad.Address,
         CategoryId = ad.CategoryId,
         CategoryName = categoryName,
         Governorate = ad.Governorate,
         City = ad.City,
-        EmploymentType = ad.EmploymentType?.ToString(),
         SalaryMin = ad.SalaryMin,
-        SalaryMax = ad.SalaryMax,
         VacancyCount = ad.VacancyCount,
+        Terms = JobAdvertisementTerms.ToDto(ad),
         RequiredJobTitle = ad.RequiredJobTitle,
         RequiredCareerLevel = ad.RequiredCareerLevel?.ToString(),
         RequiredDetailedCareerLevel = ad.RequiredDetailedCareerLevel?.ToString(),
         RequiredComputerSkills = ad.RequiredComputerSkills,
         RequiredEducationLevel = ad.RequiredEducationLevel?.ToString(),
-        RequiredMinYearsOfExperience = ad.RequiredMinYearsOfExperience,
         RequiredConscription = ad.RequiredConscription?.ToString(),
         RequiredLanguages = JobAdvertisementRequirements.ToDtos(languages),
         Status = ad.Status.ToString(),

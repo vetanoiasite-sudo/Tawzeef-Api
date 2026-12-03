@@ -156,6 +156,25 @@ public class RegisterEmployerDto
     [Required(ErrorMessage = "اسم الشركة مطلوب."), MaxLength(250, ErrorMessage = "الاسم طويل أكتر من اللازم.")]
     public string DisplayName { get; set; } = string.Empty;
 
+    /// <summary>Confirmed 2026-12-03 (product owner): Pharmacy / Shop / Other — decides the extra
+    /// required documents (EmployerRequiredDocuments).</summary>
+    [Required(ErrorMessage = "اختار نوع النشاط.")]
+    public EmployerBusinessType? BusinessType { get; set; }
+
+    /// <summary>Optional website or social page.</summary>
+    [MaxLength(300, ErrorMessage = "لينك الموقع طويل أكتر من اللازم.")]
+    public string? Website { get; set; }
+
+    /// <summary>The recruitment officer — name + phone required, email optional (2026-12-03).</summary>
+    [Required(ErrorMessage = "اسم مسئول التوظيف مطلوب."), MaxLength(200, ErrorMessage = "اسم مسئول التوظيف طويل أكتر من اللازم.")]
+    public string HiringContactName { get; set; } = string.Empty;
+
+    [Required(ErrorMessage = "رقم مسئول التوظيف مطلوب."), MaxLength(30, ErrorMessage = "رقم مسئول التوظيف طويل أكتر من اللازم.")]
+    public string HiringContactPhone { get; set; } = string.Empty;
+
+    [MaxLength(200, ErrorMessage = "إيميل مسئول التوظيف طويل أكتر من اللازم."), EmailAddress(ErrorMessage = "إيميل مسئول التوظيف غير صالح.")]
+    public string? HiringContactEmail { get; set; }
+
     /// <summary>At least one office, or AllOffices — same reasoning as RegisterJobSeekerDto's own
     /// OfficeIds/AllOffices (confirmed 2026-11-24: employer registration mirrors job-seeker
     /// registration exactly, office choice included). More offices can still be added later via

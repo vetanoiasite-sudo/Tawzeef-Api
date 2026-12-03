@@ -68,6 +68,17 @@ public class EmployerProfileDto
     public string? RepresentativeName { get; set; }
     public string? RepresentativeRole { get; set; }
 
+    /// <summary>Pharmacy / Shop / Other (2026-12-03) — decides RequiredDocumentTypes.</summary>
+    public string BusinessType { get; set; } = string.Empty;
+    public string? Website { get; set; }
+    public string? HiringContactName { get; set; }
+    public string? HiringContactPhone { get; set; }
+    public string? HiringContactEmail { get; set; }
+
+    /// <summary>Server-driven list of the documents this employer must have, for its business
+    /// type — the frontend renders upload slots / missing-document hints from this, never its own copy.</summary>
+    public List<string> RequiredDocumentTypes { get; set; } = [];
+
     /// <summary>A relative API path (e.g. /api/employers/{id}/logo), never the raw storage key —
     /// null when no logo has been uploaded yet. The endpoint it points to is [AllowAnonymous].</summary>
     public string? LogoUrl { get; set; }
@@ -112,4 +123,19 @@ public class UpdateEmployerProfileDto
 
     [MaxLength(100, ErrorMessage = "المنصب الوظيفي طويل أكتر من اللازم.")]
     public string? RepresentativeRole { get; set; }
+
+    /// <summary>Null keeps the current type (2026-12-03).</summary>
+    public Tawzeef.Domain.Enums.EmployerBusinessType? BusinessType { get; set; }
+
+    [MaxLength(300, ErrorMessage = "لينك الموقع طويل أكتر من اللازم.")]
+    public string? Website { get; set; }
+
+    [MaxLength(200, ErrorMessage = "اسم مسئول التوظيف طويل أكتر من اللازم.")]
+    public string? HiringContactName { get; set; }
+
+    [MaxLength(30, ErrorMessage = "رقم مسئول التوظيف طويل أكتر من اللازم.")]
+    public string? HiringContactPhone { get; set; }
+
+    [MaxLength(200, ErrorMessage = "إيميل مسئول التوظيف طويل أكتر من اللازم."), EmailAddress(ErrorMessage = "إيميل مسئول التوظيف غير صالح.")]
+    public string? HiringContactEmail { get; set; }
 }

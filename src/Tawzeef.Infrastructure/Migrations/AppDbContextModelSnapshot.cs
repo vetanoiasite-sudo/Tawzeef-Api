@@ -611,6 +611,9 @@ namespace Tawzeef.Infrastructure.Migrations
                         .HasMaxLength(200)
                         .HasColumnType("nvarchar(200)");
 
+                    b.Property<byte>("BusinessType")
+                        .HasColumnType("tinyint");
+
                     b.Property<string>("City")
                         .HasMaxLength(100)
                         .HasColumnType("nvarchar(100)");
@@ -636,6 +639,18 @@ namespace Tawzeef.Infrastructure.Migrations
 
                     b.Property<string>("Governorate")
                         .HasColumnType("nvarchar(max)");
+
+                    b.Property<string>("HiringContactEmail")
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
+                    b.Property<string>("HiringContactName")
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
+                    b.Property<string>("HiringContactPhone")
+                        .HasMaxLength(30)
+                        .HasColumnType("nvarchar(30)");
 
                     b.Property<bool>("IsActive")
                         .HasColumnType("bit");
@@ -673,6 +688,10 @@ namespace Tawzeef.Infrastructure.Migrations
 
                     b.Property<Guid>("UserId")
                         .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("Website")
+                        .HasMaxLength(300)
+                        .HasColumnType("nvarchar(300)");
 
                     b.HasKey("Id");
 
@@ -1168,7 +1187,18 @@ namespace Tawzeef.Infrastructure.Migrations
                         .ValueGeneratedOnAdd()
                         .HasColumnType("uniqueidentifier");
 
+                    b.Property<bool>("AccommodationProvided")
+                        .HasColumnType("bit");
+
                     b.Property<string>("Address")
+                        .HasMaxLength(300)
+                        .HasColumnType("nvarchar(300)");
+
+                    b.Property<string>("Allowances")
+                        .HasMaxLength(300)
+                        .HasColumnType("nvarchar(300)");
+
+                    b.Property<string>("AnnualRaise")
                         .HasMaxLength(300)
                         .HasColumnType("nvarchar(300)");
 
@@ -1187,6 +1217,14 @@ namespace Tawzeef.Infrastructure.Migrations
 
                     b.Property<DateTime?>("ClosedAt")
                         .HasColumnType("datetime2");
+
+                    b.Property<string>("Commissions")
+                        .HasMaxLength(300)
+                        .HasColumnType("nvarchar(300)");
+
+                    b.Property<string>("ComputerSkillsNote")
+                        .HasMaxLength(300)
+                        .HasColumnType("nvarchar(300)");
 
                     b.Property<Guid?>("CreatedBy")
                         .HasColumnType("uniqueidentifier");
@@ -1207,9 +1245,6 @@ namespace Tawzeef.Infrastructure.Migrations
                     b.Property<Guid>("EmployerId")
                         .HasColumnType("uniqueidentifier");
 
-                    b.Property<byte?>("EmploymentType")
-                        .HasColumnType("tinyint");
-
                     b.Property<DateTime?>("ExpiresAt")
                         .HasColumnType("datetime2");
 
@@ -1219,11 +1254,18 @@ namespace Tawzeef.Infrastructure.Migrations
                     b.Property<string>("Governorate")
                         .HasColumnType("nvarchar(max)");
 
+                    b.Property<bool>("HealthInsurance")
+                        .HasColumnType("bit");
+
                     b.Property<bool>("IsActive")
                         .HasColumnType("bit");
 
                     b.Property<Guid?>("JobAdvertisementPackageId")
                         .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("LanguagesNote")
+                        .HasMaxLength(300)
+                        .HasColumnType("nvarchar(300)");
 
                     b.Property<DateTime?>("MatchNotificationsSentAt")
                         .HasColumnType("datetime2");
@@ -1236,6 +1278,10 @@ namespace Tawzeef.Infrastructure.Migrations
 
                     b.Property<Guid>("OfficeId")
                         .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("OtherDetails")
+                        .HasMaxLength(2000)
+                        .HasColumnType("nvarchar(2000)");
 
                     b.Property<string>("PackageCurrency")
                         .HasMaxLength(10)
@@ -1260,6 +1306,15 @@ namespace Tawzeef.Infrastructure.Migrations
                     b.Property<Guid?>("RenewedFromAdvertisementId")
                         .HasColumnType("uniqueidentifier");
 
+                    b.Property<bool>("RequireNearResidence")
+                        .HasColumnType("bit");
+
+                    b.Property<byte?>("RequiredAgeMax")
+                        .HasColumnType("tinyint");
+
+                    b.Property<byte?>("RequiredAgeMin")
+                        .HasColumnType("tinyint");
+
                     b.Property<byte?>("RequiredCareerLevel")
                         .HasColumnType("tinyint");
 
@@ -1275,21 +1330,38 @@ namespace Tawzeef.Infrastructure.Migrations
                     b.Property<byte?>("RequiredEducationLevel")
                         .HasColumnType("tinyint");
 
+                    b.Property<byte?>("RequiredExperience")
+                        .HasColumnType("tinyint");
+
+                    b.Property<byte?>("RequiredGender")
+                        .HasColumnType("tinyint");
+
                     b.Property<string>("RequiredJobTitle")
                         .HasMaxLength(200)
                         .HasColumnType("nvarchar(200)");
 
-                    b.Property<int?>("RequiredMinYearsOfExperience")
-                        .HasColumnType("int");
+                    b.Property<byte?>("RequiredSocialStatus")
+                        .HasColumnType("tinyint");
 
-                    b.Property<decimal?>("SalaryMax")
-                        .HasColumnType("decimal(18,2)");
+                    b.Property<string>("ResidenceArea")
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<string>("ResidenceGovernorate")
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
 
                     b.Property<decimal?>("SalaryMin")
                         .HasColumnType("decimal(18,2)");
 
+                    b.Property<bool>("SocialInsurance")
+                        .HasColumnType("bit");
+
                     b.Property<byte>("Status")
                         .HasColumnType("tinyint");
+
+                    b.Property<bool>("StudentsAllowed")
+                        .HasColumnType("bit");
 
                     b.Property<DateTime?>("SubmittedAt")
                         .HasColumnType("datetime2");
@@ -1299,12 +1371,18 @@ namespace Tawzeef.Infrastructure.Migrations
                         .HasMaxLength(200)
                         .HasColumnType("nvarchar(200)");
 
+                    b.Property<bool>("TransportProvided")
+                        .HasColumnType("bit");
+
                     b.Property<int>("VacancyCount")
                         .HasColumnType("int");
 
-                    b.Property<string>("WorkingHours")
-                        .HasMaxLength(100)
-                        .HasColumnType("nvarchar(100)");
+                    b.Property<int>("WeeklyOffDays")
+                        .HasColumnType("int");
+
+                    b.Property<string>("WorkShiftsJson")
+                        .HasMaxLength(1000)
+                        .HasColumnType("nvarchar(1000)");
 
                     b.HasKey("Id");
 

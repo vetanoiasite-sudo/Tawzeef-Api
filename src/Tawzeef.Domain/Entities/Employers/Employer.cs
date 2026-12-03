@@ -29,6 +29,21 @@ public class Employer : IEntity
     public string? RepresentativeName { get; set; }
     public string? RepresentativeRole { get; set; }
 
+    /// <summary>Confirmed 2026-12-03 (product owner): decides the extra required documents —
+    /// Pharmacy adds the pharmacy licence, Shop adds the lease contract + shop licence, Other
+    /// (company, factory, anything else) needs only the base 3. Existing employers default to Other.</summary>
+    public EmployerBusinessType BusinessType { get; set; } = EmployerBusinessType.Other;
+
+    /// <summary>Optional website or social page link (2026-12-03). Private, like the contact info.</summary>
+    public string? Website { get; set; }
+
+    /// <summary>The recruitment officer (2026-12-03) — separate from the company representative.
+    /// Name + phone are required from the employer (registration and their own profile edits);
+    /// email is optional. Null on employers registered before this existed. Private: never public.</summary>
+    public string? HiringContactName { get; set; }
+    public string? HiringContactPhone { get; set; }
+    public string? HiringContactEmail { get; set; }
+
     /// <summary>Company logo — unlike every other upload in this app, this is meant to be
     /// publicly visible on job listings, so it's served through an [AllowAnonymous] endpoint
     /// instead of the authenticated-only document download pattern. No review workflow: a new

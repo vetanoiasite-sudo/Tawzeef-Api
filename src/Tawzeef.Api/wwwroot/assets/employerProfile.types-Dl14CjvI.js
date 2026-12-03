@@ -1,0 +1,1 @@
+var e=[`Pharmacy`,`Shop`,`Other`];function t(e){let t=[`CommercialRegister`,`TaxCard`,`OwnerNationalId`];return e===`Pharmacy`?[...t,`PharmacyLicense`]:e===`Shop`?[...t,`ShopLeaseContract`,`ShopLicense`]:t}export{t as n,e as t};

@@ -50,6 +50,9 @@ internal static class JobAdvertisementRequirements
         if (languages.Select(l => l.LanguageCode).Distinct().Count() != languages.Count)
             return (null, "متكررش نفس اللغة أكتر من مرة.");
 
+        var termsError = await JobAdvertisementTerms.ValidateAsync(uow, dto.Terms, ct);
+        if (termsError is not null) return (null, termsError);
+
         return (new ValidatedRequirements(category!, title, languages), null);
     }
 
@@ -65,8 +68,10 @@ internal static class JobAdvertisementRequirements
         ad.RequiredDetailedCareerLevel = IsEngineering(validated.Category) ? dto.RequiredDetailedCareerLevel : null;
         ad.RequiredComputerSkills = dto.RequiredComputerSkills;
         ad.RequiredEducationLevel = dto.RequiredEducationLevel;
-        ad.RequiredMinYearsOfExperience = dto.RequiredMinYearsOfExperience is > 0 ? dto.RequiredMinYearsOfExperience : null;
         ad.RequiredConscription = dto.RequiredConscription;
+
+        // After RequiredComputerSkills is set — the computer note is kept only when it's required.
+        JobAdvertisementTerms.Apply(ad, dto.Terms);
 
         await ReplaceLanguagesAsync(uow, ad.Id,
             validated.Languages.Select(l => new JobAdvertisementLanguageRequirement

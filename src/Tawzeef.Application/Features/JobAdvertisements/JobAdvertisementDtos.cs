@@ -26,9 +26,6 @@ public class CreateJobAdvertisementDto
     [MaxLength(4000, ErrorMessage = "وصف الوظيفة طويل أكتر من اللازم.")]
     public string? Description { get; set; }
 
-    [MaxLength(100, ErrorMessage = "ساعات العمل طويلة أكتر من اللازم.")]
-    public string? WorkingHours { get; set; }
-
     [MaxLength(300, ErrorMessage = "العنوان طويل أكتر من اللازم.")]
     public string? Address { get; set; }
 
@@ -43,10 +40,13 @@ public class CreateJobAdvertisementDto
     [MaxLength(100, ErrorMessage = "اسم المدينة طويل أكتر من اللازم.")]
     public string? City { get; set; }
 
-    public EmploymentType? EmploymentType { get; set; }
+    /// <summary>The minimum salary (2026-12-03: no maximum anymore).</summary>
+    [Range(0, 100_000_000, ErrorMessage = "الراتب مش صحيح.")]
     public decimal? SalaryMin { get; set; }
-    public decimal? SalaryMax { get; set; }
     public int VacancyCount { get; set; } = 1;
+
+    /// <summary>2026-12-03 job terms (JobAdvertisementTerms). Null keeps the ad's current terms.</summary>
+    public JobAdTermsInputDto? Terms { get; set; }
 
     /// <summary>Must be an active JobTitleOption of the chosen category, when set.</summary>
     [MaxLength(200, ErrorMessage = "المسمى الوظيفي طويل أكتر من اللازم.")]
@@ -58,9 +58,6 @@ public class CreateJobAdvertisementDto
     public DetailedCareerLevel? RequiredDetailedCareerLevel { get; set; }
     public bool RequiredComputerSkills { get; set; }
     public RequiredEducationLevel? RequiredEducationLevel { get; set; }
-
-    [Range(0, 50, ErrorMessage = "سنين الخبرة المطلوبة لازم تكون بين 0 و50.")]
-    public int? RequiredMinYearsOfExperience { get; set; }
 
     public ConscriptionRequirement? RequiredConscription { get; set; }
 
@@ -126,7 +123,7 @@ public class JobAdvertisementListItemDto
     public string? RequiredDetailedCareerLevel { get; set; }
     public bool RequiredComputerSkills { get; set; }
     public string? RequiredEducationLevel { get; set; }
-    public int? RequiredMinYearsOfExperience { get; set; }
+    public string? RequiredExperience { get; set; }
     public string? RequiredConscription { get; set; }
     public DateTime? SubmittedAt { get; set; }
     public DateTime? PublishedAt { get; set; }
@@ -151,7 +148,6 @@ public class JobAdvertisementDto
     public Guid Id { get; set; }
     public string Title { get; set; } = string.Empty;
     public string? Description { get; set; }
-    public string? WorkingHours { get; set; }
     public string? Address { get; set; }
 
     /// <summary>Null only for old drafts that predate the required category — approval is blocked
@@ -161,17 +157,15 @@ public class JobAdvertisementDto
 
     public string? Governorate { get; set; }
     public string? City { get; set; }
-    public string? EmploymentType { get; set; }
     public decimal? SalaryMin { get; set; }
-    public decimal? SalaryMax { get; set; }
     public int VacancyCount { get; set; }
+    public JobAdTermsDto Terms { get; set; } = new();
 
     public string? RequiredJobTitle { get; set; }
     public string? RequiredCareerLevel { get; set; }
     public string? RequiredDetailedCareerLevel { get; set; }
     public bool RequiredComputerSkills { get; set; }
     public string? RequiredEducationLevel { get; set; }
-    public int? RequiredMinYearsOfExperience { get; set; }
     public string? RequiredConscription { get; set; }
     public List<JobAdvertisementLanguageRequirementDto> RequiredLanguages { get; set; } = [];
 

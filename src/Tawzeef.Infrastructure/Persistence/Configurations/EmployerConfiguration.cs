@@ -20,6 +20,10 @@ public class EmployerConfiguration : IEntityTypeConfiguration<Employer>
         b.Property(x => x.CompanyPhone).HasMaxLength(30);
         b.Property(x => x.RepresentativeName).HasMaxLength(200);
         b.Property(x => x.RepresentativeRole).HasMaxLength(100);
+        b.Property(x => x.Website).HasMaxLength(300);
+        b.Property(x => x.HiringContactName).HasMaxLength(200);
+        b.Property(x => x.HiringContactPhone).HasMaxLength(30);
+        b.Property(x => x.HiringContactEmail).HasMaxLength(200);
         b.Property(x => x.LogoStorageKey).HasMaxLength(500);
         b.Property(x => x.LogoOriginalFileName).HasMaxLength(260);
         b.Property(x => x.LogoContentType).HasMaxLength(100);

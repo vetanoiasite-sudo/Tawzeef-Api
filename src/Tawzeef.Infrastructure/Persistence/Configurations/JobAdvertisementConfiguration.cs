@@ -13,12 +13,21 @@ public class JobAdvertisementConfiguration : IEntityTypeConfiguration<JobAdverti
 
         b.Property(x => x.Title).IsRequired().HasMaxLength(200);
         b.Property(x => x.Description).HasMaxLength(4000);
-        b.Property(x => x.WorkingHours).HasMaxLength(100);
         b.Property(x => x.Address).HasMaxLength(300);
         b.Property(x => x.City).HasMaxLength(100);
         b.Property(x => x.RequiredJobTitle).HasMaxLength(200);
         b.Property(x => x.SalaryMin).HasColumnType("decimal(18,2)");
-        b.Property(x => x.SalaryMax).HasColumnType("decimal(18,2)");
+
+        // Job terms (2026-12-03).
+        b.Property(x => x.WorkShiftsJson).HasMaxLength(1000);
+        b.Property(x => x.Commissions).HasMaxLength(300);
+        b.Property(x => x.AnnualRaise).HasMaxLength(300);
+        b.Property(x => x.Allowances).HasMaxLength(300);
+        b.Property(x => x.OtherDetails).HasMaxLength(2000);
+        b.Property(x => x.ComputerSkillsNote).HasMaxLength(300);
+        b.Property(x => x.LanguagesNote).HasMaxLength(300);
+        b.Property(x => x.ResidenceGovernorate).HasMaxLength(100);
+        b.Property(x => x.ResidenceArea).HasMaxLength(100);
         b.Property(x => x.PackagePrice).HasColumnType("decimal(18,2)");
         b.Property(x => x.PackageCurrency).HasMaxLength(10);
         b.Property(x => x.RejectionReason).HasMaxLength(500);

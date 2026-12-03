@@ -1,1 +1,0 @@
-import{_ as e,r as t}from"./clsx-DMhiquyk.js";var n={list:e=>t.get(`/api/cities`,{query:{governorateId:e}})},r={all:[`cities`],list:e=>[...r.all,`list`,e]};function i(t){return e({queryKey:r.list(t??``),queryFn:()=>n.list(t),enabled:!!t,staleTime:6e4})}export{i as t};

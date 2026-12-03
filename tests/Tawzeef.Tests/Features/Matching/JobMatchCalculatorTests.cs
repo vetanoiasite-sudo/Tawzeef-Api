@@ -39,7 +39,7 @@ public class JobMatchCalculatorTests
     public void YearsOfExperience_OngoingJob_CountsUpToToday()
     {
         var ad = Ad();
-        ad.RequiredMinYearsOfExperience = 3;
+        ad.RequiredExperience = ExperienceRange.ThreeToFiveYears;
         var today = DateOnly.FromDateTime(DateTime.UtcNow);
 
         var ongoingFourYears = new[] { Experience(today.AddYears(-4), null) };
@@ -95,7 +95,7 @@ public class JobMatchCalculatorTests
         var ad = Ad();
         ad.RequiredJobTitle = "  ";
         ad.RequiredComputerSkills = false;
-        ad.RequiredMinYearsOfExperience = 0;
+        ad.RequiredExperience = ExperienceRange.NoExperience;
         ad.Governorate = "";
         var seeker = Seeker();
 
@@ -227,7 +227,7 @@ public class JobMatchCalculatorTests
     public void YearsOfExperience_ComputedFromExperienceRows_IgnoringProfileFallback()
     {
         var ad = Ad();
-        ad.RequiredMinYearsOfExperience = 3;
+        ad.RequiredExperience = ExperienceRange.ThreeToFiveYears;
         var seeker = Seeker();
         seeker.YearsOfExperience = 10; // ignored once experience rows exist
 
@@ -246,7 +246,7 @@ public class JobMatchCalculatorTests
     public void YearsOfExperience_NegativeRangeCountsAsZero()
     {
         var ad = Ad();
-        ad.RequiredMinYearsOfExperience = 1;
+        ad.RequiredExperience = ExperienceRange.OneToThreeYears;
         var seeker = Seeker();
         var reversed = new[] { Experience(new DateOnly(2022, 1, 1), new DateOnly(2010, 1, 1)) };
         Assert.Equal(1, Calc(ad, seeker, experiences: reversed).Matched);
@@ -256,7 +256,7 @@ public class JobMatchCalculatorTests
     public void YearsOfExperience_FallsBackToProfileWhenNoExperienceRows()
     {
         var ad = Ad();
-        ad.RequiredMinYearsOfExperience = 3;
+        ad.RequiredExperience = ExperienceRange.ThreeToFiveYears;
         var seeker = Seeker();
 
         seeker.YearsOfExperience = 5;
@@ -270,16 +270,90 @@ public class JobMatchCalculatorTests
     }
 
     [Fact]
-    public void Governorate_CountedWhenSet_TrimmedEquality()
+    public void JobLocation_IsDisplayOnly_UnlessNearResidenceIsRequired()
     {
+        // 2026-12-03: the job's own governorate no longer counts by itself.
         var ad = Ad();
-        ad.Governorate = "القاهرة ";
+        ad.Governorate = "القاهرة";
         var seeker = Seeker();
+        seeker.Governorate = "الجيزة";
+        Assert.Equal(new JobMatchResult(1, 1, 100), Calc(ad, seeker));
+
+        // "شرط قرب السكن" on: the seeker's governorate must match (trimmed)...
+        ad.RequireNearResidence = true;
+        ad.ResidenceGovernorate = "القاهرة ";
+        Assert.Equal(new JobMatchResult(1, 2, 50), Calc(ad, seeker));
         seeker.Governorate = " القاهرة";
         Assert.Equal(new JobMatchResult(2, 2, 100), Calc(ad, seeker));
 
-        seeker.Governorate = "الجيزة";
+        // ...and the area too, when the ad names one.
+        ad.ResidenceArea = "مدينة نصر";
+        seeker.City = "المعادي";
         Assert.Equal(new JobMatchResult(1, 2, 50), Calc(ad, seeker));
+        seeker.City = "مدينة نصر";
+        Assert.Equal(new JobMatchResult(2, 2, 100), Calc(ad, seeker));
+    }
+
+    [Theory]
+    [InlineData(ExperienceRange.LessThanOneYear, 0, false)]
+    [InlineData(ExperienceRange.LessThanOneYear, 1, true)]
+    [InlineData(ExperienceRange.OneToThreeYears, 7, true)] // minimum: more experience still matches
+    [InlineData(ExperienceRange.ThreeToFiveYears, 2, false)]
+    [InlineData(ExperienceRange.TenPlusYears, 10, true)]
+    public void ExperienceRange_IsAMinimum(ExperienceRange range, int seekerYears, bool matches)
+    {
+        var ad = Ad();
+        ad.RequiredExperience = range;
+        var seeker = Seeker();
+        seeker.YearsOfExperience = (byte)seekerYears;
+        Assert.Equal(matches ? 2 : 1, Calc(ad, seeker).Matched);
+        Assert.Equal(2, Calc(ad, seeker).Total);
+    }
+
+    [Fact]
+    public void NoExperience_IsNotARequirement()
+    {
+        var ad = Ad();
+        ad.RequiredExperience = ExperienceRange.NoExperience;
+        Assert.Equal(1, Calc(ad, Seeker()).Total);
+    }
+
+    [Fact]
+    public void Age_FromDateOfBirth_InclusiveRange_MissingBirthDateNotMatched()
+    {
+        var today = new DateOnly(2026, 12, 3);
+        var ad = Ad();
+        ad.RequiredAgeMin = 20;
+        ad.RequiredAgeMax = 30;
+        var seeker = Seeker();
+
+        Assert.Equal(1, JobMatchCalculator.Calculate(ad, [], seeker, [], [], today).Matched); // no DOB
+
+        seeker.DateOfBirth = new DateOnly(1996, 12, 3); // turns 30 today
+        Assert.Equal(2, JobMatchCalculator.Calculate(ad, [], seeker, [], [], today).Matched);
+        seeker.DateOfBirth = new DateOnly(1995, 12, 3); // turns 31 today
+        Assert.Equal(1, JobMatchCalculator.Calculate(ad, [], seeker, [], [], today).Matched);
+        seeker.DateOfBirth = new DateOnly(2006, 12, 4); // 19, turns 20 tomorrow
+        Assert.Equal(1, JobMatchCalculator.Calculate(ad, [], seeker, [], [], today).Matched);
+        seeker.DateOfBirth = new DateOnly(2006, 12, 3); // turns 20 today
+        Assert.Equal(2, JobMatchCalculator.Calculate(ad, [], seeker, [], [], today).Matched);
+    }
+
+    [Fact]
+    public void Gender_AndSocialStatus_CountOnlyWhenSet()
+    {
+        var ad = Ad();
+        var seeker = Seeker();
+        seeker.Gender = Gender.Female;
+        seeker.SocialStatus = SocialStatus.Single;
+        Assert.Equal(1, Calc(ad, seeker).Total); // "الاتنين" / any status = not counted
+
+        ad.RequiredGender = Gender.Male;
+        ad.RequiredSocialStatus = SocialStatus.Single;
+        Assert.Equal(new JobMatchResult(2, 3, 67), Calc(ad, seeker));
+
+        seeker.Gender = Gender.Male;
+        Assert.Equal(new JobMatchResult(3, 3, 100), Calc(ad, seeker));
     }
 
     [Fact]
@@ -417,8 +491,9 @@ public class JobMatchCalculatorTests
         ad.RequiredDetailedCareerLevel = DetailedCareerLevel.Junior;
         ad.RequiredEducationLevel = RequiredEducationLevel.Secondary;
         ad.RequiredComputerSkills = true;
-        ad.RequiredMinYearsOfExperience = 1;
-        ad.Governorate = "القاهرة";
+        ad.RequiredExperience = ExperienceRange.OneToThreeYears;
+        ad.RequireNearResidence = true;
+        ad.ResidenceGovernorate = "القاهرة";
         ad.RequiredConscription = ConscriptionRequirement.CompletedOrExempted;
         var requirements = new[]
         {

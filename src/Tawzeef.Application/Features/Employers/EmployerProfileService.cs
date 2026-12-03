@@ -40,6 +40,15 @@ public class EmployerProfileService(
         var employer = await uow.Repository<Employer>().FindAsync(e => e.UserId == userId, ct: ct);
         if (employer is null) return ServiceResult<EmployerProfileDto>.NotFound("لا يوجد حساب صاحب عمل لهذا المستخدم.");
 
+        // 2026-12-03: the recruitment officer's name + phone are required from the employer
+        // (employers registered before this have none — they fill it on their next profile save).
+        var (website, websiteError) = EmployerContactRules.NormalizeWebsite(dto.Website);
+        var error = websiteError
+            ?? EmployerContactRules.ValidateHiringContact(dto.HiringContactName, dto.HiringContactPhone)
+            ?? EmployerContactRules.ValidatePhoneIfPresent(dto.HiringContactPhone);
+        if (dto.BusinessType is { } type && !Enum.IsDefined(type)) error ??= "نوع النشاط غير صالح.";
+        if (error is not null) return ServiceResult<EmployerProfileDto>.Invalid(error);
+
         employer.BusinessActivity = dto.BusinessActivity?.Trim();
         employer.Address = dto.Address?.Trim();
         employer.Governorate = dto.Governorate?.Trim();
@@ -48,6 +57,11 @@ public class EmployerProfileService(
         employer.CompanyPhone = dto.CompanyPhone?.Trim();
         employer.RepresentativeName = dto.RepresentativeName?.Trim();
         employer.RepresentativeRole = dto.RepresentativeRole?.Trim();
+        if (dto.BusinessType is { } businessType) employer.BusinessType = businessType;
+        employer.Website = website;
+        employer.HiringContactName = dto.HiringContactName!.Trim();
+        employer.HiringContactPhone = dto.HiringContactPhone!.Trim();
+        employer.HiringContactEmail = string.IsNullOrWhiteSpace(dto.HiringContactEmail) ? null : dto.HiringContactEmail.Trim();
 
         // WORKFLOWS_AND_STATE_MACHINES.md §3: editing an Approved company profile automatically
         // reverts it to UnderReview — same rule as §1 for the job seeker. Documents are shared
@@ -81,6 +95,9 @@ public class EmployerProfileService(
         var maxSizeBytes = configuration.GetValue<long?>("Uploads:MaxFileSizeBytes") ?? DefaultMaxFileSizeBytes;
         if (fileSizeBytes <= 0 || fileSizeBytes > maxSizeBytes)
             return ServiceResult<EmployerDocumentDto>.Invalid($"حجم الملف كبير جدًا — الحد الأقصى {maxSizeBytes / (1024 * 1024)} ميجابايت.");
+
+        if (!Enum.IsDefined(documentType))
+            return ServiceResult<EmployerDocumentDto>.Invalid("نوع المستند غير صالح.");
 
         var previousActive = await uow.Repository<EmployerDocument>().ListAsync(
             d => d.EmployerId == employer.Id && d.DocumentType == documentType && d.IsActive, ct: ct);
@@ -139,9 +156,11 @@ public class EmployerProfileService(
 
         var activeDocuments = await uow.Repository<EmployerDocument>().ListAsync(d => d.EmployerId == employer.Id && d.IsActive, ct: ct);
         var presentTypes = activeDocuments.Select(d => d.DocumentType).ToHashSet();
-        var missing = Enum.GetValues<EmployerDocumentType>().Where(t => !presentTypes.Contains(t)).ToList();
+        // Required set depends on the business type (2026-12-03).
+        var missing = EmployerRequiredDocuments.For(employer.BusinessType).Where(t => !presentTypes.Contains(t)).ToList();
         if (missing.Count > 0)
-            return ServiceResult<EmployerProfileDto>.Invalid($"ارفع كل المستندات المطلوبة أولًا — الناقص: {string.Join(", ", missing)}.");
+            return ServiceResult<EmployerProfileDto>.Invalid(
+                $"ارفع كل المستندات المطلوبة أولًا — الناقص: {string.Join("، ", missing.Select(EmployerRequiredDocuments.Label))}.");
 
         // Confirmed 2026-11-24: documents are shared, so this one action pushes every office this
         // employer is still Draft/Rejected at into Submitted, instead of a single VerificationStatus
@@ -307,7 +326,7 @@ public class EmployerProfileService(
 
         var existingOfficeIds = (await uow.Repository<EmployerOfficeApplication>().ListAsync(a => a.EmployerId == employerId, ct: ct))
             .Select(a => a.OfficeId).ToHashSet();
-        var readyForReview = await IsReadyForReviewAsync(employerId, ct);
+        var readyForReview = await IsReadyForReviewAsync(employer, ct);
 
         foreach (var office in offices)
         {
@@ -330,11 +349,11 @@ public class EmployerProfileService(
         return null;
     }
 
-    private async Task<bool> IsReadyForReviewAsync(Guid employerId, CancellationToken ct)
+    private async Task<bool> IsReadyForReviewAsync(Employer employer, CancellationToken ct)
     {
-        var presentTypes = (await uow.Repository<EmployerDocument>().ListAsync(d => d.EmployerId == employerId && d.IsActive, ct: ct))
+        var presentTypes = (await uow.Repository<EmployerDocument>().ListAsync(d => d.EmployerId == employer.Id && d.IsActive, ct: ct))
             .Select(d => d.DocumentType).ToHashSet();
-        return Enum.GetValues<EmployerDocumentType>().All(presentTypes.Contains);
+        return EmployerRequiredDocuments.For(employer.BusinessType).All(presentTypes.Contains);
     }
 
     private async Task<List<EmployerOfficeStatusDto>> BuildOfficeStatusListAsync(Guid employerId, CancellationToken ct)

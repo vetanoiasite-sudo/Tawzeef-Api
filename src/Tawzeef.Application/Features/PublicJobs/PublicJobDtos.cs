@@ -13,7 +13,8 @@ public class JobSearchQueryDto
     public string? Governorate { get; set; }
     public string? City { get; set; }
     public string? Category { get; set; }
-    public EmploymentType? EmploymentType { get; set; }
+    /// <summary>2026-12-03: replaces the old employment-type filter — ads offering this shift.</summary>
+    public WorkShift? WorkShift { get; set; }
     /// <summary>Free-text Contains match on the employer's public display name — same convention
     /// as City/Category above (no lookup table, no exact id match: a job seeker browsing doesn't
     /// know an employer's id).</summary>
@@ -34,8 +35,14 @@ public class JobListItemDto
     public string OfficeName { get; set; } = string.Empty;
     public string? City { get; set; }
     public string? Category { get; set; }
-    public string? EmploymentType { get; set; }
-    public int? RequiredMinYearsOfExperience { get; set; }
+    /// <summary>2026-12-03: what the job card shows — minimum salary, shifts and benefit badges.</summary>
+    public decimal? SalaryMin { get; set; }
+    public string? RequiredExperience { get; set; }
+    public List<string> WorkShifts { get; set; } = [];
+    public bool SocialInsurance { get; set; }
+    public bool HealthInsurance { get; set; }
+    public bool TransportProvided { get; set; }
+    public bool AccommodationProvided { get; set; }
     public DateTime? PublishedAt { get; set; }
     public DateTime? ExpiresAt { get; set; }
 
@@ -71,14 +78,12 @@ public class JobDetailsDto
     public Guid Id { get; set; }
     public string Title { get; set; } = string.Empty;
     public string? Description { get; set; }
-    public string? WorkingHours { get; set; }
     public string? Address { get; set; }
     public string? Governorate { get; set; }
     public string? City { get; set; }
     public string? Category { get; set; }
-    public string? EmploymentType { get; set; }
     public decimal? SalaryMin { get; set; }
-    public decimal? SalaryMax { get; set; }
+    public JobAdTermsDto Terms { get; set; } = new();
     // No VacancyCount — never shown to a job seeker (only the employer and the office see it),
     // per explicit product decision. The employer/office DTOs in JobAdvertisementDtos.cs still
     // carry it.
@@ -89,7 +94,6 @@ public class JobDetailsDto
     public string? RequiredDetailedCareerLevel { get; set; }
     public bool RequiredComputerSkills { get; set; }
     public string? RequiredEducationLevel { get; set; }
-    public int? RequiredMinYearsOfExperience { get; set; }
     public string? RequiredConscription { get; set; }
     public List<JobAdvertisementLanguageRequirementDto> RequiredLanguages { get; set; } = [];
 

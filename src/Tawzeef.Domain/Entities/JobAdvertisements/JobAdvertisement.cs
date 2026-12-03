@@ -17,7 +17,6 @@ public class JobAdvertisement : IEntity
 
     public string Title { get; set; } = string.Empty;
     public string? Description { get; set; }
-    public string? WorkingHours { get; set; }
     public string? Address { get; set; }
 
     /// <summary>Required by the create/update DTOs; nullable only for drafts that predate that —
@@ -29,10 +28,31 @@ public class JobAdvertisement : IEntity
     /// name, same convention as City/Category elsewhere, not a FK.</summary>
     public string? Governorate { get; set; }
     public string? City { get; set; }
-    public EmploymentType? EmploymentType { get; set; }
+
+    /// <summary>The minimum salary (2026-12-03: the maximum was removed).</summary>
     public decimal? SalaryMin { get; set; }
-    public decimal? SalaryMax { get; set; }
     public int VacancyCount { get; set; } = 1;
+
+    // ---- Job terms added 2026-12-03 (product owner). Display-only — none of these exist on the
+    // job seeker, so they never affect the match. ----
+    public bool StudentsAllowed { get; set; }
+
+    /// <summary>JSON list of {shift, from, to} — Morning/Evening/FullDay/Online, several allowed.
+    /// Stored as one column (display + a simple search filter only); see JobAdvertisementTerms.</summary>
+    public string? WorkShiftsJson { get; set; }
+    public string? Commissions { get; set; }
+    public bool SocialInsurance { get; set; }
+    public bool HealthInsurance { get; set; }
+    public string? AnnualRaise { get; set; }
+    public string? Allowances { get; set; }
+    public bool TransportProvided { get; set; }
+    public bool AccommodationProvided { get; set; }
+
+    /// <summary>Bit per <see cref="DayOfWeek"/> (1 &lt;&lt; (int)day); 0 = not specified.</summary>
+    public int WeeklyOffDays { get; set; }
+    public string? OtherDetails { get; set; }
+    public string? ComputerSkillsNote { get; set; }
+    public string? LanguagesNote { get; set; }
 
     // ---- Requirement fields, mirroring JobSeekerProfile's own job data. Confirmed 2026-12-02:
     // they drive the match percentage (JobMatchCalculator) used for ranking and the "new matching
@@ -45,8 +65,25 @@ public class JobAdvertisement : IEntity
     public DetailedCareerLevel? RequiredDetailedCareerLevel { get; set; }
     public bool RequiredComputerSkills { get; set; }
     public RequiredEducationLevel? RequiredEducationLevel { get; set; }
-    public int? RequiredMinYearsOfExperience { get; set; }
+
+    /// <summary>2026-12-03: a range picked from a fixed list, matched as a MINIMUM (the range's
+    /// lower bound) — replaces the old free number of years. NoExperience = not a requirement.</summary>
+    public ExperienceRange? RequiredExperience { get; set; }
     public ConscriptionRequirement? RequiredConscription { get; set; }
+
+    // ---- Matched requirements added 2026-12-03 — each counts only when set. ----
+    public byte? RequiredAgeMin { get; set; }
+    public byte? RequiredAgeMax { get; set; }
+
+    /// <summary>Null = "الاتنين" (no requirement).</summary>
+    public Gender? RequiredGender { get; set; }
+    public SocialStatus? RequiredSocialStatus { get; set; }
+
+    /// <summary>"شرط قرب السكن": when true the seeker must live in ResidenceGovernorate (and in
+    /// ResidenceArea when set). When false the job's own location is display-only.</summary>
+    public bool RequireNearResidence { get; set; }
+    public string? ResidenceGovernorate { get; set; }
+    public string? ResidenceArea { get; set; }
 
     /// <summary>Set once matching job seekers were notified — a re-approval after an employer
     /// edit must not notify them again.</summary>

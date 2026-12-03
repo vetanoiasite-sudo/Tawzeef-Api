@@ -1,4 +1,4 @@
-﻿using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.Configuration;
 using Tawzeef.Application.Features.JobAdvertisements;
 using Tawzeef.Domain.Common;
 using Tawzeef.Domain.Entities.Employers;
@@ -66,7 +66,7 @@ public class StructuredRequirementsTests
         dto.RequiredDetailedCareerLevel = DetailedCareerLevel.Senior;
         dto.RequiredComputerSkills = true;
         dto.RequiredEducationLevel = RequiredEducationLevel.Higher;
-        dto.RequiredMinYearsOfExperience = 4;
+        dto.Terms = new JobAdTermsInputDto { RequiredExperience = ExperienceRange.ThreeToFiveYears };
         dto.RequiredConscription = ConscriptionRequirement.CompletedOnly;
         dto.RequiredLanguages =
         [
@@ -85,7 +85,7 @@ public class StructuredRequirementsTests
         Assert.Equal(DetailedCareerLevel.Senior, saved.RequiredDetailedCareerLevel);
         Assert.True(saved.RequiredComputerSkills);
         Assert.Equal(RequiredEducationLevel.Higher, saved.RequiredEducationLevel);
-        Assert.Equal(4, saved.RequiredMinYearsOfExperience);
+        Assert.Equal(ExperienceRange.ThreeToFiveYears, saved.RequiredExperience);
         Assert.Equal(ConscriptionRequirement.CompletedOnly, saved.RequiredConscription);
 
         var languages = await a.Uow.Repository<JobAdvertisementLanguageRequirement>().ListAsync(l => l.JobAdvertisementId == saved.Id);
@@ -109,7 +109,7 @@ public class StructuredRequirementsTests
         {
             OfficeId = a.OfficeId, JobAdvertisementPackageId = a.Package.Id, Title = "Ù…Ø­Ø§Ø³Ø¨", CategoryId = a.Accounting.Id,
             RequiredCareerLevel = CareerLevel.Unspecified,
-            RequiredMinYearsOfExperience = 0,
+            Terms = new JobAdTermsInputDto { RequiredExperience = ExperienceRange.NoExperience },
             RequiredLanguages = [new() { LanguageCode = LanguageCode.French, MinLevel = LanguageProficiencyLevel.Fair }],
         };
         var result = await service.UpdateAsync(a.Employer.UserId, created.Data!.Id, updateDto);
@@ -117,7 +117,7 @@ public class StructuredRequirementsTests
         Assert.True(result.IsSuccess);
         var saved = await a.Uow.Repository<JobAdvertisement>().FindAsync(x => x.Id == created.Data.Id);
         Assert.Null(saved!.RequiredCareerLevel);
-        Assert.Null(saved.RequiredMinYearsOfExperience);
+        Assert.Null(saved.RequiredExperience);
         var languages = await a.Uow.Repository<JobAdvertisementLanguageRequirement>().ListAsync(l => l.JobAdvertisementId == saved.Id);
         Assert.Single(languages);
         Assert.Equal(LanguageCode.French, languages[0].LanguageCode);

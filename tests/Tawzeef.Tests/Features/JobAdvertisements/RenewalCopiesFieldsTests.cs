@@ -34,7 +34,15 @@ public class RenewalCopiesFieldsTests
             RequiredDetailedCareerLevel = DetailedCareerLevel.Senior,
             RequiredComputerSkills = true,
             RequiredEducationLevel = RequiredEducationLevel.Higher,
-            RequiredMinYearsOfExperience = 3,
+            RequiredExperience = ExperienceRange.ThreeToFiveYears,
+            RequiredAgeMin = 20,
+            RequiredGender = Gender.Female,
+            RequireNearResidence = true,
+            ResidenceGovernorate = "القاهرة",
+            SocialInsurance = true,
+            WeeklyOffDays = 1 << (int)DayOfWeek.Friday,
+            WorkShiftsJson = "[{\"Shift\":\"Morning\",\"From\":\"09:00\",\"To\":\"17:00\"}]",
+            OtherDetails = "تفاصيل",
             RequiredConscription = ConscriptionRequirement.CompletedOrExempted,
             MatchNotificationsSentAt = DateTime.UtcNow.AddDays(-30),
         };
@@ -62,7 +70,16 @@ public class RenewalCopiesFieldsTests
         Assert.Equal(DetailedCareerLevel.Senior, renewed.RequiredDetailedCareerLevel);
         Assert.True(renewed.RequiredComputerSkills);
         Assert.Equal(RequiredEducationLevel.Higher, renewed.RequiredEducationLevel);
-        Assert.Equal(3, renewed.RequiredMinYearsOfExperience);
+        Assert.Equal(ExperienceRange.ThreeToFiveYears, renewed.RequiredExperience);
+        // Every 2026-12-03 term carries over too.
+        Assert.Equal((byte)20, renewed.RequiredAgeMin);
+        Assert.Equal(Gender.Female, renewed.RequiredGender);
+        Assert.True(renewed.RequireNearResidence);
+        Assert.Equal("القاهرة", renewed.ResidenceGovernorate);
+        Assert.True(renewed.SocialInsurance);
+        Assert.Equal(1 << (int)DayOfWeek.Friday, renewed.WeeklyOffDays);
+        Assert.Contains("Morning", renewed.WorkShiftsJson);
+        Assert.Equal("تفاصيل", renewed.OtherDetails);
         Assert.Equal(ConscriptionRequirement.CompletedOrExempted, renewed.RequiredConscription);
         Assert.Null(renewed.MatchNotificationsSentAt); // a renewal is a new ad — it notifies again on approval
 

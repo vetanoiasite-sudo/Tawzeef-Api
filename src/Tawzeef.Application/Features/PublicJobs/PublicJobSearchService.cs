@@ -46,6 +46,9 @@ public class PublicJobSearchService(IUnitOfWork uow) : IPublicJobSearchService
             matchingCategoryIds = matchingCategories.Select(c => c.Id).ToList();
         }
 
+        // Shifts are stored as JSON ({"Shift":"Morning",...}) — match the quoted name (2026-12-03).
+        var shiftToken = query.WorkShift.HasValue && Enum.IsDefined(query.WorkShift.Value) ? $"\"{query.WorkShift.Value}\"" : null;
+
         // No background job exists yet to flip Published -> Expired (WORKFLOWS_AND_STATE_MACHINES.md
         // §5), so "active public search" is a read-time filter on ExpiresAt instead.
         Expression<Func<JobAdvertisement, bool>> predicate = a =>
@@ -54,7 +57,7 @@ public class PublicJobSearchService(IUnitOfWork uow) : IPublicJobSearchService
             && (string.IsNullOrWhiteSpace(query.Governorate) || (a.Governorate != null && a.Governorate.Contains(query.Governorate)))
             && (string.IsNullOrWhiteSpace(query.City) || (a.City != null && a.City.Contains(query.City)))
             && (matchingCategoryIds == null || (a.CategoryId != null && matchingCategoryIds.Contains(a.CategoryId.Value)))
-            && (!query.EmploymentType.HasValue || a.EmploymentType == query.EmploymentType.Value)
+            && (shiftToken == null || (a.WorkShiftsJson != null && a.WorkShiftsJson.Contains(shiftToken)))
             && (matchingEmployerIds == null || matchingEmployerIds.Contains(a.EmployerId));
 
         // A keyword search also matches a known synonym — "شيف" finds a job titled "طباخ"
@@ -156,8 +159,13 @@ public class PublicJobSearchService(IUnitOfWork uow) : IPublicJobSearchService
                     OfficeName = officeNamesById.GetValueOrDefault(a.OfficeId, string.Empty),
                     City = a.City,
                     Category = a.CategoryId.HasValue ? categoryNamesById.GetValueOrDefault(a.CategoryId.Value) : null,
-                    EmploymentType = a.EmploymentType?.ToString(),
-                    RequiredMinYearsOfExperience = a.RequiredMinYearsOfExperience,
+                    SalaryMin = a.SalaryMin,
+                    RequiredExperience = a.RequiredExperience?.ToString(),
+                    WorkShifts = JobAdvertisementTerms.Shifts(a).Select(s => s.Shift).ToList(),
+                    SocialInsurance = a.SocialInsurance,
+                    HealthInsurance = a.HealthInsurance,
+                    TransportProvided = a.TransportProvided,
+                    AccommodationProvided = a.AccommodationProvided,
                     PublishedAt = a.PublishedAt,
                     ExpiresAt = a.ExpiresAt,
                     MatchPercent = match?.Percent,
@@ -255,20 +263,17 @@ public class PublicJobSearchService(IUnitOfWork uow) : IPublicJobSearchService
             Id = ad.Id,
             Title = ad.Title,
             Description = ad.Description,
-            WorkingHours = ad.WorkingHours,
             Address = ad.Address,
             Governorate = ad.Governorate,
             City = ad.City,
             Category = category?.Name,
-            EmploymentType = ad.EmploymentType?.ToString(),
             SalaryMin = ad.SalaryMin,
-            SalaryMax = ad.SalaryMax,
+            Terms = JobAdvertisementTerms.ToDto(ad),
             RequiredJobTitle = ad.RequiredJobTitle,
             RequiredCareerLevel = ad.RequiredCareerLevel?.ToString(),
             RequiredDetailedCareerLevel = ad.RequiredDetailedCareerLevel?.ToString(),
             RequiredComputerSkills = ad.RequiredComputerSkills,
             RequiredEducationLevel = ad.RequiredEducationLevel?.ToString(),
-            RequiredMinYearsOfExperience = ad.RequiredMinYearsOfExperience,
             RequiredConscription = ad.RequiredConscription?.ToString(),
             RequiredLanguages = JobAdvertisementRequirements.ToDtos(adLanguages),
             MatchPercent = match?.Percent,

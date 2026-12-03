@@ -2,6 +2,7 @@ using System.Security.Cryptography;
 using System.Text;
 using Microsoft.AspNetCore.Identity;
 using Tawzeef.Application.Common;
+using Tawzeef.Application.Features.Employers;
 using Tawzeef.Domain.Common;
 using Tawzeef.Domain.Contracts;
 using Tawzeef.Domain.Entities.Advertisers;
@@ -340,6 +341,15 @@ public class AuthService(
         if (!dto.AcceptTerms)
             return ServiceResult<AuthResultDto>.Invalid("لازم توافق على الشروط والأحكام وسياسة الخصوصية.");
 
+        // 2026-12-03: business type, optional website, recruitment officer (name + phone required).
+        if (dto.BusinessType is not { } businessType || !Enum.IsDefined(businessType))
+            return ServiceResult<AuthResultDto>.Invalid("اختار نوع النشاط.");
+        var (website, websiteError) = EmployerContactRules.NormalizeWebsite(dto.Website);
+        if (websiteError is not null) return ServiceResult<AuthResultDto>.Invalid(websiteError);
+        var contactError = EmployerContactRules.ValidateHiringContact(dto.HiringContactName, dto.HiringContactPhone)
+            ?? EmployerContactRules.ValidatePhoneIfPresent(dto.HiringContactPhone);
+        if (contactError is not null) return ServiceResult<AuthResultDto>.Invalid(contactError);
+
         if (await userManager.FindByNameAsync(phoneNumber) is not null)
             return ServiceResult<AuthResultDto>.Conflict("رقم الهاتف هذا مسجل بالفعل.");
 
@@ -373,6 +383,11 @@ public class AuthService(
             DisplayName = dto.DisplayName.Trim(),
             RepresentativeName = user.FullName,
             CompanyEmail = email,
+            BusinessType = businessType,
+            Website = website,
+            HiringContactName = dto.HiringContactName.Trim(),
+            HiringContactPhone = dto.HiringContactPhone.Trim(),
+            HiringContactEmail = string.IsNullOrWhiteSpace(dto.HiringContactEmail) ? null : dto.HiringContactEmail.Trim(),
         };
         await uow.Repository<Employer>().AddAsync(employer, ct);
 

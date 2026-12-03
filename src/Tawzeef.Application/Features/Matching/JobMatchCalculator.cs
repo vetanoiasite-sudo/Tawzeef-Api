@@ -19,7 +19,8 @@ public static class JobMatchCalculator
         IReadOnlyCollection<JobAdvertisementLanguageRequirement> adLanguages,
         JobSeekerProfile seeker,
         IReadOnlyCollection<JobSeekerLanguage> seekerLanguages,
-        IReadOnlyCollection<JobSeekerExperience> seekerExperiences)
+        IReadOnlyCollection<JobSeekerExperience> seekerExperiences,
+        DateOnly? today = null)
     {
         var matched = 0;
         var total = 0;
@@ -47,11 +48,31 @@ public static class JobMatchCalculator
         if (ad.RequiredComputerSkills)
             Count(seeker.HasComputerSkills);
 
-        if (ad.RequiredMinYearsOfExperience is { } requiredYears && requiredYears > 0)
-            Count(YearsOfExperience(seeker, seekerExperiences) >= requiredYears);
+        // 2026-12-03: experience is a range matched as a MINIMUM (7 years matches "1–3");
+        // "بدون خبرة" is no requirement at all.
+        if (ad.RequiredExperience is { } experience && experience != ExperienceRange.NoExperience)
+        {
+            var years = YearsOfExperience(seeker, seekerExperiences);
+            Count(experience == ExperienceRange.LessThanOneYear ? years > 0 : years >= MinimumYears(experience));
+        }
 
-        if (!string.IsNullOrWhiteSpace(ad.Governorate))
-            Count(string.Equals(seeker.Governorate?.Trim(), ad.Governorate.Trim(), StringComparison.Ordinal));
+        // 2026-12-03: age range from the date of birth — no date of birth = not matched.
+        if (ad.RequiredAgeMin.HasValue || ad.RequiredAgeMax.HasValue)
+            Count(AgeOn(seeker.DateOfBirth, today ?? DateOnly.FromDateTime(DateTime.UtcNow)) is { } age
+                && (ad.RequiredAgeMin is not { } minAge || age >= minAge)
+                && (ad.RequiredAgeMax is not { } maxAge || age <= maxAge));
+
+        if (ad.RequiredGender is { } requiredGender)
+            Count(seeker.Gender == requiredGender);
+
+        if (ad.RequiredSocialStatus is { } requiredSocialStatus)
+            Count(seeker.SocialStatus == requiredSocialStatus);
+
+        // 2026-12-03: location counts only when "شرط قرب السكن" is on — then the seeker's own
+        // governorate (and area, when the ad names one) must match. The job's location is display-only.
+        if (ad.RequireNearResidence && !string.IsNullOrWhiteSpace(ad.ResidenceGovernorate))
+            Count(SameName(seeker.Governorate, ad.ResidenceGovernorate)
+                && (string.IsNullOrWhiteSpace(ad.ResidenceArea) || SameName(seeker.City, ad.ResidenceArea)));
 
         if (ad.RequiredConscription is { } requiredConscription && ConscriptionApplies(seeker))
             Count(requiredConscription switch
@@ -99,6 +120,26 @@ public static class JobMatchCalculator
         var today = DateOnly.FromDateTime(DateTime.UtcNow);
         return experiences.Sum(e => Math.Max(0, (e.EndDate ?? today).DayNumber - e.StartDate.DayNumber)) / 365.25;
     }
+
+    private static int MinimumYears(ExperienceRange range) => range switch
+    {
+        ExperienceRange.OneToThreeYears => 1,
+        ExperienceRange.ThreeToFiveYears => 3,
+        ExperienceRange.FiveToTenYears => 5,
+        ExperienceRange.TenPlusYears => 10,
+        _ => 0,
+    };
+
+    private static int? AgeOn(DateOnly? birth, DateOnly today)
+    {
+        if (birth is not { } b) return null;
+        var age = today.Year - b.Year;
+        if (today < b.AddYears(age)) age--;
+        return age;
+    }
+
+    private static bool SameName(string? a, string? b) =>
+        !string.IsNullOrWhiteSpace(a) && string.Equals(a.Trim(), b?.Trim(), StringComparison.Ordinal);
 
     private static bool ConscriptionApplies(JobSeekerProfile seeker) =>
         seeker.Gender == Gender.Male || (seeker.Gender == null && seeker.ConscriptionStatus != null);
