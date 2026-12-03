@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using Microsoft.EntityFrameworkCore.Migrations;
 
 #nullable disable
@@ -15,7 +15,7 @@ namespace Tawzeef.Infrastructure.Migrations
             // can't get a meaningful InviteToken retroactively, and a shared default would collide
             // on the new unique index. Clearing the table is safe: it's just the invite audit trail,
             // never the resulting ApplicationUser/UserOfficeMembership rows an acceptance already created.
-            migrationBuilder.Sql("DELETE FROM [OfficeStaffInvites];");
+            migrationBuilder.Sql(@"EXEC(N'DELETE FROM [OfficeStaffInvites];')");
 
             migrationBuilder.DropIndex(
                 name: "IX_OfficeStaffInvites_MobileNumber",

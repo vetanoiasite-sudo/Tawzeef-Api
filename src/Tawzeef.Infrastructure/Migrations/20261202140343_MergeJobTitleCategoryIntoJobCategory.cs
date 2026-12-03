@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using Microsoft.EntityFrameworkCore.Migrations;
 
 #nullable disable
@@ -18,7 +18,7 @@ namespace Tawzeef.Infrastructure.Migrations
             // Existing rows point at the old JobTitleCategories ids, which don't exist in
             // JobCategories — wipe and let DbInitializer reseed them against the real JobCategory
             // ids on next startup (pure reference/lookup data, safely re-creatable).
-            migrationBuilder.Sql("DELETE FROM JobTitleOptions");
+            migrationBuilder.Sql(@"EXEC(N'DELETE FROM JobTitleOptions')");
 
             migrationBuilder.DropTable(
                 name: "JobTitleCategories");

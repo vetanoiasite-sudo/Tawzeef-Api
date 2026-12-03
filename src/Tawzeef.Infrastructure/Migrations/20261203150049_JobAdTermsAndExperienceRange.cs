@@ -1,4 +1,4 @@
-﻿using Microsoft.EntityFrameworkCore.Migrations;
+using Microsoft.EntityFrameworkCore.Migrations;
 
 #nullable disable
 
@@ -159,7 +159,7 @@ namespace Tawzeef.Infrastructure.Migrations
             // min years -> nearest range (0 -> no requirement, 1-2 -> 1-3, 3-4 -> 3-5, 5-9 -> 5-10,
             // 10+ -> 10+); the old free-text working hours move into "أخرى" so they aren't lost.
             // Employment type and the maximum salary are dropped (agreed: test data).
-            migrationBuilder.Sql(@"
+            migrationBuilder.Sql(@"EXEC(N'
 UPDATE JobAdvertisements SET RequiredExperience = CASE
     WHEN RequiredMinYearsOfExperience IS NULL OR RequiredMinYearsOfExperience <= 0 THEN NULL
     WHEN RequiredMinYearsOfExperience < 3 THEN 2
@@ -167,8 +167,8 @@ UPDATE JobAdvertisements SET RequiredExperience = CASE
     WHEN RequiredMinYearsOfExperience < 10 THEN 4
     ELSE 5 END;
 
-UPDATE JobAdvertisements SET OtherDetails = N'مواعيد العمل: ' + WorkingHours
-WHERE WorkingHours IS NOT NULL AND LTRIM(RTRIM(WorkingHours)) <> N'';");
+UPDATE JobAdvertisements SET OtherDetails = N''مواعيد العمل: '' + WorkingHours
+WHERE WorkingHours IS NOT NULL AND LTRIM(RTRIM(WorkingHours)) <> N'''';')");
 
             migrationBuilder.DropColumn(name: "RequiredMinYearsOfExperience", table: "JobAdvertisements");
             migrationBuilder.DropColumn(name: "SalaryMax", table: "JobAdvertisements");

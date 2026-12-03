@@ -1,4 +1,4 @@
-﻿using Microsoft.EntityFrameworkCore.Migrations;
+using Microsoft.EntityFrameworkCore.Migrations;
 
 #nullable disable
 
@@ -56,7 +56,7 @@ namespace Tawzeef.Infrastructure.Migrations
 
             // Backfill (2026-12-03): every existing ad keeps the terms it has today — the package's
             // current values, or, where a payment already exists, exactly what was paid.
-            migrationBuilder.Sql(@"
+            migrationBuilder.Sql(@"EXEC(N'
 UPDATE j SET PackagePrice = p.Price, PackageCurrency = p.Currency, PackageDurationDays = p.DurationDays
 FROM JobAdvertisements j JOIN JobAdvertisementPackages p ON p.Id = j.JobAdvertisementPackageId;
 
@@ -67,7 +67,7 @@ UPDATE c SET PackagePrice = p.Price, PackageCurrency = p.Currency, PackageDurati
 FROM CommercialAds c JOIN CommercialAdPackages p ON p.Id = c.CommercialAdPackageId;
 
 UPDATE c SET PackagePrice = pay.Amount, PackageCurrency = pay.Currency, PackageLevel = ISNULL(c.PlacementLevel, c.PackageLevel)
-FROM CommercialAds c JOIN CommercialAdPayments pay ON pay.CommercialAdId = c.Id;");
+FROM CommercialAds c JOIN CommercialAdPayments pay ON pay.CommercialAdId = c.Id;')");
         }
 
         /// <inheritdoc />

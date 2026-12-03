@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using Microsoft.EntityFrameworkCore.Migrations;
 
 #nullable disable
@@ -86,19 +86,19 @@ namespace Tawzeef.Infrastructure.Migrations
             // JobSeekerProfile/Employer row becomes exactly one application row here, before the
             // old columns are dropped below. An Employer with no OfficeId yet (never applied) gets
             // no application row at all — nothing to carry over.
-            migrationBuilder.Sql(@"
+            migrationBuilder.Sql(@"EXEC(N'
                 INSERT INTO JobSeekerOfficeApplications
                     (Id, JobSeekerId, OfficeId, ReviewStatus, ApprovedBy, ApprovedAt, RejectionReason, SuspendedAt, SuspensionReason, CreatedBy, CreationDate, ModifiedBy, ModifiedDate, IsActive)
                 SELECT NEWID(), Id, OfficeId, ReviewStatus, ApprovedBy, ApprovedAt, RejectionReason, SuspendedAt, SuspensionReason, CreatedBy, CreationDate, ModifiedBy, ModifiedDate, IsActive
                 FROM JobSeekerProfiles;
-            ");
-            migrationBuilder.Sql(@"
+            ')");
+            migrationBuilder.Sql(@"EXEC(N'
                 INSERT INTO EmployerOfficeApplications
                     (Id, EmployerId, OfficeId, VerificationStatus, ApprovedBy, ApprovedAt, RejectionReason, CooperationStatus, CooperationStoppedAt, CooperationStoppedReason, CreatedBy, CreationDate, ModifiedBy, ModifiedDate, IsActive)
                 SELECT NEWID(), Id, OfficeId, VerificationStatus, ApprovedBy, ApprovedAt, RejectionReason, CooperationStatus, CooperationStoppedAt, CooperationStoppedReason, CreatedBy, CreationDate, ModifiedBy, ModifiedDate, IsActive
                 FROM Employers
                 WHERE OfficeId IS NOT NULL;
-            ");
+            ')");
 
             migrationBuilder.DropIndex(
                 name: "IX_JobSeekerProfiles_OfficeId_ReviewStatus",

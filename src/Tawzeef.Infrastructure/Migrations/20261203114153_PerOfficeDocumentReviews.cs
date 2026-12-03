@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using Microsoft.EntityFrameworkCore.Migrations;
 
 #nullable disable
@@ -47,7 +47,7 @@ namespace Tawzeef.Infrastructure.Migrations
             // Backfill: until now one decision applied to EVERY office the owner applied to, so copy
             // each existing Approved/Rejected decision to each of those offices — nothing any office
             // sees today changes; only decisions made from here on are per office.
-            migrationBuilder.Sql(@"
+            migrationBuilder.Sql(@"EXEC(N'
 INSERT INTO DocumentOfficeReviews (Id, DocumentId, OfficeId, ReviewStatus, RejectionReason, ReviewedBy, ReviewedAt, CreationDate, IsActive)
 SELECT NEWID(), d.Id, a.OfficeId, d.ReviewStatus, d.RejectionReason, d.ReviewedBy, d.ReviewedAt, SYSUTCDATETIME(), 1
 FROM JobSeekerDocuments d
@@ -58,7 +58,7 @@ INSERT INTO DocumentOfficeReviews (Id, DocumentId, OfficeId, ReviewStatus, Rejec
 SELECT NEWID(), d.Id, a.OfficeId, d.ReviewStatus, d.RejectionReason, d.ReviewedBy, d.ReviewedAt, SYSUTCDATETIME(), 1
 FROM EmployerDocuments d
 JOIN EmployerOfficeApplications a ON a.EmployerId = d.EmployerId
-WHERE d.ReviewStatus <> 0;");
+WHERE d.ReviewStatus <> 0;')");
         }
 
         /// <inheritdoc />
