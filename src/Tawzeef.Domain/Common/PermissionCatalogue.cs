@@ -50,7 +50,6 @@ public static class PermissionCatalogue
         // Job seeker's own work experience history — same self-service-only convention as
         // jobseekercourses/jobseekerlanguages above.
         ("jobseekerexperiences", ["view", "create", "edit", "delete"]),
-        ("banners", ["view", "create", "pause"]),
     ];
 
     public static IReadOnlyList<PermissionSeed> All { get; } =
@@ -65,10 +64,6 @@ public static class PermissionCatalogue
         "complaints.decide",
         "jobseekers.suspend", "jobseekers.reinstate",
         "employers.suspend", "employers.reinstate",
-        // Banners (2026-11-24): explicitly OfficeAdmin-only, never a StaffPermissionGrant — the
-        // office owner publishes these personally, same reasoning as officeusers.*. (Courses used
-        // to be here too, before 2026-11-25's rework into a job-seeker self-service feature.)
-        "banners.view", "banners.create", "banners.pause",
     ];
 
     /// <summary>Every active office member holds these from membership alone, any role, no

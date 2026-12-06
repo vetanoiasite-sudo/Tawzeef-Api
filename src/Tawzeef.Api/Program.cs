@@ -186,6 +186,13 @@ app.UseRateLimiter();
 app.MapControllers();
 app.MapGet("/health", () => Results.Ok(new { status = "ok" })).AllowAnonymous();
 
+// 2026-12-06: an /api path with no endpoint (a typo, a removed endpoint like the old banners) used
+// to fall through to the SPA fallback below and come back as index.html with 200 — the frontend
+// then failed parsing HTML as JSON. Real 404, same error envelope as every other API error.
+app.MapFallback("/api/{**path}", () => Results.Json(
+    new { isSuccess = false, errorMessages = new[] { "الرابط ده مش موجود." } },
+    statusCode: StatusCodes.Status404NotFound)).AllowAnonymous();
+
 // Client-side routing fallback: any request that isn't an API route or a real static file
 // (e.g. a deep link like /jobs/123 hit directly) gets index.html so React Router can take over.
 // AllowAnonymous: the global fallback policy requires auth by default, but the SPA shell itself

@@ -8,7 +8,6 @@ using Tawzeef.Application.Features.CommercialAdPackages;
 using Tawzeef.Application.Features.CommercialAds;
 using Tawzeef.Application.Features.Cities;
 using Tawzeef.Application.Features.Complaints;
-using Tawzeef.Application.Features.Courses;
 using Tawzeef.Application.Features.Employers;
 using Tawzeef.Application.Features.Governorates;
 using Tawzeef.Application.Features.Interviews;
@@ -62,7 +61,6 @@ public static class ApplicationDI
         services.AddScoped<IGovernorateService, GovernorateService>();
         services.AddScoped<ICityService, CityService>();
         services.AddScoped<IJobTitleService, JobTitleService>();
-        services.AddScoped<IBannerService, BannerService>();
         services.AddScoped<IAccountsService, AccountsService>();
         services.AddScoped<IAdvertiserProfileService, AdvertiserProfileService>();
         services.AddScoped<ICommercialAdPackageService, CommercialAdPackageService>();

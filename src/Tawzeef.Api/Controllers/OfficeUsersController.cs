@@ -18,7 +18,7 @@ public class OfficeUsersController(IOfficeUserService service, ICurrentUser curr
     [HttpPost("invite")]
     [RequiresPermission("officeusers.invite")]
     public async Task<IActionResult> Invite([FromBody] InviteOfficeStaffDto dto, CancellationToken ct)
-        => Respond(await service.InviteAsync(RequireUserId(), currentUser.IsSuperAdmin, currentUser.OfficeId, dto, ct));
+        => Respond(await service.InviteAsync(RequireUserId(), currentUser.IsSuperAdmin, currentUser.OfficeId, dto, ct, RequestOrigin()));
 
     [HttpGet]
     [RequiresPermission("officeusers.view")]
@@ -37,4 +37,15 @@ public class OfficeUsersController(IOfficeUserService service, ICurrentUser curr
 
     private Guid RequireUserId() => currentUser.Id ?? throw new UnauthorizedAccessException();
     private Guid RequireOfficeId() => currentUser.OfficeId ?? throw new UnauthorizedAccessException();
+
+    /// <summary>The site the admin is using, for the invite link when App:FrontendBaseUrl isn't
+    /// configured: the browser's Origin header (correct behind Cloudflare/IIS, where the scheme the
+    /// app sees may be http), else this request's own scheme + host.</summary>
+    private string RequestOrigin()
+    {
+        var origin = Request.Headers.Origin.ToString();
+        if (Uri.TryCreate(origin, UriKind.Absolute, out var uri) && (uri.Scheme == Uri.UriSchemeHttps || uri.Scheme == Uri.UriSchemeHttp))
+            return uri.GetLeftPart(UriPartial.Authority);
+        return $"{Request.Scheme}://{Request.Host}";
+    }
 }

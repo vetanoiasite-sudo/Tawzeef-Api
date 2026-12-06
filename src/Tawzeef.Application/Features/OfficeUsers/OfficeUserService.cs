@@ -26,7 +26,8 @@ public class OfficeUserService(
     };
 
     public async Task<ServiceResult> InviteAsync(
-        Guid inviterId, bool inviterIsSuperAdmin, Guid? inviterOfficeId, InviteOfficeStaffDto dto, CancellationToken ct = default)
+        Guid inviterId, bool inviterIsSuperAdmin, Guid? inviterOfficeId, InviteOfficeStaffDto dto, CancellationToken ct = default,
+        string? requestOrigin = null)
     {
         Guid officeId;
         if (inviterIsSuperAdmin)
@@ -79,14 +80,18 @@ public class OfficeUserService(
         await uow.Repository<OfficeStaffInvite>().AddAsync(invite, ct);
         await uow.SaveChangesAsync(ct);
 
-        var frontendBaseUrl = (configuration["App:FrontendBaseUrl"] ?? string.Empty).TrimEnd('/');
+        // 2026-12-06: the live invite email carried a link with no domain ("/accept-invite?...") — the
+        // setting was empty on the server. The configured URL wins; otherwise the site the inviting
+        // admin is using (the request's own origin), so the link always opens.
+        var configured = (configuration["App:FrontendBaseUrl"] ?? string.Empty).Trim();
+        var frontendBaseUrl = (string.IsNullOrEmpty(configured) ? requestOrigin ?? string.Empty : configured).TrimEnd('/');
         var acceptLink = $"{frontendBaseUrl}/accept-invite?token={invite.InviteToken}";
         var roleLabel = RoleArabicLabels.GetValueOrDefault(dto.Role, dto.Role.ToString());
         var officeName = office.ArName ?? office.Name;
         await emailSender.SendAsync(
             email,
-            "تمت دعوتك للانضمام إلى تطوزيف",
-            $"تم دعوتك كـ \"{roleLabel}\" في \"{officeName}\" على منصة تطوزيف.\n\n" +
+            "تمت دعوتك للانضمام إلى توظيف",
+            $"تم دعوتك كـ \"{roleLabel}\" في \"{officeName}\" على منصة توظيف.\n\n" +
             $"لإكمال حسابك وتحديد كلمة المرور الخاصة بك، افتح الرابط التالي:\n{acceptLink}\n\n" +
             $"هذا الرابط صالح لمدة {InviteValidDays} أيام.",
             ct);

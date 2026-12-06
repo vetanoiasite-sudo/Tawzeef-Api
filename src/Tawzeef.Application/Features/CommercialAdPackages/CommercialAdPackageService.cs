@@ -4,31 +4,27 @@ using Tawzeef.Domain.Entities.CommercialAds;
 
 namespace Tawzeef.Application.Features.CommercialAdPackages;
 
+/// <summary>Confirmed 2026-12-06 (product owner): exactly 3 fixed, always-on packages per office
+/// whose levels fix the placements (OfficeDefaultPackages). No create / activate / deactivate —
+/// the office edits price and duration only.</summary>
 public class CommercialAdPackageService(IUnitOfWork uow) : ICommercialAdPackageService
 {
     public async Task<ServiceResult<IReadOnlyList<CommercialAdPackageDto>>> ListForOfficeAsync(Guid officeId, CancellationToken ct = default)
     {
-        var packages = await uow.Repository<CommercialAdPackage>().ListAsync(p => p.OfficeId == officeId, ct: ct);
+        // Self-heal — see JobAdvertisementPackageService.ListForOfficeAsync.
+        if (await OfficeDefaultPackages.EnsureCommercialAsync(uow, officeId, ct))
+            await uow.SaveChangesAsync(ct);
+
+        var packages = await uow.Repository<CommercialAdPackage>().ListAsync(p => p.OfficeId == officeId && p.IsActive, ct: ct);
         return ServiceResult<IReadOnlyList<CommercialAdPackageDto>>.Success(
             packages.OrderBy(p => p.Level).Select(p => p.ToDto()).ToList());
-    }
-
-    public async Task<ServiceResult<CommercialAdPackageDto>> CreateAsync(
-        Guid officeId, Guid userId, CreateCommercialAdPackageDto dto, CancellationToken ct = default)
-    {
-        var package = dto.ToEntity(officeId);
-        package.CreatedBy = userId;
-
-        await uow.Repository<CommercialAdPackage>().AddAsync(package, ct);
-        await uow.SaveChangesAsync(ct);
-
-        return ServiceResult<CommercialAdPackageDto>.Success(package.ToDto());
     }
 
     public async Task<ServiceResult<CommercialAdPackageDto>> UpdateAsync(
         Guid officeId, Guid userId, Guid id, UpdateCommercialAdPackageDto dto, CancellationToken ct = default)
     {
-        var package = await FindOwnPackageAsync(officeId, id, ct);
+        var package = await uow.Repository<CommercialAdPackage>().FindAsync(
+            p => p.Id == id && p.OfficeId == officeId && p.IsActive, ct: ct);
         if (package is null) return ServiceResult<CommercialAdPackageDto>.NotFound("الباقة غير موجودة.");
 
         package.ApplyUpdate(dto);
@@ -39,28 +35,4 @@ public class CommercialAdPackageService(IUnitOfWork uow) : ICommercialAdPackageS
 
         return ServiceResult<CommercialAdPackageDto>.Success(package.ToDto());
     }
-
-    public Task<ServiceResult<CommercialAdPackageDto>> ActivateAsync(Guid officeId, Guid userId, Guid id, CancellationToken ct = default) =>
-        SetActiveAsync(officeId, userId, id, true, ct);
-
-    public Task<ServiceResult<CommercialAdPackageDto>> DeactivateAsync(Guid officeId, Guid userId, Guid id, CancellationToken ct = default) =>
-        SetActiveAsync(officeId, userId, id, false, ct);
-
-    private async Task<ServiceResult<CommercialAdPackageDto>> SetActiveAsync(
-        Guid officeId, Guid userId, Guid id, bool isActive, CancellationToken ct)
-    {
-        var package = await FindOwnPackageAsync(officeId, id, ct);
-        if (package is null) return ServiceResult<CommercialAdPackageDto>.NotFound("الباقة غير موجودة.");
-
-        package.IsActive = isActive;
-        package.ModifiedBy = userId;
-        package.ModifiedDate = DateTime.UtcNow;
-        uow.Repository<CommercialAdPackage>().Update(package);
-        await uow.SaveChangesAsync(ct);
-
-        return ServiceResult<CommercialAdPackageDto>.Success(package.ToDto());
-    }
-
-    private Task<CommercialAdPackage?> FindOwnPackageAsync(Guid officeId, Guid id, CancellationToken ct) =>
-        uow.Repository<CommercialAdPackage>().FindAsync(p => p.Id == id && p.OfficeId == officeId, ct: ct);
 }

@@ -19,37 +19,12 @@ public class CommercialAdPackageDto
     public List<CommercialAdPlacement> Placements { get; set; } = [];
 }
 
-public class CreateCommercialAdPackageDto
-{
-    [Required(ErrorMessage = "اسم الباقة مطلوب."), MaxLength(100, ErrorMessage = "اسم الباقة طويل أكتر من اللازم.")]
-    public string Name { get; set; } = string.Empty;
-
-    [Range(1, 100, ErrorMessage = "مستوى الباقة لازم يكون بين 1 و100.")]
-    public int Level { get; set; }
-
-    [Range(0.01, 1_000_000, ErrorMessage = "السعر لازم يكون قيمة صحيحة أكبر من صفر.")]
-    public decimal Price { get; set; }
-
-    [Required(ErrorMessage = "العملة مطلوبة."), MaxLength(3, ErrorMessage = "رمز العملة لازم يكون 3 حروف بالكتير.")]
-    public string Currency { get; set; } = "EGP";
-
-    [Range(1, 365, ErrorMessage = "مدة الباقة لازم تكون بين يوم و365 يوم.")]
-    public int DurationDays { get; set; }
-}
-
+/// <summary>Confirmed 2026-12-06: name, level (= placements) and currency are fixed — the office
+/// edits price and duration only.</summary>
 public class UpdateCommercialAdPackageDto
 {
-    [Required(ErrorMessage = "اسم الباقة مطلوب."), MaxLength(100, ErrorMessage = "اسم الباقة طويل أكتر من اللازم.")]
-    public string Name { get; set; } = string.Empty;
-
-    [Range(1, 100, ErrorMessage = "مستوى الباقة لازم يكون بين 1 و100.")]
-    public int Level { get; set; }
-
     [Range(0.01, 1_000_000, ErrorMessage = "السعر لازم يكون قيمة صحيحة أكبر من صفر.")]
     public decimal Price { get; set; }
-
-    [Required(ErrorMessage = "العملة مطلوبة."), MaxLength(3, ErrorMessage = "رمز العملة لازم يكون 3 حروف بالكتير.")]
-    public string Currency { get; set; } = "EGP";
 
     [Range(1, 365, ErrorMessage = "مدة الباقة لازم تكون بين يوم و365 يوم.")]
     public int DurationDays { get; set; }

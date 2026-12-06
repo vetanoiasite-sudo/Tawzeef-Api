@@ -36,57 +36,12 @@ public class OfficeService(IUnitOfWork uow, IFileStorage fileStorage, IConfigura
         var office = dto.ToEntity();
         await uow.Repository<EmploymentOffice>().AddAsync(office, ct);
 
-        await uow.Repository<JobAdvertisementPackage>().AddRangeAsync(DefaultJobAdvertisementPackages(office.Id), ct);
-        await uow.Repository<CommercialAdPackage>().AddRangeAsync(DefaultCommercialAdPackages(office.Id), ct);
+        await uow.Repository<JobAdvertisementPackage>().AddRangeAsync(OfficeDefaultPackages.JobAdvertisement(office.Id), ct);
+        await uow.Repository<CommercialAdPackage>().AddRangeAsync(OfficeDefaultPackages.Commercial(office.Id), ct);
         await uow.SaveChangesAsync(ct);
 
         return ServiceResult<OfficeDto>.Success(office.ToDto());
     }
-
-    /// <summary>peppy-greeting-lighthouse.md's plan — seeded once per office at creation; the office
-    /// can freely edit/deactivate these afterward via its own package-management screen. Prices are
-    /// an initial suggestion, not a platform-enforced catalogue (packages are per-office).</summary>
-    private static JobAdvertisementPackage[] DefaultJobAdvertisementPackages(Guid officeId) =>
-    [
-        new()
-        {
-            OfficeId = officeId, Level = 1, Name = "الباقة الأساسية",
-            Price = 100m, Currency = "EGP", CvViewLimit = 15, DurationDays = 15,
-        },
-        new()
-        {
-            OfficeId = officeId, Level = 2, Name = "الباقة المتقدمة",
-            Price = 200m, Currency = "EGP", CvViewLimit = 30, DurationDays = 20,
-        },
-        new()
-        {
-            OfficeId = officeId, Level = 3, Name = "الباقة المميزة",
-            Price = 350m, Currency = "EGP", CvViewLimit = null, DurationDays = 30,
-        },
-    ];
-
-    /// <summary>peppy-greeting-lighthouse.md's plan §2 — the 3 levels map to cumulative public
-    /// placements (Common.CommercialAdPlacementRules): Level 1 shows in the jobs section only,
-    /// Level 2 adds the home page, Level 3 adds the job-seeker pages too. Prices are an initial
-    /// suggestion, fully editable from the office's own package-management screen afterward.</summary>
-    private static CommercialAdPackage[] DefaultCommercialAdPackages(Guid officeId) =>
-    [
-        new()
-        {
-            OfficeId = officeId, Level = 1, Name = "أساسية — قسم الإعلانات",
-            Price = 150m, Currency = "EGP", DurationDays = 15,
-        },
-        new()
-        {
-            OfficeId = officeId, Level = 2, Name = "متقدمة — + الصفحة الرئيسية",
-            Price = 300m, Currency = "EGP", DurationDays = 20,
-        },
-        new()
-        {
-            OfficeId = officeId, Level = 3, Name = "مميزة — + صفحات الباحثين عن عمل",
-            Price = 500m, Currency = "EGP", DurationDays = 30,
-        },
-    ];
 
     public async Task<ServiceResult<OfficeDto>> GetByIdAsync(Guid id, CancellationToken ct = default)
     {

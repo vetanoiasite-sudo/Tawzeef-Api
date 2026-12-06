@@ -6,8 +6,8 @@ using Tawzeef.Domain.Contracts;
 
 namespace Tawzeef.Api.Controllers;
 
-/// <summary>peppy-greeting-lighthouse.md's plan — each office manages its own job advertisement
-/// pricing tiers here (seeded with 3 defaults on office creation, OfficeService.CreateAsync).</summary>
+/// <summary>peppy-greeting-lighthouse.md's plan — each office has exactly 3 fixed job advertisement
+/// packages (2026-12-06, OfficeDefaultPackages): list + edit price/duration/CV limit only.</summary>
 [Route("api/office/job-advertisement-packages")]
 public class OfficeJobAdvertisementPackagesController(IJobAdvertisementPackageService service, ICurrentUser currentUser) : ApiControllerBase
 {
@@ -16,25 +16,10 @@ public class OfficeJobAdvertisementPackagesController(IJobAdvertisementPackageSe
     public async Task<IActionResult> List(CancellationToken ct)
         => Respond(await service.ListForOfficeAsync(RequireOfficeId(), ct));
 
-    [HttpPost]
-    [RequiresPermission("jobadvertisementpackages.manage")]
-    public async Task<IActionResult> Create([FromBody] CreateJobAdvertisementPackageDto dto, CancellationToken ct)
-        => Respond(await service.CreateAsync(RequireOfficeId(), RequireUserId(), dto, ct));
-
     [HttpPut("{id:guid}")]
     [RequiresPermission("jobadvertisementpackages.manage")]
     public async Task<IActionResult> Update(Guid id, [FromBody] UpdateJobAdvertisementPackageDto dto, CancellationToken ct)
         => Respond(await service.UpdateAsync(RequireOfficeId(), RequireUserId(), id, dto, ct));
-
-    [HttpPost("{id:guid}/activate")]
-    [RequiresPermission("jobadvertisementpackages.manage")]
-    public async Task<IActionResult> Activate(Guid id, CancellationToken ct)
-        => Respond(await service.ActivateAsync(RequireOfficeId(), RequireUserId(), id, ct));
-
-    [HttpPost("{id:guid}/deactivate")]
-    [RequiresPermission("jobadvertisementpackages.manage")]
-    public async Task<IActionResult> Deactivate(Guid id, CancellationToken ct)
-        => Respond(await service.DeactivateAsync(RequireOfficeId(), RequireUserId(), id, ct));
 
     private Guid RequireUserId() => currentUser.Id ?? throw new UnauthorizedAccessException();
     private Guid RequireOfficeId() => currentUser.OfficeId ?? throw new UnauthorizedAccessException();
