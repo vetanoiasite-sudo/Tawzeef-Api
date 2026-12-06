@@ -49,43 +49,12 @@ public class DbInitializer(AppDbContext context) : IDbInitializer
 
         await context.SaveChangesAsync(ct);
 
-        var existingGovernorateNames = await context.Governorates.Select(g => g.Name).ToListAsync(ct);
-        var missingGovernorates = EgyptGovernorateSeed.Names.Where(n => !existingGovernorateNames.Contains(n)).ToList();
-
-        foreach (var name in missingGovernorates)
-        {
-            context.Governorates.Add(new Governorate
-            {
-                Id = Guid.NewGuid(),
-                Name = name,
-                DisplayOrder = EgyptGovernorateSeed.Names.ToList().IndexOf(name),
-            });
-        }
-
-        await context.SaveChangesAsync(ct);
-
-        var governoratesByName = await context.Governorates.ToDictionaryAsync(g => g.Name, ct);
-        var existingCityKeys = (await context.Cities.Select(c => new { c.GovernorateId, c.Name }).ToListAsync(ct))
-            .Select(c => (c.GovernorateId, c.Name)).ToHashSet();
-
-        foreach (var (governorateName, cityNames) in EgyptCitySeed.CitiesByGovernorate)
-        {
-            if (!governoratesByName.TryGetValue(governorateName, out var governorate)) continue;
-
-            for (var i = 0; i < cityNames.Length; i++)
-            {
-                if (existingCityKeys.Contains((governorate.Id, cityNames[i]))) continue;
-                context.Cities.Add(new City
-                {
-                    Id = Guid.NewGuid(),
-                    GovernorateId = governorate.Id,
-                    Name = cityNames[i],
-                    DisplayOrder = i,
-                });
-            }
-        }
-
-        await context.SaveChangesAsync(ct);
+        // Confirmed 2026-12-06 (product owner): every governorate/area dropdown shows exactly the
+        // `egydata` package's data (EgyptGovernorateSeed/EgyptCitySeed are generated from it). So
+        // this is a full sync, not insert-only: missing rows added, DisplayOrder set to the
+        // package's order, rows the package has switched (back) on, anything else switched off.
+        // Never deleted — profiles/ads store the name as text, so an old name stays readable there.
+        await SyncGovernoratesAndCitiesAsync(ct);
 
         var existingCategoryNames = await context.JobCategories.Select(c => c.Name).ToListAsync(ct);
         var missingCategories = JobCategorySeed.Names.Where(n => !existingCategoryNames.Contains(n)).ToList();
@@ -123,6 +92,56 @@ public class DbInitializer(AppDbContext context) : IDbInitializer
                     DisplayOrder = i,
                 });
             }
+        }
+
+        await context.SaveChangesAsync(ct);
+    }
+
+    private async Task SyncGovernoratesAndCitiesAsync(CancellationToken ct)
+    {
+        var governorateOrder = EgyptGovernorateSeed.Names
+            .Select((name, index) => (name, index)).ToDictionary(x => x.name, x => x.index);
+        // Active rows first, so if a name exists twice the one already in use stays on.
+        var governorates = (await context.Governorates.ToListAsync(ct)).OrderByDescending(g => g.IsActive).ToList();
+        var governoratesByName = new Dictionary<string, Governorate>();
+
+        foreach (var governorate in governorates)
+        {
+            var inSeed = governorateOrder.TryGetValue(governorate.Name, out var order) && governoratesByName.TryAdd(governorate.Name, governorate);
+            governorate.IsActive = inSeed;
+            if (inSeed) governorate.DisplayOrder = order;
+        }
+
+        foreach (var (name, order) in governorateOrder)
+        {
+            if (governoratesByName.ContainsKey(name)) continue;
+            var added = new Governorate { Id = Guid.NewGuid(), Name = name, DisplayOrder = order };
+            context.Governorates.Add(added);
+            governoratesByName[name] = added;
+        }
+
+        await context.SaveChangesAsync(ct);
+        var cityOrder = new Dictionary<(Guid GovernorateId, string Name), int>();
+        foreach (var (governorateName, cityNames) in EgyptCitySeed.CitiesByGovernorate)
+        {
+            if (!governoratesByName.TryGetValue(governorateName, out var governorate)) continue;
+            for (var i = 0; i < cityNames.Length; i++) cityOrder.TryAdd((governorate.Id, cityNames[i]), i);
+        }
+
+        var cities = (await context.Cities.ToListAsync(ct)).OrderByDescending(c => c.IsActive).ToList();
+        var existingCityKeys = new HashSet<(Guid, string)>();
+        foreach (var city in cities)
+        {
+            var key = (city.GovernorateId, city.Name);
+            var inSeed = cityOrder.TryGetValue(key, out var order) && existingCityKeys.Add(key);
+            city.IsActive = inSeed;
+            if (inSeed) city.DisplayOrder = order;
+        }
+
+        foreach (var ((governorateId, name), order) in cityOrder)
+        {
+            if (existingCityKeys.Contains((governorateId, name))) continue;
+            context.Cities.Add(new City { Id = Guid.NewGuid(), GovernorateId = governorateId, Name = name, DisplayOrder = order });
         }
 
         await context.SaveChangesAsync(ct);
