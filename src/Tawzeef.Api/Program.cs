@@ -1,3 +1,4 @@
+using Tawzeef.Api.Email;
 using System.Text;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Authorization;
@@ -54,6 +55,8 @@ if (corsOrigins.Length == 0 && !builder.Environment.IsDevelopment())
 
 // 2 & 3. Infrastructure + Application.
 builder.Services.AddInfrastructure(builder.Configuration);
+// 2026-12-08: emails go out after the response, not during it (Email/DeferredEmail.cs).
+builder.Services.AddDeferredEmail();
 builder.Services.AddApplication();
 builder.Services.AddHttpContextAccessor();
 builder.Services.AddScoped<ICurrentUser, Tawzeef.Api.Common.CurrentUser>();
@@ -166,6 +169,7 @@ PermissionEndpointAudit.AssertEveryEndpointIsClassified(app.Services);
 app.UseForwardedHeaders(); // first, so everything after sees the real client IP
 app.UseCors();
 app.UseGlobalErrorHandling(); // before auth, so auth failures are shaped too
+app.UseMiddleware<Tawzeef.Api.Email.EmailOutboxMiddleware>(); // inside the error handler: a failed request sends no email
 
 if (app.Environment.IsDevelopment())
 {
