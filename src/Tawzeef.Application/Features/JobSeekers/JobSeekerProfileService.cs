@@ -2,6 +2,7 @@ using Microsoft.Extensions.Configuration;
 using Tawzeef.Application.Common;
 using Tawzeef.Application.Features.Notifications;
 using Tawzeef.Domain.Contracts;
+using Tawzeef.Domain.Entities.JobAdvertisements;
 using Tawzeef.Domain.Entities.JobSeekers;
 using Tawzeef.Domain.Entities.Offices;
 using Tawzeef.Domain.Enums;
@@ -193,6 +194,11 @@ public class JobSeekerProfileService(
         if (missing.Count > 0)
             return ServiceResult<JobSeekerProfileDto>.Invalid($"ارفع كل المستندات المطلوبة أولًا — الناقص: {string.Join(", ", missing)}.");
 
+        // 2026-12-08: the office only receives a complete profile (JobSeekerRequiredFields).
+        var missingFields = await MissingRequiredFieldsAsync(profile, ct);
+        if (missingFields.Count > 0)
+            return ServiceResult<JobSeekerProfileDto>.Invalid(JobSeekerRequiredFields.Message(missingFields));
+
         // Confirmed 2026-11-24: documents are shared, so this one action pushes every office this
         // job seeker is still Draft/Rejected at into Submitted, instead of a single profile field.
         var pending = await uow.Repository<JobSeekerOfficeApplication>().ListAsync(
@@ -315,7 +321,7 @@ public class JobSeekerProfileService(
 
         var existingOfficeIds = (await uow.Repository<JobSeekerOfficeApplication>().ListAsync(a => a.JobSeekerId == jobSeekerId, ct: ct))
             .Select(a => a.OfficeId).ToHashSet();
-        var readyForReview = await IsReadyForReviewAsync(jobSeekerId, ct);
+        var readyForReview = await IsReadyForReviewAsync(jobSeekerId, ct) && (await MissingRequiredFieldsAsync(profile, ct)).Count == 0;
 
         foreach (var office in offices)
         {
@@ -338,6 +344,14 @@ public class JobSeekerProfileService(
                     nameof(JobSeekerProfile), profile.Id, ct);
         }
         return null;
+    }
+
+    private async Task<List<string>> MissingRequiredFieldsAsync(JobSeekerProfile profile, CancellationToken ct)
+    {
+        var categoryName = profile.DesiredCategoryId is { } categoryId
+            ? (await uow.Repository<JobCategory>().FindAsync(c => c.Id == categoryId, ct: ct))?.Name
+            : null;
+        return JobSeekerRequiredFields.Missing(profile, categoryName);
     }
 
     private async Task<bool> IsReadyForReviewAsync(Guid jobSeekerId, CancellationToken ct)
