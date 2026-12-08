@@ -1,6 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using Tawzeef.Domain.Common;
 using Tawzeef.Domain.Contracts;
+using Tawzeef.Domain.Entities.Employers;
 using Tawzeef.Domain.Enums;
 using Tawzeef.Infrastructure.Persistence;
 
@@ -35,6 +36,7 @@ public class PermissionChecker(AppDbContext context) : IPermissionChecker
     private static readonly HashSet<string> EmployerOwnPermissions =
         [
             "employers.viewown", "employers.editown", "employers.uploaddocuments", "employers.submit",
+            "employers.viewoffices", "employers.managestaff",
             "jobadvertisements.view", "jobadvertisements.create", "jobadvertisements.edit",
             "jobadvertisements.submit", "jobadvertisements.renew", "jobadvertisements.close",
             "jobapplications.view", "jobapplications.updateoutcome",
@@ -42,6 +44,12 @@ public class PermissionChecker(AppDbContext context) : IPermissionChecker
             "interviewreports.create", "interviewreports.view",
             "hiringfollowupreports.view", "hiringfollowupreports.respondemployer",
             "applicantevaluationreports.create", "applicantevaluationreports.view",
+        ];
+
+    /// <summary>What only the company owner (Employer.UserId) holds — never a staff member.</summary>
+    private static readonly HashSet<string> EmployerOwnerOnlyPermissions =
+        [
+            "employers.viewown", "employers.editown", "employers.uploaddocuments", "employers.submit", "employers.managestaff",
         ];
 
     /// <summary>Same idea, for an Advertiser holding an Advertiser row (peppy-greeting-lighthouse.md's
@@ -94,6 +102,12 @@ public class PermissionChecker(AppDbContext context) : IPermissionChecker
 
         if (await context.Employers.AnyAsync(e => e.UserId == user.Id, ct))
             return EmployerOwnPermissions.Contains(permissionCode) || SharedOwnPermissions.Contains(permissionCode);
+
+        // 2026-12-08: a company staff member — the owner's day-to-day work, never the company's
+        // profile/documents or its staff.
+        if (await context.EmployerMembers.AnyAsync(m => m.UserId == user.Id && m.Status == EmployerMemberStatus.Active, ct))
+            return (EmployerOwnPermissions.Contains(permissionCode) && !EmployerOwnerOnlyPermissions.Contains(permissionCode))
+                || SharedOwnPermissions.Contains(permissionCode);
 
         if (await context.Advertisers.AnyAsync(a => a.UserId == user.Id, ct))
             return AdvertiserOwnPermissions.Contains(permissionCode) || AdvertiserSharedPermissions.Contains(permissionCode);

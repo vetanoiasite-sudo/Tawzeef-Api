@@ -10,6 +10,7 @@ using Tawzeef.Application.Features.Cities;
 using Tawzeef.Application.Features.Complaints;
 using Tawzeef.Application.Features.DataEntry;
 using Tawzeef.Application.Features.Employers;
+using Tawzeef.Application.Features.EmployerStaff;
 using Tawzeef.Application.Features.Governorates;
 using Tawzeef.Application.Features.Interviews;
 using Tawzeef.Application.Features.JobAdvertisementPackages;
@@ -70,6 +71,7 @@ public static class ApplicationDI
         services.AddScoped<ICommercialAdReviewService, CommercialAdReviewService>();
         services.AddScoped<IAdvertisementRefundService, AdvertisementRefundService>();
         services.AddScoped<IDataEntryService, DataEntryService>();
+        services.AddScoped<IEmployerStaffService, EmployerStaffService>();
         services.AddHostedService<FollowUpNotificationService>();
         return services;
     }

@@ -1,7 +1,9 @@
 using Microsoft.AspNetCore.Mvc;
 using Tawzeef.Api.Authorization;
 using Tawzeef.Api.Common;
+using Tawzeef.Application.Features.EmployerStaff;
 using Tawzeef.Application.Features.JobApplications;
+using Tawzeef.Domain.Enums;
 using Tawzeef.Domain.Contracts;
 
 namespace Tawzeef.Api.Controllers;
@@ -9,12 +11,23 @@ namespace Tawzeef.Api.Controllers;
 /// <summary>Employer outcome update + payment-gated CV download — API_DOCUMENTATION.md §3.8's
 /// /api/employer/applications routes.</summary>
 [Route("api/employer/applications")]
-public class EmployerApplicationsController(IApplicantReviewService service, ICurrentUser currentUser) : ApiControllerBase
+public class EmployerApplicationsController(IApplicantReviewService service, IEmployerStaffService staff, ICurrentUser currentUser) : ApiControllerBase
 {
     [HttpPost("{id:guid}/outcome")]
     [RequiresPermission("jobapplications.updateoutcome")]
     public async Task<IActionResult> UpdateOutcome(Guid id, [FromBody] UpdateApplicationOutcomeDto dto, CancellationToken ct)
-        => Respond(await service.UpdateOutcomeAsync(RequireUserId(), id, dto, ct));
+    {
+        var result = await service.UpdateOutcomeAsync(RequireUserId(), id, dto, ct);
+        if (result.IsSuccess)
+            await staff.LogApplicationAsync(RequireUserId(), id, dto.Outcome switch
+            {
+                EmployerApplicationOutcome.ContactedInterviewScheduled => "اتواصل وحدد مقابلة",
+                EmployerApplicationOutcome.ContactedRefused => "رفض المتقدم",
+                EmployerApplicationOutcome.NoResponseAfterContact => "سجّل إن المتقدم مردّش",
+                _ => "رجّع حالة المتقدم لـ لسه متواصلش",
+            }, ct);
+        return Respond(result);
+    }
 
     /// <summary>Not a signed, short-lived URL token (no such file-serving infrastructure exists
     /// yet) — an ordinary authenticated GET, re-checking the payment gate on every call, streamed

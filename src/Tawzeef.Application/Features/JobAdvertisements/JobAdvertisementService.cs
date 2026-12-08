@@ -22,7 +22,7 @@ public class JobAdvertisementService(IUnitOfWork uow, INotificationService notif
     public async Task<ServiceResult<PagedResult<JobAdvertisementListItemDto>>> ListMineAsync(
         Guid userId, JobAdvertisementQueryDto query, CancellationToken ct = default)
     {
-        var employer = await uow.Repository<Employer>().FindAsync(e => e.UserId == userId, ct: ct);
+        var employer = await EmployerAccounts.FindForUserAsync(uow, userId, ct);
         if (employer is null) return ServiceResult<PagedResult<JobAdvertisementListItemDto>>.NotFound("مفيش حساب صاحب عمل مربوط بالمستخدم ده.");
 
         var pageIndex = Math.Max(query.PageIndex, 0);
@@ -77,14 +77,17 @@ public class JobAdvertisementService(IUnitOfWork uow, INotificationService notif
         var categoryName = await GetCategoryNameAsync(ad!.CategoryId, ct);
         var package = await LoadPackageAsync(ad.JobAdvertisementPackageId, ct);
         var languages = await JobAdvertisementRequirements.LoadLanguagesAsync(uow, ad.Id, ct);
-        return ServiceResult<JobAdvertisementDto>.Success(
-            ad.ToDto(payment, categoryName: categoryName, officeName: office?.ArName ?? office?.Name,
-                package: package, officePaymentContactPhone: office?.PaymentContactPhone, languages: languages));
+        var dto = ad.ToDto(payment, categoryName: categoryName, officeName: office?.ArName ?? office?.Name,
+            package: package, officePaymentContactPhone: office?.PaymentContactPhone, languages: languages);
+        // 2026-12-08: which company account posted it (owner or a staff member).
+        if (ad.CreatedBy is { } createdBy)
+            dto.CreatedByName = (await uow.Repository<Domain.Identity.ApplicationUser>().FindAsync(u => u.Id == createdBy, ct: ct))?.FullName;
+        return ServiceResult<JobAdvertisementDto>.Success(dto);
     }
 
     public async Task<ServiceResult<JobAdvertisementDto>> CreateAsync(Guid userId, CreateJobAdvertisementDto dto, CancellationToken ct = default)
     {
-        var employer = await uow.Repository<Employer>().FindAsync(e => e.UserId == userId, ct: ct);
+        var employer = await EmployerAccounts.FindForUserAsync(uow, userId, ct);
         if (employer is null) return ServiceResult<JobAdvertisementDto>.NotFound("مفيش حساب صاحب عمل مربوط بالمستخدم ده.");
 
         // Can't even start a draft ad until the employer has at least applied to the specific
@@ -183,7 +186,7 @@ public class JobAdvertisementService(IUnitOfWork uow, INotificationService notif
 
     public async Task<ServiceResult<JobAdvertisementDto>> SubmitForReviewAsync(Guid userId, Guid id, CancellationToken ct = default)
     {
-        var employer = await uow.Repository<Employer>().FindAsync(e => e.UserId == userId, ct: ct);
+        var employer = await EmployerAccounts.FindForUserAsync(uow, userId, ct);
         if (employer is null) return ServiceResult<JobAdvertisementDto>.NotFound("مفيش حساب صاحب عمل مربوط بالمستخدم ده.");
 
         var ad = await uow.Repository<JobAdvertisement>().FindAsync(a => a.Id == id && a.EmployerId == employer.Id, ct: ct);
@@ -301,7 +304,7 @@ public class JobAdvertisementService(IUnitOfWork uow, INotificationService notif
 
     private async Task<(JobAdvertisement? Ad, string? Error)> LoadMineAsync(Guid userId, Guid id, CancellationToken ct)
     {
-        var employer = await uow.Repository<Employer>().FindAsync(e => e.UserId == userId, ct: ct);
+        var employer = await EmployerAccounts.FindForUserAsync(uow, userId, ct);
         if (employer is null) return (null, "مفيش حساب صاحب عمل مربوط بالمستخدم ده.");
 
         var ad = await uow.Repository<JobAdvertisement>().FindAsync(a => a.Id == id && a.EmployerId == employer.Id, ct: ct);

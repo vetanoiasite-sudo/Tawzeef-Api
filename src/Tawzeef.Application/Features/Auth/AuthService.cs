@@ -649,6 +649,7 @@ public class AuthService(
         Guid? jobSeekerProfileId = null;
         Guid? employerId = null;
         Guid? advertiserId = null;
+        var isEmployerOwner = false;
         if (user.IsSuperAdmin)
         {
             role = "SuperAdmin";
@@ -667,11 +668,13 @@ public class AuthService(
             }
             else
             {
-                var employer = await uow.Repository<Employer>().FindAsync(e => e.UserId == user.Id, ct: ct);
+                var employer = await EmployerAccounts.FindForUserAsync(uow, user.Id, ct);
                 if (employer is not null)
                 {
+                    // The owner or (2026-12-08) one of the company's staff — same role.
                     role = "Employer";
                     employerId = employer.Id;
+                    isEmployerOwner = employer.UserId == user.Id;
                 }
                 else
                 {
@@ -692,6 +695,7 @@ public class AuthService(
             FullName = user.FullName,
             JobSeekerProfileId = jobSeekerProfileId,
             EmployerId = employerId,
+            IsEmployerOwner = isEmployerOwner,
             AdvertiserId = advertiserId,
             Role = role,
             OfficeId = membership?.OfficeId,

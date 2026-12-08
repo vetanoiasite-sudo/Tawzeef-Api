@@ -14,7 +14,7 @@ public class SuggestionService(IUnitOfWork uow, INotificationService notificatio
     public async Task<ServiceResult<SuggestionDto>> CreateAsync(Guid userId, CreateSuggestionDto dto, CancellationToken ct = default)
     {
         var jobSeeker = await uow.Repository<JobSeekerProfile>().FindAsync(p => p.UserId == userId, ct: ct);
-        var employer = jobSeeker is null ? await uow.Repository<Employer>().FindAsync(e => e.UserId == userId, ct: ct) : null;
+        var employer = jobSeeker is null ? await EmployerAccounts.FindForUserAsync(uow, userId, ct) : null;
         if (jobSeeker is null && employer is null)
             return ServiceResult<SuggestionDto>.Forbidden("يجب أن يكون المرسل حساب باحث عن عمل أو صاحب عمل لتقديم اقتراح.");
 
@@ -53,8 +53,10 @@ public class SuggestionService(IUnitOfWork uow, INotificationService notificatio
         pageIndex = Math.Max(pageIndex, 0);
         pageSize = pageSize is > 0 and <= 100 ? pageSize : 20;
 
+        // 2026-12-08: the company's suggestions, whoever in the company sent them.
+        var senderIds = await EmployerAccounts.SenderIdsForUserAsync(uow, userId, ct);
         var page = await uow.Repository<Suggestion>().PageAsync(
-            pageIndex, pageSize, s => s.SubmittedByUserId == userId, orderBy: s => s.CreationDate, descending: true, ct: ct);
+            pageIndex, pageSize, s => senderIds.Contains(s.SubmittedByUserId), orderBy: s => s.CreationDate, descending: true, ct: ct);
 
         return ServiceResult<PagedResult<SuggestionDto>>.Success(new PagedResult<SuggestionDto>
         {

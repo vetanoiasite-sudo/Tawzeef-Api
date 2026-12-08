@@ -253,6 +253,11 @@ public class AuthResultDto
     public string FullName { get; set; } = string.Empty;
     public Guid? JobSeekerProfileId { get; set; }
     public Guid? EmployerId { get; set; }
+
+    /// <summary>2026-12-08: false for a company staff member (role "Employer" too) — the frontend
+    /// hides the company profile/documents and staff screens for them.</summary>
+    public bool IsEmployerOwner { get; set; }
+
     public Guid? AdvertiserId { get; set; }
 
     /// <summary>"SuperAdmin" | "OfficeAdmin" | "OfficeStaff" | "JobSeeker" | "Employer" | "Advertiser" — API_DOCUMENTATION.md §3.1,

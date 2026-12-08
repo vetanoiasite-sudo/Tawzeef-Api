@@ -36,7 +36,7 @@ public class ApplicantReviewService(IUnitOfWork uow, IFileStorage fileStorage, I
     public async Task<ServiceResult<PagedResult<ApplicantListItemDto>>> ListForEmployerAsync(
         Guid userId, Guid adId, JobApplicationQueryDto query, CancellationToken ct = default)
     {
-        var employer = await uow.Repository<Employer>().FindAsync(e => e.UserId == userId, ct: ct);
+        var employer = await EmployerAccounts.FindForUserAsync(uow, userId, ct);
         if (employer is null) return ServiceResult<PagedResult<ApplicantListItemDto>>.NotFound("مفيش حساب صاحب عمل مربوط بالمستخدم ده.");
 
         var ad = await uow.Repository<JobAdvertisement>().FindAsync(a => a.Id == adId && a.EmployerId == employer.Id, ct: ct);
@@ -277,7 +277,7 @@ public class ApplicantReviewService(IUnitOfWork uow, IFileStorage fileStorage, I
 
     private async Task<(JobApplication? Application, JobAdvertisement? Ad, string? Error)> LoadOwnedByEmployerAsync(Guid userId, Guid applicationId, CancellationToken ct)
     {
-        var employer = await uow.Repository<Employer>().FindAsync(e => e.UserId == userId, ct: ct);
+        var employer = await EmployerAccounts.FindForUserAsync(uow, userId, ct);
         if (employer is null) return (null, null, "مفيش حساب صاحب عمل مربوط بالمستخدم ده.");
 
         var application = await uow.Repository<JobApplication>().GetByIdAsync(applicationId, ct);

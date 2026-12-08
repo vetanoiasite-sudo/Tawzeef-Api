@@ -3,12 +3,13 @@ using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.RateLimiting;
 using Tawzeef.Api.Common;
 using Tawzeef.Application.Features.Auth;
+using Tawzeef.Application.Features.EmployerStaff;
 
 namespace Tawzeef.Api.Controllers;
 
 [Route("api/auth")]
 [AllowAnonymous]
-public class AuthController(IAuthService service) : ApiControllerBase
+public class AuthController(IAuthService service, IEmployerStaffService employerStaffService) : ApiControllerBase
 {
     [HttpPost("otp/request")]
     [EnableRateLimiting(RateLimitPolicies.OtpSend)]
@@ -62,6 +63,11 @@ public class AuthController(IAuthService service) : ApiControllerBase
     [HttpPost("accept-staff-invite")]
     public async Task<IActionResult> AcceptStaffInvite([FromBody] AcceptOfficeInviteDto dto, CancellationToken ct)
         => Respond(await service.AcceptStaffInviteAsync(dto, ct));
+
+    /// <summary>A company staff member sets their password from the employer's invite link (2026-12-08).</summary>
+    [HttpPost("accept-employer-invite")]
+    public async Task<IActionResult> AcceptEmployerInvite([FromBody] AcceptEmployerInviteDto dto, CancellationToken ct)
+        => Respond(await employerStaffService.AcceptInviteAsync(dto, ct));
 
     [HttpPost("login")]
     [EnableRateLimiting(RateLimitPolicies.AuthAttempts)]

@@ -12,7 +12,7 @@ public class EmployerFollowUpService(IUnitOfWork uow) : IEmployerFollowUpService
     public async Task<ServiceResult> RespondToHiringFollowUpAsync(
         Guid userId, Guid reportId, RespondEmployerHiringFollowUpDto dto, CancellationToken ct = default)
     {
-        var employer = await uow.Repository<Employer>().FindAsync(e => e.UserId == userId, ct: ct);
+        var employer = await EmployerAccounts.FindForUserAsync(uow, userId, ct);
         if (employer is null) return ServiceResult.NotFound("مفيش حساب صاحب عمل مربوط بالمستخدم ده.");
 
         var report = await uow.Repository<HiringFollowUpReport>().FindAsync(r => r.Id == reportId && r.IsActive, ct: ct);

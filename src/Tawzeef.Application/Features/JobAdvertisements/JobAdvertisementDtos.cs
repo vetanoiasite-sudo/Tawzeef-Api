@@ -195,6 +195,10 @@ public class JobAdvertisementDto
     public Guid? RenewedFromAdvertisementId { get; set; }
 
     public string? EmployerDisplayName { get; set; }
+
+    /// <summary>The company account that created the ad (employer's own view, 2026-12-08).</summary>
+    public string? CreatedByName { get; set; }
+
     public AdvertisementPaymentDto? Payment { get; set; }
 
     /// <summary>EmploymentOffice.PaymentContactPhone's doc comment — lets the employer's own ad

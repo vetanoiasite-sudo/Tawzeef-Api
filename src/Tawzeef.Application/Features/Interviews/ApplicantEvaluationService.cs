@@ -20,7 +20,7 @@ public class ApplicantEvaluationService(IUnitOfWork uow) : IApplicantEvaluationS
     public async Task<ServiceResult<ApplicantEvaluationDto>> CreateOrReplaceAsync(
         Guid userId, Guid applicationId, CreateApplicantEvaluationDto dto, CancellationToken ct = default)
     {
-        var employer = await uow.Repository<Employer>().FindAsync(e => e.UserId == userId, ct: ct);
+        var employer = await EmployerAccounts.FindForUserAsync(uow, userId, ct);
         if (employer is null) return ServiceResult<ApplicantEvaluationDto>.NotFound("مفيش حساب صاحب عمل مربوط بالمستخدم ده.");
 
         var application = await uow.Repository<JobApplication>().GetByIdAsync(applicationId, ct);
@@ -74,7 +74,7 @@ public class ApplicantEvaluationService(IUnitOfWork uow) : IApplicantEvaluationS
         }
         else
         {
-            var employer = await uow.Repository<Employer>().FindAsync(e => e.UserId == userId, ct: ct);
+            var employer = await EmployerAccounts.FindForUserAsync(uow, userId, ct);
             allowed = employer is not null && await uow.Repository<JobAdvertisement>().AnyAsync(
                 a => a.Id == application.JobAdvertisementId && a.EmployerId == employer.Id, ct);
         }

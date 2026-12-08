@@ -37,6 +37,9 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : IdentityUser
     public DbSet<DataEntryActivity> DataEntryActivities => Set<DataEntryActivity>();
     public DbSet<JobSeekerOfficeApplication> JobSeekerOfficeApplications => Set<JobSeekerOfficeApplication>();
     public DbSet<Employer> Employers => Set<Employer>();
+    public DbSet<EmployerMember> EmployerMembers => Set<EmployerMember>();
+    public DbSet<EmployerStaffInvite> EmployerStaffInvites => Set<EmployerStaffInvite>();
+    public DbSet<EmployerActivity> EmployerActivities => Set<EmployerActivity>();
     public DbSet<EmployerDocument> EmployerDocuments => Set<EmployerDocument>();
     public DbSet<EmployerOfficeApplication> EmployerOfficeApplications => Set<EmployerOfficeApplication>();
     public DbSet<OfficeDecision> OfficeDecisions => Set<OfficeDecision>();

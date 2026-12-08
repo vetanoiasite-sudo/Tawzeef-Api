@@ -189,7 +189,7 @@ public class InterviewService(IUnitOfWork uow, INotificationService notification
 
     private async Task<(JobApplication? Application, string? Error)> LoadOwnedByEmployerAsync(Guid userId, Guid applicationId, CancellationToken ct)
     {
-        var employer = await uow.Repository<Employer>().FindAsync(e => e.UserId == userId, ct: ct);
+        var employer = await EmployerAccounts.FindForUserAsync(uow, userId, ct);
         if (employer is null) return (null, "مفيش حساب صاحب عمل مربوط بالمستخدم ده.");
 
         var application = await uow.Repository<JobApplication>().GetByIdAsync(applicationId, ct);
@@ -210,7 +210,7 @@ public class InterviewService(IUnitOfWork uow, INotificationService notification
         if (officeId.HasValue)
             return application.OfficeId == officeId.Value ? (application, null) : (null, "الطلب ده مش موجود.");
 
-        var employer = await uow.Repository<Employer>().FindAsync(e => e.UserId == userId, ct: ct);
+        var employer = await EmployerAccounts.FindForUserAsync(uow, userId, ct);
         if (employer is not null)
         {
             var ownsAd = await uow.Repository<JobAdvertisement>().AnyAsync(a => a.Id == application.JobAdvertisementId && a.EmployerId == employer.Id, ct);

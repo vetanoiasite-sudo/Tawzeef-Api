@@ -110,7 +110,7 @@ public class HiringFollowUpService(IUnitOfWork uow) : IHiringFollowUpService
         }
         else
         {
-            var employer = await uow.Repository<Employer>().FindAsync(e => e.UserId == userId, ct: ct);
+            var employer = await EmployerAccounts.FindForUserAsync(uow, userId, ct);
             allowed = employer is not null && await uow.Repository<JobAdvertisement>().AnyAsync(
                 a => a.Id == application.JobAdvertisementId && a.EmployerId == employer.Id, ct);
         }

@@ -16,7 +16,7 @@ public class ComplaintService(IUnitOfWork uow) : IComplaintService
     public async Task<ServiceResult<ComplaintDto>> CreateAsync(Guid userId, CreateComplaintDto dto, CancellationToken ct = default)
     {
         var jobSeeker = await uow.Repository<JobSeekerProfile>().FindAsync(p => p.UserId == userId, ct: ct);
-        var employer = jobSeeker is null ? await uow.Repository<Employer>().FindAsync(e => e.UserId == userId, ct: ct) : null;
+        var employer = jobSeeker is null ? await EmployerAccounts.FindForUserAsync(uow, userId, ct) : null;
         if (jobSeeker is null && employer is null)
             return ServiceResult<ComplaintDto>.Forbidden("يجب أن يكون المرسل حساب باحث عن عمل أو صاحب عمل لتقديم شكوى.");
 
@@ -50,7 +50,7 @@ public class ComplaintService(IUnitOfWork uow) : IComplaintService
     public async Task<ServiceResult<List<ComplaintSubjectOptionDto>>> ListSubjectOptionsAsync(Guid userId, CancellationToken ct = default)
     {
         var jobSeeker = await uow.Repository<JobSeekerProfile>().FindAsync(p => p.UserId == userId, ct: ct);
-        var employer = jobSeeker is null ? await uow.Repository<Employer>().FindAsync(e => e.UserId == userId, ct: ct) : null;
+        var employer = jobSeeker is null ? await EmployerAccounts.FindForUserAsync(uow, userId, ct) : null;
         if (jobSeeker is null && employer is null)
             return ServiceResult<List<ComplaintSubjectOptionDto>>.Forbidden("الشكاوى متاحة للباحثين عن عمل وأصحاب العمل بس.");
         return ServiceResult<List<ComplaintSubjectOptionDto>>.Success(await BuildSubjectOptionsAsync(jobSeeker, employer, ct));
@@ -120,8 +120,10 @@ public class ComplaintService(IUnitOfWork uow) : IComplaintService
         pageIndex = Math.Max(pageIndex, 0);
         pageSize = pageSize is > 0 and <= 100 ? pageSize : 20;
 
+        // 2026-12-08: the company's complaints, whoever in the company sent them.
+        var senderIds = await EmployerAccounts.SenderIdsForUserAsync(uow, userId, ct);
         var page = await uow.Repository<Complaint>().PageAsync(
-            pageIndex, pageSize, c => c.SubmittedByUserId == userId, orderBy: c => c.CreationDate, descending: true, ct: ct);
+            pageIndex, pageSize, c => senderIds.Contains(c.SubmittedByUserId), orderBy: c => c.CreationDate, descending: true, ct: ct);
         var names = await ComplaintSubjectResolver.ResolveNamesAsync(uow, page.Items, ct);
 
         return ServiceResult<PagedResult<ComplaintDto>>.Success(new PagedResult<ComplaintDto>

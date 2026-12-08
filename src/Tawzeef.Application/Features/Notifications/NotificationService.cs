@@ -2,6 +2,7 @@ using Microsoft.AspNetCore.Identity;
 using Tawzeef.Application.Common;
 using Tawzeef.Domain.Common;
 using Tawzeef.Domain.Contracts;
+using Tawzeef.Domain.Entities.Employers;
 using Tawzeef.Domain.Entities.JobSeekers;
 using Tawzeef.Domain.Entities.Notifications;
 using Tawzeef.Domain.Entities.Offices;
@@ -66,6 +67,21 @@ public class NotificationService(
     {
         await CreateOneAsync(officeId, recipientUserId, eventType, message, relatedType, relatedId, ct);
 
+        // Confirmed 2026-12-08: what the company owner gets, the company's staff get too — except
+        // news about the company's own profile/documents/cooperation, which staff can't see.
+        if (!OwnerOnlyEmployerEvents.Any(eventType.StartsWith))
+        {
+            var employer = await uow.Repository<Employer>().FindAsync(e => e.UserId == recipientUserId, ct: ct);
+            if (employer is not null)
+            {
+                var staff = await uow.Repository<EmployerMember>().ListAsync(
+                    m => m.EmployerId == employer.Id && m.Status == EmployerMemberStatus.Active, ct: ct);
+                foreach (var member in staff)
+                    await CreateOneAsync(officeId, member.UserId, eventType, message, relatedType, relatedId, ct);
+                return;
+            }
+        }
+
         // Confirmed 2026-12-08: a worker registered by office data entry can't read — everything
         // sent to them also goes (in-app + email) to the staff member who registered them and to
         // every data-entry staff member of that office (not مدير الخدمة), prefixed with the
@@ -84,6 +100,8 @@ public class NotificationService(
             await CreateOneAsync(worker.EnteredByOfficeId, staffId, "DataEntry." + eventType,
                 $"[العامل: {worker.FullName}] {message}", nameof(JobSeekerProfile), worker.Id, ct);
     }
+
+    private static readonly string[] OwnerOnlyEmployerEvents = ["EmployerProfile.", "EmployerDocument.", "EmployerCooperation."];
 
     private async Task CreateOneAsync(
         Guid? officeId, Guid recipientUserId, string eventType, string message, string? relatedType, Guid? relatedId, CancellationToken ct)

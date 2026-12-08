@@ -3,6 +3,7 @@ using Microsoft.AspNetCore.Mvc;
 using Tawzeef.Api.Authorization;
 using Tawzeef.Api.Common;
 using Tawzeef.Application.Features.Employers;
+using Tawzeef.Application.Features.EmployerStaff;
 using Tawzeef.Domain.Contracts;
 
 namespace Tawzeef.Api.Controllers;
@@ -13,6 +14,7 @@ namespace Tawzeef.Api.Controllers;
 public class EmployersController(
     IEmployerProfileService service,
     IEmployerFollowUpService followUpService,
+    IEmployerStaffService staffService,
     ICurrentUser currentUser) : ApiControllerBase
 {
     [HttpGet("me")]
@@ -27,8 +29,10 @@ public class EmployersController(
 
     /// <summary>Every office, paired with this employer's own status there — "NotSubmitted" for
     /// one never applied to (confirmed 2026-11-24: an employer may submit to several offices).</summary>
+    /// <summary>The company's offices and status — owner and (2026-12-08) company staff, who need
+    /// it to post ads; it carries no sensitive company data.</summary>
     [HttpGet("me/offices")]
-    [RequiresPermission("employers.viewown")]
+    [RequiresPermission("employers.viewoffices")]
     public async Task<IActionResult> GetMyOffices(CancellationToken ct)
         => Respond(await service.GetMyOfficeApplicationsAsync(RequireUserId(), ct));
 
@@ -117,7 +121,50 @@ public class EmployersController(
     [HttpPost("me/follow-up/hiring-follow-up/{id:guid}/respond")]
     [RequiresPermission("hiringfollowupreports.respondemployer")]
     public async Task<IActionResult> RespondToHiringFollowUp(Guid id, [FromBody] RespondEmployerHiringFollowUpDto dto, CancellationToken ct)
-        => Respond(await followUpService.RespondToHiringFollowUpAsync(RequireUserId(), id, dto, ct));
+    {
+        var result = await followUpService.RespondToHiringFollowUpAsync(RequireUserId(), id, dto, ct);
+        if (result.IsSuccess) await staffService.LogHiringFollowUpAsync(RequireUserId(), id, ct);
+        return Respond(result);
+    }
+
+    /// <summary>Company name + logo — all a company staff member sees of the company (2026-12-08).</summary>
+    [HttpGet("me/card")]
+    [RequiresPermission("employers.viewoffices")]
+    public async Task<IActionResult> GetMyCard(CancellationToken ct)
+        => Respond(await staffService.GetCardAsync(RequireUserId(), ct));
+
+    // ---- Company staff (owner only, 2026-12-08) ----
+
+    [HttpGet("me/staff")]
+    [RequiresPermission("employers.managestaff")]
+    public async Task<IActionResult> ListStaff(CancellationToken ct)
+        => Respond(await staffService.ListAsync(RequireUserId(), ct));
+
+    [HttpPost("me/staff")]
+    [RequiresPermission("employers.managestaff")]
+    public async Task<IActionResult> InviteStaff([FromBody] InviteEmployerStaffDto dto, CancellationToken ct)
+        => Respond(await staffService.InviteAsync(RequireUserId(), dto, RequestOrigin(), ct));
+
+    /// <summary>Stops a member (closes their account) or withdraws a pending invite.</summary>
+    [HttpDelete("me/staff/{id:guid}")]
+    [RequiresPermission("employers.managestaff")]
+    public async Task<IActionResult> RemoveStaff(Guid id, CancellationToken ct)
+        => Respond(await staffService.RemoveAsync(RequireUserId(), id, ct));
+
+    [HttpGet("me/activity")]
+    [RequiresPermission("employers.managestaff")]
+    public async Task<IActionResult> Activity([FromQuery] int take, CancellationToken ct)
+        => Respond(await staffService.ActivityAsync(RequireUserId(), take, ct));
 
     private Guid RequireUserId() => currentUser.Id ?? throw new UnauthorizedAccessException();
+
+    /// <summary>Same as OfficeUsersController.RequestOrigin — the invite link's site when
+    /// App:FrontendBaseUrl isn't configured.</summary>
+    private string RequestOrigin()
+    {
+        var origin = Request.Headers.Origin.ToString();
+        if (Uri.TryCreate(origin, UriKind.Absolute, out var uri) && (uri.Scheme == Uri.UriSchemeHttps || uri.Scheme == Uri.UriSchemeHttp))
+            return uri.GetLeftPart(UriPartial.Authority);
+        return $"{Request.Scheme}://{Request.Host}";
+    }
 }

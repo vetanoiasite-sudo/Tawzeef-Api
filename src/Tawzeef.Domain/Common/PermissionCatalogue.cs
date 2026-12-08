@@ -19,7 +19,9 @@ public static class PermissionCatalogue
         // needed (PermissionChecker.UniversalOfficeMemberPermissions). Confirmed 2026-11-29.
         ("officeuserprofile", ["view", "edit"]),
         ("jobseekers", ["view", "viewown", "viewdocuments", "editown", "uploaddocuments", "submit", "review", "approve", "reject", "suspend", "reinstate", "respondemployed"]),
-        ("employers", ["view", "viewown", "viewdocuments", "editown", "uploaddocuments", "submit", "review", "approve", "reject", "suspend", "reinstate"]),
+        // 2026-12-08: viewoffices (the company's office list/status — staff need it to post ads)
+        // and managestaff (invite/stop company staff — owner only) for employer staff accounts.
+        ("employers", ["view", "viewown", "viewdocuments", "editown", "uploaddocuments", "submit", "review", "approve", "reject", "suspend", "reinstate", "viewoffices", "managestaff"]),
         ("jobadvertisements", ["view", "create", "edit", "submit", "review", "approve", "reject", "publish", "pause", "close", "renew", "refund"]),
         // 2026-12-08: view split from manage so a read-only role (أبونا, المحاسب) sees prices
         // without being able to change them.
