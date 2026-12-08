@@ -34,6 +34,17 @@ public class RecordingNotificationService : INotificationService
         return Task.CompletedTask;
     }
 
-    public Task CreateForAllOfficeStaffAsync(Guid officeId, string eventType, string message, string? relatedType = null, Guid? relatedId = null, CancellationToken ct = default) =>
-        Task.CompletedTask;
+    public List<(Guid OfficeId, IReadOnlyCollection<string> Codes, string EventType)> OfficePermissionCalls { get; } = [];
+
+    public Task CreateForOfficeMembersWithPermissionAsync(
+        Guid officeId, IReadOnlyCollection<string> anyOfPermissionCodes, string eventType, string message,
+        string? relatedType = null, Guid? relatedId = null, CancellationToken ct = default)
+    {
+        OfficePermissionCalls.Add((officeId, anyOfPermissionCodes, eventType));
+        return Task.CompletedTask;
+    }
+
+    public Task<IReadOnlyList<Guid>> ListOfficeMembersWithPermissionAsync(
+        Guid officeId, IReadOnlyCollection<string> anyOfPermissionCodes, CancellationToken ct = default, bool includeFullAccess = true) =>
+        Task.FromResult<IReadOnlyList<Guid>>([]);
 }

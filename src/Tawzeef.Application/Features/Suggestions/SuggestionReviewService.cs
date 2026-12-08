@@ -31,14 +31,14 @@ public class SuggestionReviewService(IUnitOfWork uow, INotificationService notif
         });
     }
 
-    public async Task<ServiceResult<SuggestionDto>> GetByIdAsync(Guid officeId, Guid id, CancellationToken ct = default)
+    public async Task<ServiceResult<SuggestionDto>> GetByIdAsync(Guid officeId, Guid id, CancellationToken ct = default, bool startReview = true)
     {
         var suggestion = await uow.Repository<Suggestion>().FindAsync(s => s.Id == id && s.OfficeId == officeId, ct: ct);
         if (suggestion is null) return ServiceResult<SuggestionDto>.NotFound("الاقتراح ده مش موجود.");
 
         // Same implicit-transition convention as Complaints: opening a New suggestion is
         // "Office opens it" (WORKFLOWS_AND_STATE_MACHINES.md §10.2).
-        if (suggestion.Status == SuggestionStatus.New)
+        if (startReview && suggestion.Status == SuggestionStatus.New)
         {
             suggestion.Status = SuggestionStatus.UnderReview;
             uow.Repository<Suggestion>().Update(suggestion);

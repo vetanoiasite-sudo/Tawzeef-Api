@@ -96,6 +96,15 @@ public class JobSeekerProfile : IEntity
     public string? PhotoOriginalFileName { get; set; }
     public string? PhotoContentType { get; set; }
 
+    /// <summary>Set when office data entry registered this job seeker on their behalf (confirmed
+    /// 2026-12-08: workers who can't create an account themselves). Any data-entry staff of that
+    /// office manages them; their notifications go to the office's data-entry staff; they sign in
+    /// with their national ID. Null for a self-registered job seeker.</summary>
+    public Guid? EnteredByOfficeId { get; set; }
+
+    /// <summary>The staff member who registered them (DataEntryActivity keeps every later edit).</summary>
+    public Guid? EnteredByUserId { get; set; }
+
     public Guid? CreatedBy { get; set; }
     public DateTime CreationDate { get; set; } = DateTime.UtcNow;
     public Guid? ModifiedBy { get; set; }

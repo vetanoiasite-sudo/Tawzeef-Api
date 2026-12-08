@@ -176,8 +176,8 @@ public class EmployerProfileService(
             application.RejectionReason = null; // Rejected -> Submitted clears the reason, same as §1.
             uow.Repository<EmployerOfficeApplication>().Update(application);
 
-            await notificationService.CreateForAllOfficeStaffAsync(
-                application.OfficeId, "Employer.Submitted",
+            await notificationService.CreateForOfficeMembersWithPermissionAsync(
+                application.OfficeId, ["employers.review"], "Employer.Submitted",
                 $"صاحب عمل جديد قدّم ملفه للمراجعة: \"{employer.DisplayName}\".",
                 nameof(Employer), employer.Id, ct);
         }
@@ -341,8 +341,8 @@ public class EmployerProfileService(
 
             // Audit 🟡 (2026-12-03): same notice SubmitForReviewAsync sends, to the newly added office only.
             if (readyForReview)
-                await notificationService.CreateForAllOfficeStaffAsync(
-                    office.Id, "Employer.Submitted",
+                await notificationService.CreateForOfficeMembersWithPermissionAsync(
+                    office.Id, ["employers.review"], "Employer.Submitted",
                     $"صاحب عمل جديد قدّم ملفه للمراجعة: \"{employer.DisplayName}\".",
                     nameof(Employer), employer.Id, ct);
         }
@@ -382,8 +382,8 @@ public class EmployerProfileService(
             application.VerificationStatus = EmployerVerificationStatus.UnderReview;
             uow.Repository<EmployerOfficeApplication>().Update(application);
 
-            await notificationService.CreateForAllOfficeStaffAsync(
-                application.OfficeId, "Employer.ReSubmitted",
+            await notificationService.CreateForOfficeMembersWithPermissionAsync(
+                application.OfficeId, ["employers.review"], "Employer.ReSubmitted",
                 $"صاحب العمل \"{employer.DisplayName}\" عدّل ملفه/مستنداته — محتاج مراجعة تاني.",
                 nameof(Employer), employer.Id, ct);
         }

@@ -268,6 +268,9 @@ namespace Tawzeef.Infrastructure.Migrations
                         .HasMaxLength(2000)
                         .HasColumnType("nvarchar(2000)");
 
+                    b.Property<DateTime?>("ClosedAt")
+                        .HasColumnType("datetime2");
+
                     b.Property<Guid?>("CommercialAdPackageId")
                         .HasColumnType("uniqueidentifier");
 
@@ -1181,6 +1184,85 @@ namespace Tawzeef.Infrastructure.Migrations
                     b.ToTable("AdvertisementPayments", (string)null);
                 });
 
+            modelBuilder.Entity("Tawzeef.Domain.Entities.JobAdvertisements.AdvertisementRefund", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid>("AdvertisementId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<decimal>("Amount")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("decimal(18,2)");
+
+                    b.Property<Guid?>("CreatedBy")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTime>("CreationDate")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("Currency")
+                        .IsRequired()
+                        .HasMaxLength(3)
+                        .HasColumnType("nvarchar(3)");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("bit");
+
+                    b.Property<byte>("Kind")
+                        .HasColumnType("tinyint");
+
+                    b.Property<Guid?>("ModifiedBy")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTime?>("ModifiedDate")
+                        .HasColumnType("datetime2");
+
+                    b.Property<Guid>("OfficeId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid>("PaymentId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<decimal?>("Percent")
+                        .HasPrecision(5, 2)
+                        .HasColumnType("decimal(5,2)");
+
+                    b.Property<string>("ReceiptContentType")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<string>("ReceiptOriginalFileName")
+                        .IsRequired()
+                        .HasMaxLength(255)
+                        .HasColumnType("nvarchar(255)");
+
+                    b.Property<string>("ReceiptStorageKey")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<DateTime>("RefundedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<Guid>("RefundedBy")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Kind", "AdvertisementId");
+
+                    b.HasIndex("Kind", "PaymentId")
+                        .IsUnique();
+
+                    b.HasIndex("OfficeId", "RefundedAt");
+
+                    b.ToTable("AdvertisementRefunds", (string)null);
+                });
+
             modelBuilder.Entity("Tawzeef.Domain.Entities.JobAdvertisements.JobAdvertisement", b =>
                 {
                     b.Property<Guid>("Id")
@@ -1576,6 +1658,9 @@ namespace Tawzeef.Infrastructure.Migrations
                     b.Property<DateTime>("AppliedAt")
                         .HasColumnType("datetime2");
 
+                    b.Property<Guid?>("AppliedByUserId")
+                        .HasColumnType("uniqueidentifier");
+
                     b.Property<Guid?>("CreatedBy")
                         .HasColumnType("uniqueidentifier");
 
@@ -1629,6 +1714,53 @@ namespace Tawzeef.Infrastructure.Migrations
                     b.HasIndex("OfficeId", "JobAdvertisementId");
 
                     b.ToTable("JobApplications", (string)null);
+                });
+
+            modelBuilder.Entity("Tawzeef.Domain.Entities.JobSeekers.DataEntryActivity", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("Action")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
+                    b.Property<DateTime>("At")
+                        .HasColumnType("datetime2");
+
+                    b.Property<Guid?>("CreatedBy")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTime>("CreationDate")
+                        .HasColumnType("datetime2");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("bit");
+
+                    b.Property<Guid>("JobSeekerId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid?>("ModifiedBy")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTime?>("ModifiedDate")
+                        .HasColumnType("datetime2");
+
+                    b.Property<Guid>("OfficeId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("JobSeekerId", "At");
+
+                    b.HasIndex("OfficeId", "At");
+
+                    b.ToTable("DataEntryActivities", (string)null);
                 });
 
             modelBuilder.Entity("Tawzeef.Domain.Entities.JobSeekers.JobSeekerCourse", b =>
@@ -2008,6 +2140,12 @@ namespace Tawzeef.Infrastructure.Migrations
                         .HasMaxLength(200)
                         .HasColumnType("nvarchar(200)");
 
+                    b.Property<Guid?>("EnteredByOfficeId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid?>("EnteredByUserId")
+                        .HasColumnType("uniqueidentifier");
+
                     b.Property<string>("FacultyName")
                         .HasMaxLength(200)
                         .HasColumnType("nvarchar(200)");
@@ -2098,6 +2236,8 @@ namespace Tawzeef.Infrastructure.Migrations
                     b.HasKey("Id");
 
                     b.HasIndex("DesiredCategoryId");
+
+                    b.HasIndex("EnteredByOfficeId");
 
                     b.HasIndex("NationalId")
                         .IsUnique();
@@ -2381,6 +2521,13 @@ namespace Tawzeef.Infrastructure.Migrations
                     b.Property<byte>("Role")
                         .HasColumnType("tinyint");
 
+                    b.Property<string>("TemplateCodesCsv")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)")
+                        .HasDefaultValue("");
+
                     b.HasKey("Id");
 
                     b.HasIndex("Email");
@@ -2453,6 +2600,43 @@ namespace Tawzeef.Infrastructure.Migrations
                         .IsUnique();
 
                     b.ToTable("StaffPermissionGrants", (string)null);
+                });
+
+            modelBuilder.Entity("Tawzeef.Domain.Entities.Offices.StaffRoleAssignment", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid?>("CreatedBy")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTime>("CreationDate")
+                        .HasColumnType("datetime2");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("bit");
+
+                    b.Property<Guid?>("ModifiedBy")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTime?>("ModifiedDate")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("TemplateCode")
+                        .IsRequired()
+                        .HasMaxLength(60)
+                        .HasColumnType("nvarchar(60)");
+
+                    b.Property<Guid>("UserOfficeMembershipId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("UserOfficeMembershipId", "TemplateCode")
+                        .IsUnique();
+
+                    b.ToTable("StaffRoleAssignments", (string)null);
                 });
 
             modelBuilder.Entity("Tawzeef.Domain.Entities.Offices.UserOfficeMembership", b =>
@@ -2842,6 +3026,17 @@ namespace Tawzeef.Infrastructure.Migrations
                     b.Navigation("UserOfficeMembership");
                 });
 
+            modelBuilder.Entity("Tawzeef.Domain.Entities.Offices.StaffRoleAssignment", b =>
+                {
+                    b.HasOne("Tawzeef.Domain.Entities.Offices.UserOfficeMembership", "UserOfficeMembership")
+                        .WithMany("RoleAssignments")
+                        .HasForeignKey("UserOfficeMembershipId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("UserOfficeMembership");
+                });
+
             modelBuilder.Entity("Tawzeef.Domain.Entities.Offices.UserOfficeMembership", b =>
                 {
                     b.HasOne("Tawzeef.Domain.Entities.Offices.EmploymentOffice", "Office")
@@ -2887,6 +3082,8 @@ namespace Tawzeef.Infrastructure.Migrations
             modelBuilder.Entity("Tawzeef.Domain.Entities.Offices.UserOfficeMembership", b =>
                 {
                     b.Navigation("PermissionGrants");
+
+                    b.Navigation("RoleAssignments");
                 });
 #pragma warning restore 612, 618
         }

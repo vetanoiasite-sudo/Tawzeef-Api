@@ -54,6 +54,7 @@ internal static class CommercialAdMapping
         RejectionReason = ad.RejectionReason,
         PublishedAt = ad.PublishedAt,
         ExpiresAt = ad.ExpiresAt,
+        ClosedAt = ad.ClosedAt,
         OfficeId = ad.OfficeId,
         OfficeName = officeName,
         AdvertiserDisplayName = advertiserDisplayName,

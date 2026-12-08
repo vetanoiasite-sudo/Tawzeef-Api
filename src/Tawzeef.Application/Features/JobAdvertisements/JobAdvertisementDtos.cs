@@ -1,5 +1,6 @@
 using System.ComponentModel.DataAnnotations;
 using Tawzeef.Application.Features.JobAdvertisementPackages;
+using Tawzeef.Application.Features.Refunds;
 using Tawzeef.Domain.Enums;
 
 namespace Tawzeef.Application.Features.JobAdvertisements;
@@ -104,6 +105,9 @@ public class AdvertisementPaymentDto
     /// — the same "ordinary authenticated GET, re-checked every call" pattern as every other
     /// private file in this app. Always set once a payment exists (the receipt is required).</summary>
     public string ReceiptUrl { get; set; } = string.Empty;
+
+    /// <summary>The refund made against this payment, if any (2026-12-08).</summary>
+    public RefundDto? Refund { get; set; }
 }
 
 public class JobAdvertisementListItemDto
@@ -141,6 +145,13 @@ public class JobAdvertisementListItemDto
     /// <summary>The package the employer picked at creation — present from Draft onward, independent
     /// of approval/payment status (confirmed 2026-11-30: the employer chooses, not the office).</summary>
     public JobAdvertisementPackageDto? Package { get; set; }
+
+    /// <summary>Office queue only (2026-12-08): payment confirmed / refunded — drives the card's
+    /// refund button.</summary>
+    public bool IsPaid { get; set; }
+    public bool IsRefunded { get; set; }
+    public decimal? PaidAmount { get; set; }
+    public string? PaidCurrency { get; set; }
 }
 
 public class JobAdvertisementDto

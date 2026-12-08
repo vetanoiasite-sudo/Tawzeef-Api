@@ -10,58 +10,68 @@ using Tawzeef.Domain.Identity;
 
 namespace Tawzeef.Application.Features.OfficeUsers;
 
+/// <summary>Office staff and their permissions (2026-12-08 redesign): مدير الخدمة (OfficeAdmin)
+/// holds everything and manages anyone but the last admin; every other member holds role templates
+/// (OfficeRoleTemplates) plus individual extras. مسئول الصلاحيات (a staff member with
+/// officeusers.*) manages staff only — never themselves, مدير الخدمة, أبونا or another permissions
+/// manager — and can't hand out the permissions-manager/أبونا templates or officeusers.* codes.</summary>
 public class OfficeUserService(
     IUnitOfWork uow, UserManager<ApplicationUser> userManager, IEmailSender emailSender, IConfiguration configuration)
     : IOfficeUserService
 {
     private const int InviteValidDays = 7;
-
-    private static readonly Dictionary<OfficeRole, string> RoleArabicLabels = new()
-    {
-        [OfficeRole.OfficeAdmin] = "مدير مكتب",
-        [OfficeRole.OfficeStaff] = "موظف مكتب",
-        [OfficeRole.Viewer] = "مشاهد",
-        [OfficeRole.FinanceAccounts] = "حسابات مالية",
-        [OfficeRole.RecruitmentOfficer] = "مسؤول توظيف",
-    };
+    public const string OfficeAdminArabicLabel = "مدير الخدمة";
+    public const string OfficeStaffArabicLabel = "موظف مكتب";
 
     public async Task<ServiceResult> InviteAsync(
         Guid inviterId, bool inviterIsSuperAdmin, Guid? inviterOfficeId, InviteOfficeStaffDto dto, CancellationToken ct = default,
         string? requestOrigin = null)
     {
         Guid officeId;
+        bool callerIsAdmin;
         if (inviterIsSuperAdmin)
         {
             if (dto.OfficeId is null) return ServiceResult.Invalid("لازم تحدد المكتب لما تبعت دعوة كسوبر أدمن.");
             officeId = dto.OfficeId.Value;
+            callerIsAdmin = true;
         }
         else
         {
-            // An OfficeAdmin can only ever invite into their own office — RBAC_PERMISSIONS.md
-            // footnote 1 (never escalate by targeting another office).
+            // Always the inviter's own office — never escalate by targeting another office.
             officeId = inviterOfficeId!.Value;
+            callerIsAdmin = await IsOfficeAdminAsync(officeId, inviterId, ct);
         }
 
         var office = await uow.Repository<EmploymentOffice>().FindAsync(o => o.Id == officeId && o.Status == OfficeStatus.Active, ct: ct);
         if (office is null) return ServiceResult.Invalid("اختار مكتب فعّال وصالح.");
 
+        if (dto.Role is not (OfficeRole.OfficeAdmin or OfficeRole.OfficeStaff))
+            return ServiceResult.Invalid("الدور ده مبقاش موجود — اختار موظف مكتب وحدد أدواره.");
+        if (dto.Role == OfficeRole.OfficeAdmin && !callerIsAdmin)
+            return ServiceResult.Forbidden("مدير الخدمة بس هو اللي يقدر يدعي مدير خدمة.");
+
         var email = dto.Email.Trim();
         if (await userManager.FindByEmailAsync(email) is not null)
             return ServiceResult.Conflict("البريد الإلكتروني ده متسجل بحساب تاني بالفعل.");
 
-        // Only an invite that can still be accepted blocks a new one (2026-12-03) — an expired one
-        // used to block that email forever, while the accept page told the invitee to ask for a new invite.
+        // Only an invite that can still be accepted blocks a new one (2026-12-03).
         var now = DateTime.UtcNow;
         var hasPendingInvite = await uow.Repository<OfficeStaffInvite>().AnyAsync(
             i => i.Email == email && i.AcceptedAt == null && i.ExpiresAt > now, ct);
         if (hasPendingInvite) return ServiceResult.Conflict("فيه دعوة متبعتة للبريد الإلكتروني ده لسه مستنية الرد.");
 
-        if (dto.Role.IsFullAccess() && dto.PermissionCodes.Count > 0)
-            return ServiceResult.Invalid("الدور ده بياخد كل الصلاحيات أوتوماتيك — متبعتش صلاحيات إضافية معاه.");
-
-        if (!dto.Role.IsFullAccess())
+        var templateCodes = dto.TemplateCodes.Distinct().ToList();
+        var permissionCodes = dto.PermissionCodes.Distinct().ToList();
+        if (dto.Role.IsFullAccess())
         {
-            var invalid = ValidatePermissionCodes(dto.PermissionCodes);
+            if (templateCodes.Count > 0 || permissionCodes.Count > 0)
+                return ServiceResult.Invalid("مدير الخدمة بياخد كل الصلاحيات أوتوماتيك — متختارلوش أدوار أو صلاحيات.");
+        }
+        else
+        {
+            if (templateCodes.Count == 0 && permissionCodes.Count == 0)
+                return ServiceResult.Invalid("اختار دور واحد على الأقل أو صلاحية للموظف.");
+            var invalid = ValidateAssignment(templateCodes, permissionCodes, callerIsAdmin);
             if (invalid is not null) return ServiceResult.Invalid(invalid);
         }
 
@@ -72,7 +82,8 @@ public class OfficeUserService(
             Email = email,
             FullName = dto.FullName.Trim(),
             Role = dto.Role,
-            PermissionCodesCsv = string.Join(',', dto.PermissionCodes.Distinct()),
+            TemplateCodesCsv = string.Join(',', templateCodes),
+            PermissionCodesCsv = string.Join(',', permissionCodes),
             InvitedBy = inviterId,
             InviteToken = RandomNumberGenerator.GetHexString(48),
             ExpiresAt = DateTime.UtcNow.AddDays(InviteValidDays),
@@ -80,13 +91,13 @@ public class OfficeUserService(
         await uow.Repository<OfficeStaffInvite>().AddAsync(invite, ct);
         await uow.SaveChangesAsync(ct);
 
-        // 2026-12-06: the live invite email carried a link with no domain ("/accept-invite?...") — the
-        // setting was empty on the server. The configured URL wins; otherwise the site the inviting
-        // admin is using (the request's own origin), so the link always opens.
+        // 2026-12-06: the configured URL wins; otherwise the site the inviting admin is using.
         var configured = (configuration["App:FrontendBaseUrl"] ?? string.Empty).Trim();
         var frontendBaseUrl = (string.IsNullOrEmpty(configured) ? requestOrigin ?? string.Empty : configured).TrimEnd('/');
         var acceptLink = $"{frontendBaseUrl}/accept-invite?token={invite.InviteToken}";
-        var roleLabel = RoleArabicLabels.GetValueOrDefault(dto.Role, dto.Role.ToString());
+        var roleLabel = dto.Role.IsFullAccess()
+            ? OfficeAdminArabicLabel
+            : string.Join(" + ", templateCodes.Select(c => OfficeRoleTemplates.Find(c)!.Name).DefaultIfEmpty(OfficeStaffArabicLabel));
         var officeName = office.ArName ?? office.Name;
         await emailSender.SendAsync(
             email,
@@ -99,73 +110,68 @@ public class OfficeUserService(
         return ServiceResult.Success();
     }
 
-    public async Task<ServiceResult<IReadOnlyList<OfficeUserDto>>> ListAsync(Guid officeId, CancellationToken ct = default)
+    public async Task<ServiceResult<IReadOnlyList<OfficeUserDto>>> ListAsync(Guid officeId, Guid actingUserId, CancellationToken ct = default)
     {
         var memberships = await uow.Repository<UserOfficeMembership>().ListAsync(m => m.OfficeId == officeId, ct: ct);
         var membershipIds = memberships.Select(m => m.Id).ToList();
-
-        var grants = membershipIds.Count == 0
-            ? []
-            : await uow.Repository<StaffPermissionGrant>().ListAsync(g => membershipIds.Contains(g.UserOfficeMembershipId), ct: ct);
-        var grantsByMembership = grants.GroupBy(g => g.UserOfficeMembershipId).ToDictionary(g => g.Key, g => g.Select(x => x.PermissionCode).ToList());
+        var (templatesByMembership, grantsByMembership) = await LoadAssignmentsAsync(membershipIds, ct);
+        var caller = memberships.FirstOrDefault(m => m.UserId == actingUserId && m.MembershipStatus == MembershipStatus.Active);
 
         var result = new List<OfficeUserDto>();
-        foreach (var m in memberships)
+        foreach (var m in memberships.OrderBy(m => m.Role != OfficeRole.OfficeAdmin).ThenBy(m => m.CreationDate))
         {
             var user = await userManager.FindByIdAsync(m.UserId.ToString());
-            result.Add(new OfficeUserDto
-            {
-                MembershipId = m.Id,
-                UserId = m.UserId,
-                FullName = user?.FullName ?? string.Empty,
-                MobileNumber = user?.PhoneNumber ?? string.Empty,
-                Role = m.Role.ToString(),
-                MembershipStatus = m.MembershipStatus.ToString(),
-                PermissionCodes = grantsByMembership.GetValueOrDefault(m.Id, []),
-            });
+            var templates = templatesByMembership.GetValueOrDefault(m.Id, []);
+            var grants = grantsByMembership.GetValueOrDefault(m.Id, []);
+            result.Add(ToDto(m, user, templates, grants,
+                canManage: caller is not null && m.MembershipStatus == MembershipStatus.Active
+                    && CanManage(caller, templatesByMembership.GetValueOrDefault(caller.Id, []), m, templates) is null));
         }
 
         return ServiceResult<IReadOnlyList<OfficeUserDto>>.Success(result);
     }
 
     public async Task<ServiceResult<OfficeUserDto>> UpdatePermissionsAsync(
-        Guid officeId, Guid membershipId, List<string> permissionCodes, CancellationToken ct = default)
+        Guid officeId, Guid actingUserId, Guid membershipId, UpdateOfficeUserPermissionsDto dto, CancellationToken ct = default)
     {
         var membership = await uow.Repository<UserOfficeMembership>().FindAsync(m => m.Id == membershipId && m.OfficeId == officeId, ct: ct);
         if (membership is null) return ServiceResult<OfficeUserDto>.NotFound("المستخدم ده مش موجود في المكتب.");
-        if (membership.Role.IsFullAccess())
-            return ServiceResult<OfficeUserDto>.Invalid("الدور ده بياخد كل الصلاحيات أوتوماتيك بالفعل — مفيش حاجة تتعدّل.");
+        if (membership.MembershipStatus != MembershipStatus.Active)
+            return ServiceResult<OfficeUserDto>.Invalid("الموظف ده متوقف — مينفعش تعدّل صلاحياته.");
 
-        var invalid = ValidatePermissionCodes(permissionCodes);
+        var caller = await uow.Repository<UserOfficeMembership>().FindAsync(
+            m => m.OfficeId == officeId && m.UserId == actingUserId && m.MembershipStatus == MembershipStatus.Active, ct: ct);
+        if (caller is null) return ServiceResult<OfficeUserDto>.Forbidden("مش عضو في المكتب ده.");
+
+        var (templatesByMembership, _) = await LoadAssignmentsAsync([caller.Id, membership.Id], ct);
+        var denied = CanManage(caller, templatesByMembership.GetValueOrDefault(caller.Id, []), membership, templatesByMembership.GetValueOrDefault(membership.Id, []));
+        if (denied is not null) return ServiceResult<OfficeUserDto>.Forbidden(denied);
+
+        var templateCodes = dto.TemplateCodes.Distinct().ToList();
+        var permissionCodes = dto.PermissionCodes.Distinct().ToList();
+        var invalid = ValidateAssignment(templateCodes, permissionCodes, caller.Role.IsFullAccess());
         if (invalid is not null) return ServiceResult<OfficeUserDto>.Invalid(invalid);
 
-        var existing = await uow.Repository<StaffPermissionGrant>().ListAsync(g => g.UserOfficeMembershipId == membershipId, ct: ct);
-        foreach (var g in existing) uow.Repository<StaffPermissionGrant>().Delete(g);
+        foreach (var g in await uow.Repository<StaffPermissionGrant>().ListAsync(g => g.UserOfficeMembershipId == membershipId, ct: ct))
+            uow.Repository<StaffPermissionGrant>().Delete(g);
+        foreach (var a in await uow.Repository<StaffRoleAssignment>().ListAsync(a => a.UserOfficeMembershipId == membershipId, ct: ct))
+            uow.Repository<StaffRoleAssignment>().Delete(a);
 
-        var distinctCodes = permissionCodes.Distinct().ToList();
-        foreach (var code in distinctCodes)
-        {
+        foreach (var code in permissionCodes)
             await uow.Repository<StaffPermissionGrant>().AddAsync(new StaffPermissionGrant
             {
-                Id = Guid.NewGuid(),
-                UserOfficeMembershipId = membershipId,
-                PermissionCode = code,
+                Id = Guid.NewGuid(), UserOfficeMembershipId = membershipId, PermissionCode = code,
             }, ct);
-        }
+        foreach (var code in templateCodes)
+            await uow.Repository<StaffRoleAssignment>().AddAsync(new StaffRoleAssignment
+            {
+                Id = Guid.NewGuid(), UserOfficeMembershipId = membershipId, TemplateCode = code,
+            }, ct);
 
         await uow.SaveChangesAsync(ct);
 
         var user = await userManager.FindByIdAsync(membership.UserId.ToString());
-        return ServiceResult<OfficeUserDto>.Success(new OfficeUserDto
-        {
-            MembershipId = membership.Id,
-            UserId = membership.UserId,
-            FullName = user?.FullName ?? string.Empty,
-            MobileNumber = user?.PhoneNumber ?? string.Empty,
-            Role = membership.Role.ToString(),
-            MembershipStatus = membership.MembershipStatus.ToString(),
-            PermissionCodes = distinctCodes,
-        });
+        return ServiceResult<OfficeUserDto>.Success(ToDto(membership, user, templateCodes, permissionCodes, canManage: true));
     }
 
     public async Task<ServiceResult> DeactivateAsync(Guid officeId, Guid actingUserId, Guid membershipId, CancellationToken ct = default)
@@ -176,6 +182,14 @@ public class OfficeUserService(
         if (membership.UserId == actingUserId)
             return ServiceResult.Invalid("مينفعش تلغي صلاحيتك إنت نفسك.");
 
+        var caller = await uow.Repository<UserOfficeMembership>().FindAsync(
+            m => m.OfficeId == officeId && m.UserId == actingUserId && m.MembershipStatus == MembershipStatus.Active, ct: ct);
+        if (caller is null) return ServiceResult.Forbidden("مش عضو في المكتب ده.");
+
+        var (templatesByMembership, _) = await LoadAssignmentsAsync([caller.Id, membership.Id], ct);
+        var denied = CanManage(caller, templatesByMembership.GetValueOrDefault(caller.Id, []), membership, templatesByMembership.GetValueOrDefault(membership.Id, []));
+        if (denied is not null) return ServiceResult.Forbidden(denied);
+
         if (membership.Role == OfficeRole.OfficeAdmin)
         {
             var otherActiveAdmins = await uow.Repository<UserOfficeMembership>().CountAsync(
@@ -183,7 +197,7 @@ public class OfficeUserService(
                     && m.MembershipStatus == MembershipStatus.Active && m.Id != membershipId,
                 ct);
             if (otherActiveAdmins == 0)
-                return ServiceResult.Invalid("ده آخر مدير في المكتب — ادعي مدير تاني قبل ما تلغي صلاحية ده.");
+                return ServiceResult.Invalid("ده آخر مدير خدمة في المكتب — ادعي مدير خدمة تاني قبل ما توقف ده.");
         }
 
         membership.MembershipStatus = MembershipStatus.Revoked;
@@ -200,15 +214,105 @@ public class OfficeUserService(
         return ServiceResult.Success();
     }
 
-    private static string? ValidatePermissionCodes(List<string> permissionCodes)
+    public OfficePermissionCatalogueDto GetCatalogue() => new()
     {
-        var validCodes = PermissionCatalogue.All.Select(p => p.Code).ToHashSet();
-        var unknown = permissionCodes.Where(c => !validCodes.Contains(c)).ToList();
-        if (unknown.Count > 0) return $"Unknown permission code(s): {string.Join(", ", unknown)}.";
+        Templates = OfficeRoleTemplates.All.Select(ToTemplateDto).ToList(),
+        Permissions = PermissionCatalogue.StaffGrantable.Select(ToLabelDto).ToList(),
+        ManagerOnlyTemplateCodes = [.. OfficeRoleTemplates.ManagerOnlyTemplates],
+        ManagerOnlyPermissionCodes = [.. PermissionCatalogue.PermissionManagementCodes],
+    };
 
-        var adminOnly = permissionCodes.Where(c => PermissionCatalogue.OfficeAdminOnly.Contains(c)).ToList();
-        if (adminOnly.Count > 0) return $"These permissions are OfficeAdmin-only and can't be granted: {string.Join(", ", adminOnly)}.";
+    public async Task<ServiceResult<MyOfficePermissionsDto>> GetMyPermissionsAsync(Guid officeId, Guid userId, CancellationToken ct = default)
+    {
+        var membership = await uow.Repository<UserOfficeMembership>().FindAsync(
+            m => m.OfficeId == officeId && m.UserId == userId && m.MembershipStatus == MembershipStatus.Active, ct: ct);
+        if (membership is null) return ServiceResult<MyOfficePermissionsDto>.NotFound("مش عضو في المكتب ده.");
+
+        var (templatesByMembership, grantsByMembership) = await LoadAssignmentsAsync([membership.Id], ct);
+        var templates = templatesByMembership.GetValueOrDefault(membership.Id, []);
+        var effective = EffectivePermissions.Compute(membership.Role, templates, grantsByMembership.GetValueOrDefault(membership.Id, []));
+
+        return ServiceResult<MyOfficePermissionsDto>.Success(new MyOfficePermissionsDto
+        {
+            Role = membership.Role.ToString(),
+            IsFullAccess = membership.Role.IsFullAccess(),
+            Templates = templates.Select(OfficeRoleTemplates.Find).OfType<OfficeRoleTemplate>().Select(ToTemplateDto).ToList(),
+            Permissions = PermissionCatalogue.StaffGrantable.Where(p => effective.Contains(p.Code)).Select(ToLabelDto).ToList(),
+            PermissionCodes = [.. effective],
+        });
+    }
+
+    /// <summary>Null when the caller may change/deactivate the target, otherwise why not.</summary>
+    private static string? CanManage(UserOfficeMembership caller, List<string> callerTemplates, UserOfficeMembership target, List<string> targetTemplates)
+    {
+        if (caller.Id == target.Id) return "مينفعش تعدّل صلاحياتك إنت نفسك.";
+        if (caller.Role.IsFullAccess()) return null;
+        if (target.Role.IsFullAccess()) return "مينفعش تعدّل على مدير الخدمة.";
+        if (targetTemplates.Contains(OfficeRoleTemplates.Father)) return "مينفعش تعدّل على أبونا.";
+        if (targetTemplates.Contains(OfficeRoleTemplates.PermissionsManager)) return "مينفعش تعدّل على مسئول صلاحيات تاني.";
+        return null;
+    }
+
+    /// <summary>Validates templates + extras. A non-OfficeAdmin caller (مسئول الصلاحيات) can't hand
+    /// out the manager-only templates or the permission-management codes.</summary>
+    private static string? ValidateAssignment(List<string> templateCodes, List<string> permissionCodes, bool callerIsAdmin)
+    {
+        var unknownTemplates = templateCodes.Where(c => OfficeRoleTemplates.Find(c) is null).ToList();
+        if (unknownTemplates.Count > 0) return $"أدوار مش معروفة: {string.Join("، ", unknownTemplates)}.";
+
+        var grantable = PermissionCatalogue.StaffGrantable.Select(p => p.Code).ToHashSet();
+        var unknown = permissionCodes.Where(c => !grantable.Contains(c)).ToList();
+        if (unknown.Count > 0) return $"صلاحيات مش ممكن تتدّي لموظف: {string.Join("، ", unknown)}.";
+
+        if (!callerIsAdmin)
+        {
+            var blockedTemplates = templateCodes.Where(c => OfficeRoleTemplates.ManagerOnlyTemplates.Contains(c)).ToList();
+            if (blockedTemplates.Count > 0)
+                return $"مدير الخدمة بس هو اللي يدّي دور: {string.Join("، ", blockedTemplates.Select(c => OfficeRoleTemplates.Find(c)!.Name))}.";
+            if (permissionCodes.Any(c => PermissionCatalogue.PermissionManagementCodes.Contains(c)))
+                return "مدير الخدمة بس هو اللي يدّي صلاحيات إدارة الموظفين.";
+        }
 
         return null;
     }
+
+    private async Task<bool> IsOfficeAdminAsync(Guid officeId, Guid userId, CancellationToken ct) =>
+        await uow.Repository<UserOfficeMembership>().AnyAsync(
+            m => m.OfficeId == officeId && m.UserId == userId && m.MembershipStatus == MembershipStatus.Active && m.Role == OfficeRole.OfficeAdmin, ct);
+
+    private async Task<(Dictionary<Guid, List<string>> Templates, Dictionary<Guid, List<string>> Grants)> LoadAssignmentsAsync(
+        List<Guid> membershipIds, CancellationToken ct)
+    {
+        if (membershipIds.Count == 0) return ([], []);
+        var templates = await uow.Repository<StaffRoleAssignment>().ListAsync(a => membershipIds.Contains(a.UserOfficeMembershipId), ct: ct);
+        var grants = await uow.Repository<StaffPermissionGrant>().ListAsync(g => membershipIds.Contains(g.UserOfficeMembershipId), ct: ct);
+        return (
+            templates.GroupBy(a => a.UserOfficeMembershipId).ToDictionary(g => g.Key, g => g.Select(x => x.TemplateCode).ToList()),
+            grants.GroupBy(g => g.UserOfficeMembershipId).ToDictionary(g => g.Key, g => g.Select(x => x.PermissionCode).ToList()));
+    }
+
+    private static OfficeUserDto ToDto(UserOfficeMembership m, ApplicationUser? user, List<string> templates, List<string> grants, bool canManage) => new()
+    {
+        MembershipId = m.Id,
+        UserId = m.UserId,
+        FullName = user?.FullName ?? string.Empty,
+        Email = user?.Email ?? string.Empty,
+        MobileNumber = user?.PhoneNumber ?? string.Empty,
+        Role = m.Role.ToString(),
+        MembershipStatus = m.MembershipStatus.ToString(),
+        TemplateCodes = templates,
+        PermissionCodes = grants,
+        EffectivePermissionCodes = [.. EffectivePermissions.Compute(m.Role, templates, grants)],
+        CanManage = canManage,
+    };
+
+    private static OfficeRoleTemplateDto ToTemplateDto(OfficeRoleTemplate t) => new()
+    {
+        Code = t.Code, Name = t.Name, Duties = t.Duties, PermissionCodes = [.. t.PermissionCodes],
+    };
+
+    private static OfficePermissionLabelDto ToLabelDto(StaffPermissionLabel p) => new()
+    {
+        Code = p.Code, Group = p.Group, Label = p.Label,
+    };
 }

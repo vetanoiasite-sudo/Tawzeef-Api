@@ -50,7 +50,7 @@ public class PaymentDoubleConfirmationTests
         await uow.Repository<JobAdvertisement>().AddAsync(ad);
         await uow.SaveChangesAsync();
 
-        var service = new JobAdvertisementReviewService(uow, new FakeNotificationService(), new FakeFileStorage(), EmptyConfiguration);
+        var service = new JobAdvertisementReviewService(uow, new FakeNotificationService(), new FakeFileStorage(), EmptyConfiguration, new NoRefundsService());
 
         var first = await service.ConfirmPaymentAsync(officeId, reviewerId, ad.Id, Receipt, "r.pdf", "application/pdf", 100);
         Assert.True(first.IsSuccess);
@@ -84,7 +84,7 @@ public class PaymentDoubleConfirmationTests
         await uow.Repository<CommercialAd>().AddAsync(ad);
         await uow.SaveChangesAsync();
 
-        var service = new CommercialAdReviewService(uow, new FakeNotificationService(), new FakeFileStorage(), EmptyConfiguration);
+        var service = new CommercialAdReviewService(uow, new FakeNotificationService(), new FakeFileStorage(), EmptyConfiguration, new NoRefundsService());
 
         var first = await service.ConfirmPaymentAsync(officeId, reviewerId, ad.Id, Receipt, "r.pdf", "application/pdf", 100);
         Assert.True(first.IsSuccess);

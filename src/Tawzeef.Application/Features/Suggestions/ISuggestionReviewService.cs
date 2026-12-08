@@ -10,6 +10,6 @@ namespace Tawzeef.Application.Features.Suggestions;
 public interface ISuggestionReviewService
 {
     Task<ServiceResult<PagedResult<SuggestionDto>>> ListQueueAsync(Guid officeId, SuggestionQueryDto query, CancellationToken ct = default);
-    Task<ServiceResult<SuggestionDto>> GetByIdAsync(Guid officeId, Guid id, CancellationToken ct = default);
+    Task<ServiceResult<SuggestionDto>> GetByIdAsync(Guid officeId, Guid id, CancellationToken ct = default, bool startReview = true);
     Task<ServiceResult<SuggestionDto>> RespondAsync(Guid officeId, Guid id, string officeNotes, CancellationToken ct = default);
 }

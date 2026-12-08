@@ -37,6 +37,10 @@ public class JobApplication : IEntity
     /// JobAdvertisement.CvViewLimit — see ApplicantReviewService.GetCvAsync.</summary>
     public DateTime? CvViewedAt { get; set; }
 
+    /// <summary>Set when office data entry applied on the worker's behalf (2026-12-08) — the staff
+    /// member who pressed "تقديم لعامل". Null when the job seeker applied themselves.</summary>
+    public Guid? AppliedByUserId { get; set; }
+
     public Guid? CreatedBy { get; set; }
     public DateTime CreationDate { get; set; } = DateTime.UtcNow;
     public Guid? ModifiedBy { get; set; }

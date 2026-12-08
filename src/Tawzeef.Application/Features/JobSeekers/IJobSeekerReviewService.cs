@@ -8,7 +8,7 @@ public interface IJobSeekerReviewService
     Task<ServiceResult<PagedResult<JobSeekerReviewListItemDto>>> ListQueueAsync(
         Guid officeId, JobSeekerReviewQueryDto query, CancellationToken ct = default);
 
-    Task<ServiceResult<JobSeekerProfileDto>> GetByIdAsync(Guid officeId, Guid id, CancellationToken ct = default);
+    Task<ServiceResult<JobSeekerProfileDto>> GetByIdAsync(Guid officeId, Guid id, CancellationToken ct = default, bool startReview = true);
 
     Task<ServiceResult<JobSeekerDocumentFileDto>> GetDocumentFileAsync(
         Guid officeId, Guid profileId, Guid documentId, CancellationToken ct = default);

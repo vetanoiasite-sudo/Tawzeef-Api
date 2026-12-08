@@ -2,6 +2,7 @@ using Microsoft.AspNetCore.Identity;
 using Tawzeef.Application.Common;
 using Tawzeef.Domain.Common;
 using Tawzeef.Domain.Contracts;
+using Tawzeef.Domain.Entities.JobSeekers;
 using Tawzeef.Domain.Entities.Notifications;
 using Tawzeef.Domain.Entities.Offices;
 using Tawzeef.Domain.Enums;
@@ -63,6 +64,30 @@ public class NotificationService(
     public async Task CreateAsync(
         Guid? officeId, Guid recipientUserId, string eventType, string message, string? relatedType = null, Guid? relatedId = null, CancellationToken ct = default)
     {
+        await CreateOneAsync(officeId, recipientUserId, eventType, message, relatedType, relatedId, ct);
+
+        // Confirmed 2026-12-08: a worker registered by office data entry can't read — everything
+        // sent to them also goes (in-app + email) to the staff member who registered them and to
+        // every data-entry staff member of that office (not مدير الخدمة), prefixed with the
+        // worker's name.
+        var worker = await uow.Repository<JobSeekerProfile>().FindAsync(
+            p => p.UserId == recipientUserId && p.EnteredByOfficeId != null, ct: ct);
+        if (worker is null) return;
+
+        var staffIds = (await ListOfficeMembersWithPermissionAsync(worker.EnteredByOfficeId!.Value, ["dataentry.edit"], ct, includeFullAccess: false)).ToList();
+        if (worker.EnteredByUserId is { } enteredBy && !staffIds.Contains(enteredBy)
+            && await uow.Repository<UserOfficeMembership>().AnyAsync(
+                m => m.UserId == enteredBy && m.OfficeId == worker.EnteredByOfficeId && m.MembershipStatus == MembershipStatus.Active, ct))
+            staffIds.Add(enteredBy);
+
+        foreach (var staffId in staffIds)
+            await CreateOneAsync(worker.EnteredByOfficeId, staffId, "DataEntry." + eventType,
+                $"[العامل: {worker.FullName}] {message}", nameof(JobSeekerProfile), worker.Id, ct);
+    }
+
+    private async Task CreateOneAsync(
+        Guid? officeId, Guid recipientUserId, string eventType, string message, string? relatedType, Guid? relatedId, CancellationToken ct)
+    {
         await uow.Repository<Notification>().AddAsync(new Notification
         {
             Id = Guid.NewGuid(),
@@ -95,13 +120,35 @@ public class NotificationService(
             await CreateAsync(officeId, admin.UserId, eventType, message, relatedType, relatedId, ct);
     }
 
-    public async Task CreateForAllOfficeStaffAsync(
-        Guid officeId, string eventType, string message, string? relatedType = null, Guid? relatedId = null, CancellationToken ct = default)
+    public async Task CreateForOfficeMembersWithPermissionAsync(
+        Guid officeId, IReadOnlyCollection<string> anyOfPermissionCodes, string eventType, string message,
+        string? relatedType = null, Guid? relatedId = null, CancellationToken ct = default)
     {
+        foreach (var userId in await ListOfficeMembersWithPermissionAsync(officeId, anyOfPermissionCodes, ct))
+            await CreateAsync(officeId, userId, eventType, message, relatedType, relatedId, ct);
+    }
+
+    public async Task<IReadOnlyList<Guid>> ListOfficeMembersWithPermissionAsync(
+        Guid officeId, IReadOnlyCollection<string> anyOfPermissionCodes, CancellationToken ct = default, bool includeFullAccess = true)
+    {
+        // 2026-12-08: office notifications go only to the staff whose role covers the event
+        // (EffectivePermissions — مدير الخدمة holds everything, so always included), instead of
+        // every member: أبونا or a data-entry clerk shouldn't get every review alert.
         var members = await uow.Repository<UserOfficeMembership>().ListAsync(
             m => m.OfficeId == officeId && m.MembershipStatus == MembershipStatus.Active, ct: ct);
+        if (members.Count == 0) return [];
 
-        foreach (var member in members)
-            await CreateAsync(officeId, member.UserId, eventType, message, relatedType, relatedId, ct);
+        var ids = members.Select(m => m.Id).ToList();
+        var templates = (await uow.Repository<StaffRoleAssignment>().ListAsync(a => ids.Contains(a.UserOfficeMembershipId), ct: ct))
+            .ToLookup(a => a.UserOfficeMembershipId, a => a.TemplateCode);
+        var grants = (await uow.Repository<StaffPermissionGrant>().ListAsync(g => ids.Contains(g.UserOfficeMembershipId), ct: ct))
+            .ToLookup(g => g.UserOfficeMembershipId, g => g.PermissionCode);
+
+        return members
+            .Where(m => includeFullAccess || !m.Role.IsFullAccess())
+            .Where(m => EffectivePermissions.Compute(m.Role, templates[m.Id], grants[m.Id]).Overlaps(anyOfPermissionCodes))
+            .Select(m => m.UserId)
+            .Distinct()
+            .ToList();
     }
 }

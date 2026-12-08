@@ -206,8 +206,8 @@ public class JobSeekerProfileService(
             application.RejectionReason = null; // WORKFLOWS_AND_STATE_MACHINES.md §1: Rejected -> Submitted clears the reason.
             uow.Repository<JobSeekerOfficeApplication>().Update(application);
 
-            await notificationService.CreateForAllOfficeStaffAsync(
-                application.OfficeId, "JobSeeker.Submitted",
+            await notificationService.CreateForOfficeMembersWithPermissionAsync(
+                application.OfficeId, ["jobseekers.review"], "JobSeeker.Submitted",
                 $"باحث عن عمل جديد قدّم ملفه للمراجعة: \"{profile.FullName}\".",
                 nameof(JobSeekerProfile), profile.Id, ct);
         }
@@ -332,8 +332,8 @@ public class JobSeekerProfileService(
             // to Submitted, but nobody at that office was told — the same notice SubmitForReviewAsync
             // sends, to the newly added office only.
             if (readyForReview)
-                await notificationService.CreateForAllOfficeStaffAsync(
-                    office.Id, "JobSeeker.Submitted",
+                await notificationService.CreateForOfficeMembersWithPermissionAsync(
+                    office.Id, ["jobseekers.review"], "JobSeeker.Submitted",
                     $"باحث عن عمل جديد قدّم ملفه للمراجعة: \"{profile.FullName}\".",
                     nameof(JobSeekerProfile), profile.Id, ct);
         }
@@ -375,8 +375,8 @@ public class JobSeekerProfileService(
             application.ReviewStatus = JobSeekerReviewStatus.UnderReview;
             uow.Repository<JobSeekerOfficeApplication>().Update(application);
 
-            await notificationService.CreateForAllOfficeStaffAsync(
-                application.OfficeId, "JobSeeker.ReSubmitted",
+            await notificationService.CreateForOfficeMembersWithPermissionAsync(
+                application.OfficeId, ["jobseekers.review"], "JobSeeker.ReSubmitted",
                 $"الباحث \"{profile.FullName}\" عدّل ملفه/مستنداته — محتاج مراجعة تاني.",
                 nameof(JobSeekerProfile), profile.Id, ct);
         }

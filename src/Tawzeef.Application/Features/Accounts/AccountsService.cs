@@ -1,7 +1,9 @@
-using Tawzeef.Application.Features.JobAdvertisements;
 using Tawzeef.Application.Common;
+using Tawzeef.Application.Features.JobAdvertisements;
 using Tawzeef.Domain.Common;
 using Tawzeef.Domain.Contracts;
+using Tawzeef.Domain.Entities.Advertisers;
+using Tawzeef.Domain.Entities.CommercialAds;
 using Tawzeef.Domain.Entities.Employers;
 using Tawzeef.Domain.Entities.JobAdvertisements;
 using Tawzeef.Domain.Enums;
@@ -9,6 +11,9 @@ using Tawzeef.Domain.Identity;
 
 namespace Tawzeef.Application.Features.Accounts;
 
+/// <summary>2026-12-08: the ledger covers every money movement of the office — job-ad payments,
+/// commercial-ad payments (missing before) and refunds (negative rows, deducted from the totals),
+/// for a month or one day of it. A month's rows are few, so they're merged and paged in memory.</summary>
 public class AccountsService(IUnitOfWork uow, IFileStorage fileStorage) : IAccountsService
 {
     public async Task<ServiceResult<PagedResult<AccountsPaymentListItemDto>>> SearchAsync(
@@ -16,122 +21,190 @@ public class AccountsService(IUnitOfWork uow, IFileStorage fileStorage) : IAccou
     {
         var pageIndex = Math.Max(query.PageIndex, 0);
         var pageSize = query.PageSize is > 0 and <= 100 ? query.PageSize : 20;
-        var (rangeStart, rangeEnd) = ResolveMonthRange(query.Year, query.Month);
+        var (rangeStart, rangeEnd) = ResolveRange(query.Year, query.Month, query.Day);
 
-        List<Guid>? matchingEmployerIds = null;
+        var entries = await LoadLedgerAsync(officeId, rangeStart, rangeEnd, ct);
         if (!string.IsNullOrWhiteSpace(query.EmployerName))
         {
             var name = query.EmployerName.Trim();
-            var employers = await uow.Repository<Employer>().ListAsync(e => e.DisplayName.Contains(name), ct: ct);
-            matchingEmployerIds = employers.Select(e => e.Id).ToList();
+            entries = entries.Where(e => e.EmployerDisplayName.Contains(name, StringComparison.OrdinalIgnoreCase)).ToList();
         }
 
-        var page = await uow.Repository<AdvertisementPayment>().PageAsync(
-            pageIndex,
-            pageSize,
-            p => p.OfficeId == officeId
-                && p.PaymentStatus == PaymentStatus.Paid
-                && p.PaidAt >= rangeStart && p.PaidAt < rangeEnd
-                && (matchingEmployerIds == null || matchingEmployerIds.Contains(p.EmployerId)),
-            orderBy: p => p.PaidAt ?? DateTime.MinValue,
-            descending: true,
-            ct: ct);
-
+        var ordered = entries.OrderByDescending(e => e.PaidAt).ToList();
         return ServiceResult<PagedResult<AccountsPaymentListItemDto>>.Success(new PagedResult<AccountsPaymentListItemDto>
         {
-            Items = await ToListItemDtosAsync(page.Items, ct),
-            PageIndex = page.PageIndex,
-            PageSize = page.PageSize,
-            TotalCount = page.TotalCount,
+            Items = ordered.Skip(pageIndex * pageSize).Take(pageSize).ToList(),
+            PageIndex = pageIndex,
+            PageSize = pageSize,
+            TotalCount = ordered.Count,
         });
     }
 
     public async Task<ServiceResult<AccountsMonthSummaryDto>> GetMonthSummaryAsync(
-        Guid officeId, int? year, int? month, CancellationToken ct = default)
+        Guid officeId, int? year, int? month, int? day, CancellationToken ct = default)
     {
-        var (rangeStart, rangeEnd) = ResolveMonthRange(year, month);
+        var (rangeStart, rangeEnd) = ResolveRange(year, month, day);
+        var entries = await LoadLedgerAsync(officeId, rangeStart, rangeEnd, ct);
+        var payments = entries.Where(e => e.Kind != AccountsEntryKinds.Refund).ToList();
+        var refunds = entries.Where(e => e.Kind == AccountsEntryKinds.Refund).ToList();
+        var local = EgyptTime.FromUtc(rangeStart);
 
-        var payments = await uow.Repository<AdvertisementPayment>().ListAsync(
-            p => p.OfficeId == officeId && p.PaymentStatus == PaymentStatus.Paid && p.PaidAt >= rangeStart && p.PaidAt < rangeEnd,
-            ct: ct);
-
+        var totalIn = payments.Sum(e => e.Amount);
+        var totalRefunded = -refunds.Sum(e => e.Amount);
         return ServiceResult<AccountsMonthSummaryDto>.Success(new AccountsMonthSummaryDto
         {
-            Year = rangeStart.Year,
-            Month = rangeStart.Month,
-            TotalAmount = payments.Sum(p => p.Amount),
-            Currency = payments.Select(p => p.Currency).FirstOrDefault() ?? "EGP",
+            Year = local.Year,
+            Month = local.Month,
+            Day = day is >= 1 and <= 31 ? local.Day : null,
+            TotalIn = totalIn,
+            TotalRefunded = totalRefunded,
+            TotalAmount = totalIn - totalRefunded,
+            Currency = entries.Select(e => e.Currency).FirstOrDefault() ?? "EGP",
             PaymentsCount = payments.Count,
+            RefundsCount = refunds.Count,
         });
     }
 
     public async Task<ServiceResult<AccountsReceiptFileDto>> GetReceiptAsync(
-        Guid officeId, Guid paymentId, CancellationToken ct = default)
+        Guid officeId, Guid paymentId, AdvertisementKind kind, CancellationToken ct = default)
     {
-        var payment = await uow.Repository<AdvertisementPayment>().FindAsync(p => p.Id == paymentId && p.OfficeId == officeId, ct: ct);
-        if (payment is null) return ServiceResult<AccountsReceiptFileDto>.NotFound("الدفعة دي مش موجودة.");
+        (string Key, string Name, string Type)? file = kind == AdvertisementKind.Job
+            ? await uow.Repository<AdvertisementPayment>().FindAsync(p => p.Id == paymentId && p.OfficeId == officeId, ct: ct) is { } jp
+                ? (jp.ReceiptStorageKey, jp.ReceiptOriginalFileName, jp.ReceiptContentType) : null
+            : await uow.Repository<CommercialAdPayment>().FindAsync(p => p.Id == paymentId && p.OfficeId == officeId, ct: ct) is { } cp
+                ? (cp.ReceiptStorageKey, cp.ReceiptOriginalFileName, cp.ReceiptContentType) : null;
+        if (file is null) return ServiceResult<AccountsReceiptFileDto>.NotFound("الدفعة دي مش موجودة.");
 
-        var content = await fileStorage.OpenReadAsync(payment.ReceiptStorageKey, ct);
         return ServiceResult<AccountsReceiptFileDto>.Success(new AccountsReceiptFileDto
         {
-            Content = content,
-            FileName = payment.ReceiptOriginalFileName,
-            ContentType = payment.ReceiptContentType,
+            Content = await fileStorage.OpenReadAsync(file.Value.Key, ct),
+            FileName = file.Value.Name,
+            ContentType = file.Value.Type,
         });
     }
 
-    private async Task<List<AccountsPaymentListItemDto>> ToListItemDtosAsync(IReadOnlyList<AdvertisementPayment> payments, CancellationToken ct)
+    private async Task<List<AccountsPaymentListItemDto>> LoadLedgerAsync(Guid officeId, DateTime start, DateTime end, CancellationToken ct)
     {
-        var employerIds = payments.Select(p => p.EmployerId).Distinct().ToList();
-        var employers = employerIds.Count == 0
-            ? []
-            : await uow.Repository<Employer>().ListAsync(e => employerIds.Contains(e.Id), ct: ct);
-        var namesByEmployer = employers.ToDictionary(e => e.Id, e => e.DisplayName);
+        var jobPayments = await uow.Repository<AdvertisementPayment>().ListAsync(
+            p => p.OfficeId == officeId && p.PaymentStatus == PaymentStatus.Paid && p.PaidAt >= start && p.PaidAt < end, ct: ct);
+        var commercialPayments = await uow.Repository<CommercialAdPayment>().ListAsync(
+            p => p.OfficeId == officeId && p.PaymentStatus == PaymentStatus.Paid && p.PaidAt >= start && p.PaidAt < end, ct: ct);
+        var refunds = await uow.Repository<AdvertisementRefund>().ListAsync(
+            r => r.OfficeId == officeId && r.RefundedAt >= start && r.RefundedAt < end, ct: ct);
 
-        var recorderIds = payments.Select(p => p.RecordedBy).Distinct().ToList();
-        var recorders = recorderIds.Count == 0
-            ? []
-            : await uow.Repository<ApplicationUser>().ListAsync(u => recorderIds.Contains(u.Id), ct: ct);
-        var namesByRecorder = recorders.ToDictionary(u => u.Id, u => u.FullName);
+        // Ads behind every row — refunds point at ads whose payments may be outside this period.
+        var jobAdIds = jobPayments.Select(p => p.JobAdvertisementId)
+            .Concat(refunds.Where(r => r.Kind == AdvertisementKind.Job).Select(r => r.AdvertisementId)).Distinct().ToList();
+        var commercialAdIds = commercialPayments.Select(p => p.CommercialAdId)
+            .Concat(refunds.Where(r => r.Kind == AdvertisementKind.Commercial).Select(r => r.AdvertisementId)).Distinct().ToList();
+        var jobAds = jobAdIds.Count == 0 ? [] : await uow.Repository<JobAdvertisement>().ListAsync(a => jobAdIds.Contains(a.Id), ct: ct);
+        var commercialAds = commercialAdIds.Count == 0 ? [] : await uow.Repository<CommercialAd>().ListAsync(a => commercialAdIds.Contains(a.Id), ct: ct);
+        var jobAdsById = jobAds.ToDictionary(a => a.Id);
+        var commercialAdsById = commercialAds.ToDictionary(a => a.Id);
 
-        var adIds = payments.Select(p => p.JobAdvertisementId).Distinct().ToList();
-        var ads = adIds.Count == 0 ? [] : await uow.Repository<JobAdvertisement>().ListAsync(a => adIds.Contains(a.Id), ct: ct);
-        var packageIds = ads.Where(a => a.JobAdvertisementPackageId != null).Select(a => a.JobAdvertisementPackageId!.Value).Distinct().ToList();
-        var packagesById = packageIds.Count == 0
-            ? new Dictionary<Guid, JobAdvertisementPackage>()
-            : (await uow.Repository<JobAdvertisementPackage>().ListAsync(p => packageIds.Contains(p.Id), ct: ct)).ToDictionary(p => p.Id);
-        var packageByAd = ads.ToDictionary(a => a.Id, a => a.JobAdvertisementPackageId is { } id ? packagesById.GetValueOrDefault(id) : null);
+        var employerIds = jobAds.Select(a => a.EmployerId).Distinct().ToList();
+        var employerNames = employerIds.Count == 0 ? [] :
+            (await uow.Repository<Employer>().ListAsync(e => employerIds.Contains(e.Id), ct: ct)).ToDictionary(e => e.Id, e => e.DisplayName);
+        var advertiserIds = commercialAds.Select(a => a.AdvertiserId).Distinct().ToList();
+        var advertiserNames = advertiserIds.Count == 0 ? [] :
+            (await uow.Repository<Advertiser>().ListAsync(a => advertiserIds.Contains(a.Id), ct: ct)).ToDictionary(a => a.Id, a => a.DisplayName);
 
-        return payments.Select(p =>
+        var staffIds = jobPayments.Select(p => p.RecordedBy).Concat(commercialPayments.Select(p => p.RecordedBy))
+            .Concat(refunds.Select(r => r.RefundedBy)).Distinct().ToList();
+        var staffNames = staffIds.Count == 0 ? [] :
+            (await uow.Repository<ApplicationUser>().ListAsync(u => staffIds.Contains(u.Id), ct: ct)).ToDictionary(u => u.Id, u => u.FullName);
+
+        var jobPackageIds = jobAds.Where(a => a.JobAdvertisementPackageId != null).Select(a => a.JobAdvertisementPackageId!.Value).Distinct().ToList();
+        var jobPackages = jobPackageIds.Count == 0 ? new Dictionary<Guid, JobAdvertisementPackage>() :
+            (await uow.Repository<JobAdvertisementPackage>().ListAsync(p => jobPackageIds.Contains(p.Id), ct: ct)).ToDictionary(p => p.Id);
+        var commercialPackageIds = commercialAds.Where(a => a.CommercialAdPackageId != null).Select(a => a.CommercialAdPackageId!.Value).Distinct().ToList();
+        var commercialPackages = commercialPackageIds.Count == 0 ? new Dictionary<Guid, CommercialAdPackage>() :
+            (await uow.Repository<CommercialAdPackage>().ListAsync(p => commercialPackageIds.Contains(p.Id), ct: ct)).ToDictionary(p => p.Id);
+
+        string JobPayer(Guid adId) => jobAdsById.TryGetValue(adId, out var ad) ? employerNames.GetValueOrDefault(ad.EmployerId, string.Empty) : string.Empty;
+        string CommercialPayer(Guid adId) => commercialAdsById.TryGetValue(adId, out var ad) ? advertiserNames.GetValueOrDefault(ad.AdvertiserId, string.Empty) : string.Empty;
+
+        var entries = new List<AccountsPaymentListItemDto>();
+        foreach (var p in jobPayments)
         {
-            var package = packageByAd.GetValueOrDefault(p.JobAdvertisementId);
+            var ad = jobAdsById.GetValueOrDefault(p.JobAdvertisementId);
+            var package = ad?.JobAdvertisementPackageId is { } pid ? jobPackages.GetValueOrDefault(pid) : null;
             var isOld = AgreedPackageTerms.IsOldPrice(p.Amount, p.Currency, package);
-            return new AccountsPaymentListItemDto
+            entries.Add(new AccountsPaymentListItemDto
+            {
+                Id = p.Id,
+                Kind = AccountsEntryKinds.JobAdPayment,
+                AdKind = nameof(AdvertisementKind.Job),
+                AdTitle = ad?.Title ?? string.Empty,
+                EmployerDisplayName = JobPayer(p.JobAdvertisementId),
+                Amount = p.Amount,
+                Currency = p.Currency,
+                PaidAt = p.PaidAt,
+                RecordedByName = staffNames.GetValueOrDefault(p.RecordedBy, string.Empty),
+                ReceiptUrl = $"/api/office/accounts/payments/{p.Id}/receipt",
+                IsOldPrice = isOld,
+                CurrentPackagePrice = isOld ? package!.Price : null,
+                PackageName = package?.Name,
+            });
+        }
+        foreach (var p in commercialPayments)
         {
-            IsOldPrice = isOld,
-            CurrentPackagePrice = isOld ? package!.Price : null,
-            PackageName = package?.Name,
-            Id = p.Id,
-            EmployerDisplayName = namesByEmployer.GetValueOrDefault(p.EmployerId, string.Empty),
-            Amount = p.Amount,
-            Currency = p.Currency,
-            PaidAt = p.PaidAt,
-            RecordedByName = namesByRecorder.GetValueOrDefault(p.RecordedBy, string.Empty),
-            ReceiptUrl = $"/api/office/accounts/payments/{p.Id}/receipt",
-        };
-        }).ToList();
+            var ad = commercialAdsById.GetValueOrDefault(p.CommercialAdId);
+            var package = ad?.CommercialAdPackageId is { } pid ? commercialPackages.GetValueOrDefault(pid) : null;
+            var isOld = package is not null && (package.Price != p.Amount || package.Currency != p.Currency);
+            entries.Add(new AccountsPaymentListItemDto
+            {
+                Id = p.Id,
+                Kind = AccountsEntryKinds.CommercialAdPayment,
+                AdKind = nameof(AdvertisementKind.Commercial),
+                AdTitle = ad?.Title ?? string.Empty,
+                EmployerDisplayName = CommercialPayer(p.CommercialAdId),
+                Amount = p.Amount,
+                Currency = p.Currency,
+                PaidAt = p.PaidAt,
+                RecordedByName = staffNames.GetValueOrDefault(p.RecordedBy, string.Empty),
+                ReceiptUrl = $"/api/office/accounts/commercial-payments/{p.Id}/receipt",
+                IsOldPrice = isOld,
+                CurrentPackagePrice = isOld ? package!.Price : null,
+                PackageName = package?.Name,
+            });
+        }
+        foreach (var r in refunds)
+        {
+            var isJob = r.Kind == AdvertisementKind.Job;
+            entries.Add(new AccountsPaymentListItemDto
+            {
+                Id = r.Id,
+                Kind = AccountsEntryKinds.Refund,
+                AdKind = r.Kind.ToString(),
+                AdTitle = isJob ? jobAdsById.GetValueOrDefault(r.AdvertisementId)?.Title ?? string.Empty
+                                : commercialAdsById.GetValueOrDefault(r.AdvertisementId)?.Title ?? string.Empty,
+                EmployerDisplayName = isJob ? JobPayer(r.AdvertisementId) : CommercialPayer(r.AdvertisementId),
+                Amount = -r.Amount,
+                Currency = r.Currency,
+                PaidAt = r.RefundedAt,
+                RecordedByName = staffNames.GetValueOrDefault(r.RefundedBy, string.Empty),
+                ReceiptUrl = $"/api/office/accounts/refunds/{r.Id}/receipt",
+                RefundPercent = r.Percent,
+            });
+        }
+        return entries;
     }
 
-    /// <summary>Defaults to the current month when both are omitted — the "this month, last
-    /// month, and so on" navigation the product asked for. Confirmed 2026-12-03: the month is an
-    /// EGYPT calendar month (a payment at 00:30 Cairo on the 1st belongs to the new month), returned
-    /// as the matching UTC range for querying the UTC-stored PaidAt.</summary>
-    private static (DateTime Start, DateTime End) ResolveMonthRange(int? year, int? month)
+    /// <summary>Defaults to the current month when both are omitted. Confirmed 2026-12-03: the
+    /// month (and now the day) is an EGYPT calendar period, returned as the matching UTC range for
+    /// querying the UTC-stored dates.</summary>
+    private static (DateTime Start, DateTime End) ResolveRange(int? year, int? month, int? day)
     {
         var now = EgyptTime.Now;
         var y = year ?? now.Year;
         var m = month is >= 1 and <= 12 ? month.Value : now.Month;
-        var localStart = new DateTime(y, m, 1, 0, 0, 0, DateTimeKind.Unspecified);
-        return (EgyptTime.ToUtc(localStart), EgyptTime.ToUtc(localStart.AddMonths(1)));
+        var monthStart = new DateTime(y, m, 1, 0, 0, 0, DateTimeKind.Unspecified);
+        if (day is >= 1 and <= 31 && day.Value <= DateTime.DaysInMonth(y, m))
+        {
+            var dayStart = monthStart.AddDays(day.Value - 1);
+            return (EgyptTime.ToUtc(dayStart), EgyptTime.ToUtc(dayStart.AddDays(1)));
+        }
+        return (EgyptTime.ToUtc(monthStart), EgyptTime.ToUtc(monthStart.AddMonths(1)));
     }
 }

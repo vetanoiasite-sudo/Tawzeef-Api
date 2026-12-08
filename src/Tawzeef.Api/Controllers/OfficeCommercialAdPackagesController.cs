@@ -12,7 +12,7 @@ namespace Tawzeef.Api.Controllers;
 public class OfficeCommercialAdPackagesController(ICommercialAdPackageService service, ICurrentUser currentUser) : ApiControllerBase
 {
     [HttpGet]
-    [RequiresPermission("commercialadpackages.manage")]
+    [RequiresPermission("commercialadpackages.view")]
     public async Task<IActionResult> List(CancellationToken ct)
         => Respond(await service.ListForOfficeAsync(RequireOfficeId(), ct));
 

@@ -47,7 +47,7 @@ public class ComplaintReviewService(
         });
     }
 
-    public async Task<ServiceResult<ComplaintDto>> GetByIdAsync(Guid officeId, Guid id, CancellationToken ct = default)
+    public async Task<ServiceResult<ComplaintDto>> GetByIdAsync(Guid officeId, Guid id, CancellationToken ct = default, bool startReview = true)
     {
         var complaint = await uow.Repository<Complaint>().FindAsync(c => c.Id == id && c.OfficeId == officeId, ct: ct);
         if (complaint is null) return ServiceResult<ComplaintDto>.NotFound("الشكوى دي مش موجودة.");
@@ -55,7 +55,7 @@ public class ComplaintReviewService(
         // Same implicit-transition convention as the job seeker review queue: opening a New
         // complaint is "Office opens it" (WORKFLOWS_AND_STATE_MACHINES.md §10.1) — no separate
         // endpoint for it.
-        if (complaint.Status == ComplaintStatus.New)
+        if (startReview && complaint.Status == ComplaintStatus.New)
         {
             complaint.Status = ComplaintStatus.UnderReview;
             uow.Repository<Complaint>().Update(complaint);

@@ -58,7 +58,8 @@ public class PublicJobSearchService(IUnitOfWork uow) : IPublicJobSearchService
             && (string.IsNullOrWhiteSpace(query.City) || (a.City != null && a.City.Contains(query.City)))
             && (matchingCategoryIds == null || (a.CategoryId != null && matchingCategoryIds.Contains(a.CategoryId.Value)))
             && (shiftToken == null || (a.WorkShiftsJson != null && a.WorkShiftsJson.Contains(shiftToken)))
-            && (matchingEmployerIds == null || matchingEmployerIds.Contains(a.EmployerId));
+            && (matchingEmployerIds == null || matchingEmployerIds.Contains(a.EmployerId))
+            && (query.OfficeId == null || a.OfficeId == query.OfficeId);
 
         // A keyword search also matches a known synonym — "شيف" finds a job titled "طباخ"
         // (JobTitleSynonyms' doc comment: a curated list, confirmed 2026-11-23, not a search

@@ -9,7 +9,7 @@ public interface IComplaintReviewService
     Task<ServiceResult<PagedResult<ComplaintDto>>> ListQueueAsync(
         Guid officeId, ComplaintQueryDto query, CancellationToken ct = default);
 
-    Task<ServiceResult<ComplaintDto>> GetByIdAsync(Guid officeId, Guid id, CancellationToken ct = default);
+    Task<ServiceResult<ComplaintDto>> GetByIdAsync(Guid officeId, Guid id, CancellationToken ct = default, bool startReview = true);
 
     Task<ServiceResult<ComplaintDto>> TriageAsync(
         Guid officeId, Guid reviewerId, Guid id, ComplaintValidityDecision validityDecision, CancellationToken ct = default);

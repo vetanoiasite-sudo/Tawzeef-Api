@@ -1,7 +1,8 @@
 namespace Tawzeef.Application.Features.Accounts;
 
 /// <summary>Defaults to the current month server-side when Year/Month are both omitted
-/// (2026-11-25 product decision: "this month, last month, and so on").</summary>
+/// (2026-11-25 product decision: "this month, last month, and so on"). Day narrows it to one day
+/// of that month (2026-12-08: "حسابات اليوم").</summary>
 public class AccountsQueryDto
 {
     public int? Year { get; set; }
@@ -9,31 +10,55 @@ public class AccountsQueryDto
     /// <summary>1-12.</summary>
     public int? Month { get; set; }
 
+    /// <summary>1-31, optional — one day of the month.</summary>
+    public int? Day { get; set; }
+
+    /// <summary>Searches the payer (employer / advertiser) name.</summary>
     public string? EmployerName { get; set; }
 
     public int PageIndex { get; set; }
     public int PageSize { get; set; } = 20;
 }
 
-/// <summary>One row of the office's own "الحسابات" ledger — every advertisement payment this
-/// office has confirmed, scoped to the office itself (never another office's, never the
-/// platform-wide total). Never a verification document, same rule as every other cross-role
-/// surface in this app.</summary>
+public static class AccountsEntryKinds
+{
+    public const string JobAdPayment = "JobAdPayment";
+    public const string CommercialAdPayment = "CommercialAdPayment";
+    public const string Refund = "Refund";
+}
+
+/// <summary>One row of the office's own "الحسابات المالية" ledger (2026-12-08): money in from a
+/// job-ad or commercial-ad payment, or money out from a refund (Amount negative). Office-scoped
+/// only, never another office's.</summary>
 public class AccountsPaymentListItemDto
 {
     public Guid Id { get; set; }
+
+    /// <summary>AccountsEntryKinds — JobAdPayment, CommercialAdPayment or Refund.</summary>
+    public string Kind { get; set; } = string.Empty;
+
+    /// <summary>"Job" or "Commercial" — which kind of ad the money belongs to.</summary>
+    public string AdKind { get; set; } = string.Empty;
+    public string AdTitle { get; set; } = string.Empty;
+
+    /// <summary>The employer or advertiser who paid / got the refund.</summary>
     public string EmployerDisplayName { get; set; } = string.Empty;
+
+    /// <summary>Positive for money in, negative for a refund.</summary>
     public decimal Amount { get; set; }
     public string Currency { get; set; } = string.Empty;
+
+    /// <summary>When the payment was confirmed / the refund was made.</summary>
     public DateTime? PaidAt { get; set; }
 
-    /// <summary>The office staff member who confirmed this payment — AdvertisementPayment.RecordedBy
-    /// resolved to a name, not a manually-typed field (2026-11-25: "the person who received the
-    /// payment at the office" is simply whoever was logged in and clicked confirm).</summary>
+    /// <summary>Who confirmed the payment or made the refund — the logged-in staff member.</summary>
     public string RecordedByName { get; set; } = string.Empty;
 
-    /// <summary>A relative, authenticated API path (GET /api/office/accounts/payments/{id}/receipt).</summary>
+    /// <summary>Authenticated API path to the payment receipt / refund transfer image.</summary>
     public string ReceiptUrl { get; set; } = string.Empty;
+
+    /// <summary>Refunds entered as a percentage.</summary>
+    public decimal? RefundPercent { get; set; }
 
     /// <summary>Confirmed 2026-12-03 (product owner): marks a payment made at a price that's no
     /// longer the package's current one ("سعر قديم"), with the current price for comparison.</summary>
@@ -46,9 +71,20 @@ public class AccountsMonthSummaryDto
 {
     public int Year { get; set; }
     public int Month { get; set; }
+    public int? Day { get; set; }
+
+    /// <summary>All payments confirmed in the period.</summary>
+    public decimal TotalIn { get; set; }
+
+    /// <summary>All refunds made in the period (a positive number).</summary>
+    public decimal TotalRefunded { get; set; }
+
+    /// <summary>TotalIn − TotalRefunded.</summary>
     public decimal TotalAmount { get; set; }
+
     public string Currency { get; set; } = "EGP";
     public int PaymentsCount { get; set; }
+    public int RefundsCount { get; set; }
 }
 
 public class AccountsReceiptFileDto

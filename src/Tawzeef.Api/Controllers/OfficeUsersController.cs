@@ -23,12 +23,24 @@ public class OfficeUsersController(IOfficeUserService service, ICurrentUser curr
     [HttpGet]
     [RequiresPermission("officeusers.view")]
     public async Task<IActionResult> List(CancellationToken ct)
-        => Respond(await service.ListAsync(RequireOfficeId(), ct));
+        => Respond(await service.ListAsync(RequireOfficeId(), RequireUserId(), ct));
+
+    /// <summary>Role templates (name, duties, permissions) + every grantable permission with its
+    /// Arabic label — read by the staff-permissions screen and the invite form.</summary>
+    [HttpGet("catalogue")]
+    [RequiresPermission("officeusers.view")]
+    public IActionResult Catalogue() => Respond(Tawzeef.Application.Common.ServiceResult<OfficePermissionCatalogueDto>.Success(service.GetCatalogue()));
+
+    /// <summary>"صلاحياتي" — any active office member, about themselves only.</summary>
+    [HttpGet("me/permissions")]
+    [RequiresPermission("officeuserprofile.view")]
+    public async Task<IActionResult> MyPermissions(CancellationToken ct)
+        => Respond(await service.GetMyPermissionsAsync(RequireOfficeId(), RequireUserId(), ct));
 
     [HttpPut("{id:guid}/permissions")]
     [RequiresPermission("officeusers.edit")]
     public async Task<IActionResult> UpdatePermissions(Guid id, [FromBody] UpdateOfficeUserPermissionsDto dto, CancellationToken ct)
-        => Respond(await service.UpdatePermissionsAsync(RequireOfficeId(), id, dto.PermissionCodes, ct));
+        => Respond(await service.UpdatePermissionsAsync(RequireOfficeId(), RequireUserId(), id, dto, ct));
 
     [HttpDelete("{id:guid}")]
     [RequiresPermission("officeusers.deactivate")]

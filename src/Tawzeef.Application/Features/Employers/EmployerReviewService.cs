@@ -85,13 +85,13 @@ public class EmployerReviewService(IUnitOfWork uow, IFileStorage fileStorage, IN
         });
     }
 
-    public async Task<ServiceResult<EmployerProfileDto>> GetByIdAsync(Guid officeId, Guid id, CancellationToken ct = default)
+    public async Task<ServiceResult<EmployerProfileDto>> GetByIdAsync(Guid officeId, Guid id, CancellationToken ct = default, bool startReview = true)
     {
         var (employer, application, error) = await LoadReviewableEmployerWithApplicationAsync(officeId, id, ct);
         if (error is not null) return ServiceResult<EmployerProfileDto>.NotFound(error);
 
         // Same implicit-transition convention as the job seeker review queue.
-        if (application!.VerificationStatus == EmployerVerificationStatus.Submitted)
+        if (startReview && application!.VerificationStatus == EmployerVerificationStatus.Submitted)
         {
             application.VerificationStatus = EmployerVerificationStatus.UnderReview;
             uow.Repository<EmployerOfficeApplication>().Update(application);

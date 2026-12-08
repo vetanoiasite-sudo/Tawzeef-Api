@@ -8,7 +8,7 @@ namespace Tawzeef.Application.Features.JobAdvertisements;
 public interface IJobAdvertisementReviewService
 {
     Task<ServiceResult<PagedResult<JobAdvertisementListItemDto>>> ListQueueAsync(Guid officeId, JobAdvertisementQueryDto query, CancellationToken ct = default);
-    Task<ServiceResult<JobAdvertisementDto>> GetByIdAsync(Guid officeId, Guid id, CancellationToken ct = default);
+    Task<ServiceResult<JobAdvertisementDto>> GetByIdAsync(Guid officeId, Guid id, CancellationToken ct = default, bool startReview = true);
 
     /// <summary>Office-side correction of an ad's own fields — e.g. a typo the employer got
     /// wrong. Unlike the employer's own JobAdvertisementService.UpdateAsync, this does NOT demote

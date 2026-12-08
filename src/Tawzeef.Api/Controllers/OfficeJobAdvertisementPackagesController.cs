@@ -12,7 +12,7 @@ namespace Tawzeef.Api.Controllers;
 public class OfficeJobAdvertisementPackagesController(IJobAdvertisementPackageService service, ICurrentUser currentUser) : ApiControllerBase
 {
     [HttpGet]
-    [RequiresPermission("jobadvertisementpackages.manage")]
+    [RequiresPermission("jobadvertisementpackages.view")]
     public async Task<IActionResult> List(CancellationToken ct)
         => Respond(await service.ListForOfficeAsync(RequireOfficeId(), ct));
 

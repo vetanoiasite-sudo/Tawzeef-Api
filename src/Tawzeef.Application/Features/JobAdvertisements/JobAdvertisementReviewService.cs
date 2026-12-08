@@ -2,6 +2,7 @@ using Microsoft.Extensions.Configuration;
 using Tawzeef.Application.Common;
 using Tawzeef.Application.Features.Matching;
 using Tawzeef.Application.Features.Notifications;
+using Tawzeef.Application.Features.Refunds;
 using Tawzeef.Domain.Common;
 using Tawzeef.Domain.Contracts;
 using Tawzeef.Domain.Entities.Employers;
@@ -14,7 +15,7 @@ namespace Tawzeef.Application.Features.JobAdvertisements;
 
 public class JobAdvertisementReviewService(
     IUnitOfWork uow, INotificationService notificationService,
-    IFileStorage fileStorage, IConfiguration configuration) : IJobAdvertisementReviewService
+    IFileStorage fileStorage, IConfiguration configuration, IAdvertisementRefundService refundService) : IJobAdvertisementReviewService
 {
     // Same shared "what can an office attach" policy as every other upload in this app
     // (RBAC_PERMISSIONS.md §0 item 24) — a receipt is just as likely to be a photo as a PDF scan.
@@ -64,12 +65,29 @@ public class JobAdvertisementReviewService(
             ? new Dictionary<Guid, JobAdvertisementPackage>()
             : (await uow.Repository<JobAdvertisementPackage>().ListAsync(p => packageIds.Contains(p.Id), ct: ct)).ToDictionary(p => p.Id);
 
+        var pageAdIds = page.Items.Select(a => a.Id).ToList();
+        var paidByAd = pageAdIds.Count == 0
+            ? []
+            : (await uow.Repository<AdvertisementPayment>().ListAsync(
+                p => pageAdIds.Contains(p.JobAdvertisementId) && p.PaymentStatus == PaymentStatus.Paid, ct: ct))
+                .ToDictionary(p => p.JobAdvertisementId);
+        var refundedIds = await refundService.LoadRefundedAdIdsAsync(AdvertisementKind.Job, pageAdIds, ct);
+
         return ServiceResult<PagedResult<JobAdvertisementListItemDto>>.Success(new PagedResult<JobAdvertisementListItemDto>
         {
-            Items = page.Items.Select(a => a.ToListItemDto(
-                namesByEmployer.GetValueOrDefault(a.EmployerId),
-                a.CategoryId.HasValue ? categoryNamesById.GetValueOrDefault(a.CategoryId.Value) : null,
-                package: a.JobAdvertisementPackageId.HasValue ? packagesById.GetValueOrDefault(a.JobAdvertisementPackageId.Value) : null)).ToList(),
+            Items = page.Items.Select(a =>
+            {
+                var item = a.ToListItemDto(
+                    namesByEmployer.GetValueOrDefault(a.EmployerId),
+                    a.CategoryId.HasValue ? categoryNamesById.GetValueOrDefault(a.CategoryId.Value) : null,
+                    package: a.JobAdvertisementPackageId.HasValue ? packagesById.GetValueOrDefault(a.JobAdvertisementPackageId.Value) : null);
+                var paid = paidByAd.GetValueOrDefault(a.Id);
+                item.IsPaid = paid is not null;
+                item.PaidAmount = paid?.Amount;
+                item.PaidCurrency = paid?.Currency;
+                item.IsRefunded = refundedIds.Contains(a.Id);
+                return item;
+            }).ToList(),
             PageIndex = page.PageIndex,
             PageSize = page.PageSize,
             TotalCount = page.TotalCount,
@@ -84,13 +102,13 @@ public class JobAdvertisementReviewService(
         return categories.ToDictionary(c => c.Id, c => c.Name);
     }
 
-    public async Task<ServiceResult<JobAdvertisementDto>> GetByIdAsync(Guid officeId, Guid id, CancellationToken ct = default)
+    public async Task<ServiceResult<JobAdvertisementDto>> GetByIdAsync(Guid officeId, Guid id, CancellationToken ct = default, bool startReview = true)
     {
         var ad = await uow.Repository<JobAdvertisement>().FindAsync(a => a.Id == id && a.OfficeId == officeId, ct: ct);
         if (ad is null) return ServiceResult<JobAdvertisementDto>.NotFound("الإعلان ده مش موجود.");
 
         // Same implicit-transition convention as every other review queue in this codebase.
-        if (ad.Status == JobAdvertisementStatus.SubmittedForReview)
+        if (startReview && ad.Status == JobAdvertisementStatus.SubmittedForReview)
         {
             ad.Status = JobAdvertisementStatus.UnderReview;
             uow.Repository<JobAdvertisement>().Update(ad);
@@ -133,10 +151,13 @@ public class JobAdvertisementReviewService(
     {
         var employer = await uow.Repository<Employer>().FindAsync(e => e.Id == ad.EmployerId, ct: ct);
         var payment = await uow.Repository<AdvertisementPayment>().FindAsync(p => p.JobAdvertisementId == ad.Id, ct: ct);
-        return ad.ToDto(
+        var dto = ad.ToDto(
             payment, employer?.DisplayName, await GetCategoryNameAsync(ad.CategoryId, ct),
             package: await LoadPackageAsync(ad.JobAdvertisementPackageId, ct),
             languages: await JobAdvertisementRequirements.LoadLanguagesAsync(uow, ad.Id, ct));
+        if (dto.Payment is not null && payment is not null)
+            dto.Payment.Refund = (await refundService.LoadForPaymentsAsync(AdvertisementKind.Job, [payment.Id], ct)).GetValueOrDefault(payment.Id);
+        return dto;
     }
 
     public async Task<ServiceResult<List<JobCategoryDto>>> ListCategoriesAsync(CancellationToken ct = default)

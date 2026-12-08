@@ -104,14 +104,14 @@ public class JobSeekerReviewService(IUnitOfWork uow, IFileStorage fileStorage, I
         });
     }
 
-    public async Task<ServiceResult<JobSeekerProfileDto>> GetByIdAsync(Guid officeId, Guid id, CancellationToken ct = default)
+    public async Task<ServiceResult<JobSeekerProfileDto>> GetByIdAsync(Guid officeId, Guid id, CancellationToken ct = default, bool startReview = true)
     {
         var (profile, application, error) = await LoadReviewableProfileWithApplicationAsync(officeId, id, ct);
         if (error is not null) return ServiceResult<JobSeekerProfileDto>.NotFound(error);
 
         // WORKFLOWS_AND_STATE_MACHINES.md §1: "Submitted -> UnderReview ... may be implicit the
         // moment a reviewer opens the record" — this is that moment.
-        if (application!.ReviewStatus == JobSeekerReviewStatus.Submitted)
+        if (startReview && application!.ReviewStatus == JobSeekerReviewStatus.Submitted)
         {
             application.ReviewStatus = JobSeekerReviewStatus.UnderReview;
             uow.Repository<JobSeekerOfficeApplication>().Update(application);
@@ -147,6 +147,11 @@ public class JobSeekerReviewService(IUnitOfWork uow, IFileStorage fileStorage, I
     {
         var (document, error) = await LoadReviewableDocumentAsync(officeId, profileId, documentId, ct);
         if (error is not null) return ServiceResult<JobSeekerDocumentDto>.NotFound(error);
+
+        // Confirmed 2026-12-08: data entry never approves its own work — approving the last
+        // document approves the whole profile below, so the rule applies here too.
+        if (await uow.Repository<JobSeekerProfile>().AnyAsync(p => p.Id == profileId && p.EnteredByUserId == reviewerId, ct))
+            return ServiceResult<JobSeekerDocumentDto>.Forbidden("إنت اللي سجّلت العامل ده — لازم موظف مراجعة تاني هو اللي يوافق على مستنداته.");
 
         // Re-review is allowed from any prior status (Pending, Approved, or Rejected) — an office
         // reviewer must be able to correct a mistaken decision, not just a Pending one.
@@ -240,6 +245,11 @@ public class JobSeekerReviewService(IUnitOfWork uow, IFileStorage fileStorage, I
         if (error is not null) return ServiceResult<JobSeekerProfileDto>.NotFound(error);
         if (application!.ReviewStatus != JobSeekerReviewStatus.UnderReview)
             return ServiceResult<JobSeekerProfileDto>.Conflict("الملف ليس قيد المراجعة.");
+
+        // Confirmed 2026-12-08: data entry never approves its own work — a worker the reviewer
+        // registered themselves needs another reviewer.
+        if (profile!.EnteredByUserId == reviewerId)
+            return ServiceResult<JobSeekerProfileDto>.Forbidden("إنت اللي سجّلت العامل ده — لازم موظف مراجعة تاني هو اللي يوافق عليه.");
 
         var documents = await uow.Repository<JobSeekerDocument>().ListAsync(d => d.JobSeekerId == profile!.Id && d.IsActive, ct: ct);
 

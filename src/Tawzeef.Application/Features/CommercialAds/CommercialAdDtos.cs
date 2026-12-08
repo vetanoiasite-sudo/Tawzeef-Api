@@ -1,5 +1,6 @@
 using System.ComponentModel.DataAnnotations;
 using Tawzeef.Application.Features.CommercialAdPackages;
+using Tawzeef.Application.Features.Refunds;
 using Tawzeef.Domain.Enums;
 
 namespace Tawzeef.Application.Features.CommercialAds;
@@ -59,6 +60,9 @@ public class CommercialAdPaymentDto
     public string PaymentMethod { get; set; } = string.Empty;
     public DateTime? PaidAt { get; set; }
     public string ReceiptUrl { get; set; } = string.Empty;
+
+    /// <summary>The refund made against this payment, if any (2026-12-08).</summary>
+    public RefundDto? Refund { get; set; }
 }
 
 public class CommercialAdListItemDto
@@ -80,6 +84,13 @@ public class CommercialAdListItemDto
     /// <summary>The package the advertiser picked at creation — set from the moment the ad is a
     /// Draft, long before any payment (CommercialAd.CommercialAdPackageId's doc comment).</summary>
     public CommercialAdPackageDto? Package { get; set; }
+
+    /// <summary>Office queue only (2026-12-08): payment confirmed / refunded — drives the card's
+    /// refund button.</summary>
+    public bool IsPaid { get; set; }
+    public bool IsRefunded { get; set; }
+    public decimal? PaidAmount { get; set; }
+    public string? PaidCurrency { get; set; }
 }
 
 public class CommercialAdDto
@@ -95,6 +106,7 @@ public class CommercialAdDto
     public string? RejectionReason { get; set; }
     public DateTime? PublishedAt { get; set; }
     public DateTime? ExpiresAt { get; set; }
+    public DateTime? ClosedAt { get; set; }
 
     public Guid OfficeId { get; set; }
     public string? OfficeName { get; set; }

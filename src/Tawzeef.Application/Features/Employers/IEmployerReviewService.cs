@@ -8,7 +8,7 @@ public interface IEmployerReviewService
     Task<ServiceResult<PagedResult<EmployerReviewListItemDto>>> ListQueueAsync(
         Guid officeId, EmployerReviewQueryDto query, CancellationToken ct = default);
 
-    Task<ServiceResult<EmployerProfileDto>> GetByIdAsync(Guid officeId, Guid id, CancellationToken ct = default);
+    Task<ServiceResult<EmployerProfileDto>> GetByIdAsync(Guid officeId, Guid id, CancellationToken ct = default, bool startReview = true);
 
     /// <summary>Office-side correction of an employer's own profile fields (e.g. a typo the
     /// employer can't easily get back and fix themselves) — unlike the employer's own

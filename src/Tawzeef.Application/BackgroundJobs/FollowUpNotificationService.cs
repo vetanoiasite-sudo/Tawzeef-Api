@@ -366,7 +366,7 @@ public class FollowUpNotificationService(
     /// <summary>peppy-greeting-lighthouse.md's plan — one combined reminder per office (not three
     /// separate ones) covering job seekers, employers and job ads still waiting on a first review,
     /// every 3 days while any of the three is non-empty. Sent to every active office member for now
-    /// (CreateForAllOfficeStaffAsync's own doc comment explains why).</summary>
+    /// (sent to the staff whose role covers it — CreateForOfficeMembersWithPermissionAsync).</summary>
     private static async Task SendPendingReviewBacklogRemindersAsync(IUnitOfWork uow, INotificationService notificationService, CancellationToken ct)
     {
         var now = DateTime.UtcNow;
@@ -402,8 +402,8 @@ public class FollowUpNotificationService(
             if (employerCount > 0) parts.Add($"{employerCount} صاحب عمل");
             if (adCount > 0) parts.Add($"{adCount} إعلان وظيفي");
 
-            await notificationService.CreateForAllOfficeStaffAsync(
-                office.Id, "OfficeReview.PendingBacklog",
+            await notificationService.CreateForOfficeMembersWithPermissionAsync(
+                office.Id, ["jobseekers.review", "employers.review", "jobadvertisements.approve"], "OfficeReview.PendingBacklog",
                 $"لسه محتاج تراجع: {string.Join("، ", parts)}.", nameof(EmploymentOffice), office.Id, ct);
 
             office.PendingReviewLastNotifiedAt = now;
@@ -447,8 +447,8 @@ public class FollowUpNotificationService(
                 : report.JobApplicationId is not null ? jobApplicationsById.GetValueOrDefault(report.JobApplicationId.Value)?.JobSeekerId : null;
             var profile = jobSeekerId is null ? null : profilesById.GetValueOrDefault(jobSeekerId.Value);
 
-            await notificationService.CreateForAllOfficeStaffAsync(
-                report.OfficeId, "HiringFollowUp.Overdue",
+            await notificationService.CreateForOfficeMembersWithPermissionAsync(
+                report.OfficeId, ["hiringfollowupreports.view"], "HiringFollowUp.Overdue",
                 $"تقرير متابعة توظيف اتأخر جدًا من غير رد من الباحث \"{profile?.FullName}\" — يحتاج تتصل بيه بنفسك.",
                 nameof(HiringFollowUpReport), report.Id, ct);
 
@@ -473,8 +473,8 @@ public class FollowUpNotificationService(
 
         foreach (var office in dueOffices)
         {
-            await notificationService.CreateForAllOfficeStaffAsync(
-                office.Id, "OfficeAccounts.MonthlyReview",
+            await notificationService.CreateForOfficeMembersWithPermissionAsync(
+                office.Id, ["advertisementpayments.view"], "OfficeAccounts.MonthlyReview",
                 "وقت مراجعة حسابات الشهر.", nameof(EmploymentOffice), office.Id, ct);
 
             office.AccountsReviewLastNotifiedAt = now;

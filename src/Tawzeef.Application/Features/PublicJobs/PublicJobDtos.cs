@@ -19,6 +19,11 @@ public class JobSearchQueryDto
     /// as City/Category above (no lookup table, no exact id match: a job seeker browsing doesn't
     /// know an employer's id).</summary>
     public string? EmployerName { get; set; }
+
+    /// <summary>Only this office's ads — used by office data entry's "recommended jobs for a
+    /// worker" (2026-12-08), since a worker can only apply through the office that approved them.</summary>
+    public Guid? OfficeId { get; set; }
+
     public int PageIndex { get; set; }
     public int PageSize { get; set; } = 20;
 }

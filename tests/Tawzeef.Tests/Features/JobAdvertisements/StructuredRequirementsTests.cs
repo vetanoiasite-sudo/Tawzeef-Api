@@ -182,7 +182,7 @@ public class StructuredRequirementsTests
         };
         await a.Uow.Repository<JobAdvertisement>().AddAsync(ad);
         await a.Uow.SaveChangesAsync();
-        var service = new JobAdvertisementReviewService(a.Uow, new RecordingNotificationService(), new FakeFileStorage(), new ConfigurationBuilder().Build());
+        var service = new JobAdvertisementReviewService(a.Uow, new RecordingNotificationService(), new FakeFileStorage(), new ConfigurationBuilder().Build(), new NoRefundsService());
 
         var wrongTitle = await service.AssignCategoryAsync(a.OfficeId, ad.Id, new AssignJobCategoryDto { CategoryId = a.Accounting.Id, RequiredJobTitle = a.EngineerTitle.Name });
         Assert.Equal(Application.Common.ResultError.Validation, wrongTitle.Error);
@@ -223,7 +223,7 @@ public class StructuredRequirementsTests
         await a.Uow.SaveChangesAsync();
 
         var notifications = new RecordingNotificationService();
-        var service = new JobAdvertisementReviewService(a.Uow, notifications, new FakeFileStorage(), new ConfigurationBuilder().Build());
+        var service = new JobAdvertisementReviewService(a.Uow, notifications, new FakeFileStorage(), new ConfigurationBuilder().Build(), new NoRefundsService());
 
         var first = await service.ApproveAsync(a.OfficeId, Guid.NewGuid(), ad.Id);
 

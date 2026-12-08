@@ -179,8 +179,8 @@ public class CommercialAdService(IUnitOfWork uow, IFileStorage fileStorage, ICon
         ad.SubmittedAt = DateTime.UtcNow;
         uow.Repository<CommercialAd>().Update(ad);
 
-        await notificationService.CreateForAllOfficeStaffAsync(
-            ad.OfficeId, "CommercialAd.Submitted", $"إعلان تجاري جديد قُدّم للمراجعة: \"{ad.Title}\".", nameof(CommercialAd), ad.Id, ct);
+        await notificationService.CreateForOfficeMembersWithPermissionAsync(
+            ad.OfficeId, ["commercialads.approve"], "CommercialAd.Submitted", $"إعلان تجاري جديد قُدّم للمراجعة: \"{ad.Title}\".", nameof(CommercialAd), ad.Id, ct);
 
         await uow.SaveChangesAsync(ct);
 

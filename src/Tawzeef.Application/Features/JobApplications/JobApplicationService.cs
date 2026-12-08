@@ -12,7 +12,7 @@ namespace Tawzeef.Application.Features.JobApplications;
 
 public class JobApplicationService(IUnitOfWork uow, INotificationService notificationService) : IJobApplicationService
 {
-    public async Task<ServiceResult<JobApplicationIdDto>> CreateAsync(Guid userId, CreateJobApplicationDto dto, CancellationToken ct = default)
+    public async Task<ServiceResult<JobApplicationIdDto>> CreateAsync(Guid userId, CreateJobApplicationDto dto, CancellationToken ct = default, Guid? appliedByUserId = null)
     {
         var profile = await uow.Repository<JobSeekerProfile>().FindAsync(p => p.UserId == userId, ct: ct);
         if (profile is null) return ServiceResult<JobApplicationIdDto>.NotFound("مفيش بروفايل باحث عن عمل مربوط بالمستخدم ده.");
@@ -50,6 +50,7 @@ public class JobApplicationService(IUnitOfWork uow, INotificationService notific
             OfficeId = ad.OfficeId,
             JobAdvertisementId = ad.Id,
             JobSeekerId = profile.Id,
+            AppliedByUserId = appliedByUserId,
         };
         await uow.Repository<JobApplication>().AddAsync(application, ct);
 

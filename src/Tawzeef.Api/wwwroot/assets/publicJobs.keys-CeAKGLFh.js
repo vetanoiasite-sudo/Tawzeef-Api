@@ -1,0 +1,1 @@
+var e={all:[`publicJobs`],search:t=>[...e.all,`search`,t],detail:t=>[...e.all,`detail`,t],stats:()=>[...e.all,`stats`],cities:()=>[...e.all,`cities`]};export{e as t};

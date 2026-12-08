@@ -43,7 +43,7 @@ public class EmploymentOffice : IEntity
 
     /// <summary>Last time the office's whole staff was reminded to review the month's accounts —
     /// deliberately all staff for now, not scoped to a future "accounts" role (see
-    /// INotificationService.CreateForAllOfficeStaffAsync's doc comment).</summary>
+    /// INotificationService.CreateForOfficeMembersWithPermissionAsync).</summary>
     public DateTime? AccountsReviewLastNotifiedAt { get; set; }
 
     public Guid? CreatedBy { get; set; }

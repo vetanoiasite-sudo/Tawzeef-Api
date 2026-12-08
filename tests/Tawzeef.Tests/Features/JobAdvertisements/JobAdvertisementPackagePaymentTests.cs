@@ -58,7 +58,7 @@ public class JobAdvertisementPackagePaymentTests
         await uow.SaveChangesAsync();
 
         var service = new JobAdvertisementReviewService(
-            uow, new FakeNotificationService(), new FakeFileStorage(), new ConfigurationBuilder().Build());
+            uow, new FakeNotificationService(), new FakeFileStorage(), new ConfigurationBuilder().Build(), new NoRefundsService());
 
         var result = await service.ConfirmPaymentAsync(
             officeId, Guid.NewGuid(), ad.Id, new MemoryStream([1]), "r.pdf", "application/pdf", 1);
@@ -92,7 +92,7 @@ public class JobAdvertisementPackagePaymentTests
         await uow.SaveChangesAsync();
 
         var service = new JobAdvertisementReviewService(
-            uow, new FakeNotificationService(), new FakeFileStorage(), new ConfigurationBuilder().Build());
+            uow, new FakeNotificationService(), new FakeFileStorage(), new ConfigurationBuilder().Build(), new NoRefundsService());
 
         var result = await service.ConfirmPaymentAsync(
             officeId, Guid.NewGuid(), ad.Id, new MemoryStream([1]), "r.pdf", "application/pdf", 1);
@@ -127,7 +127,7 @@ public class JobAdvertisementPackagePaymentTests
         await uow.SaveChangesAsync();
 
         var service = new JobAdvertisementReviewService(
-            uow, new FakeNotificationService(), new FakeFileStorage(), new ConfigurationBuilder().Build());
+            uow, new FakeNotificationService(), new FakeFileStorage(), new ConfigurationBuilder().Build(), new NoRefundsService());
 
         var result = await service.ConfirmPaymentAsync(
             officeId, Guid.NewGuid(), ad.Id, new MemoryStream([1]), "r.pdf", "application/pdf", 1);
@@ -149,7 +149,7 @@ public class JobAdvertisementPackagePaymentTests
         await uow.SaveChangesAsync();
 
         var service = new JobAdvertisementReviewService(
-            uow, new FakeNotificationService(), new FakeFileStorage(), new ConfigurationBuilder().Build());
+            uow, new FakeNotificationService(), new FakeFileStorage(), new ConfigurationBuilder().Build(), new NoRefundsService());
 
         var result = await service.ConfirmPaymentAsync(
             officeId, Guid.NewGuid(), ad.Id, new MemoryStream([1]), "r.pdf", "application/pdf", 1);
@@ -180,7 +180,7 @@ public class JobAdvertisementPackagePaymentTests
         await uow.SaveChangesAsync();
 
         var service = new JobAdvertisementReviewService(
-            uow, new FakeNotificationService(), new FakeFileStorage(), new ConfigurationBuilder().Build());
+            uow, new FakeNotificationService(), new FakeFileStorage(), new ConfigurationBuilder().Build(), new NoRefundsService());
 
         var result = await service.ConfirmPaymentAsync(
             officeId, Guid.NewGuid(), ad.Id, new MemoryStream([1]), "r.pdf", "application/pdf", 1);
@@ -215,7 +215,7 @@ public class JobAdvertisementPackagePaymentTests
         await uow.SaveChangesAsync();
 
         var service = new JobAdvertisementReviewService(
-            uow, new FakeNotificationService(), new FakeFileStorage(), new ConfigurationBuilder().Build());
+            uow, new FakeNotificationService(), new FakeFileStorage(), new ConfigurationBuilder().Build(), new NoRefundsService());
 
         var result = await service.ConfirmPaymentAsync(
             officeId, Guid.NewGuid(), ad.Id, new MemoryStream([1]), "r.pdf", "application/pdf", 1);
@@ -265,7 +265,7 @@ public class JobAdvertisementPackagePaymentTests
         await uow.SaveChangesAsync();
 
         var service = new JobAdvertisementReviewService(
-            uow, new FakeNotificationService(), new FakeFileStorage(), new ConfigurationBuilder().Build());
+            uow, new FakeNotificationService(), new FakeFileStorage(), new ConfigurationBuilder().Build(), new NoRefundsService());
 
         var result = await service.ApproveAsync(officeId, Guid.NewGuid(), ad.Id);
 
@@ -294,7 +294,7 @@ public class JobAdvertisementPackagePaymentTests
         await uow.SaveChangesAsync();
 
         var service = new JobAdvertisementReviewService(
-            uow, new FakeNotificationService(), new FakeFileStorage(), new ConfigurationBuilder().Build());
+            uow, new FakeNotificationService(), new FakeFileStorage(), new ConfigurationBuilder().Build(), new NoRefundsService());
 
         var beforeApprove = DateTime.UtcNow;
         var result = await service.ApproveAsync(officeId, Guid.NewGuid(), ad.Id);
@@ -340,7 +340,7 @@ public class JobAdvertisementPackagePaymentTests
         await uow.SaveChangesAsync();
 
         var service = new JobAdvertisementReviewService(
-            uow, new FakeNotificationService(), new FakeFileStorage(), new ConfigurationBuilder().Build());
+            uow, new FakeNotificationService(), new FakeFileStorage(), new ConfigurationBuilder().Build(), new NoRefundsService());
 
         var result = await service.ListQueueAsync(
             officeId, new JobAdvertisementQueryDto { Status = JobAdvertisementStatus.Published, AwaitingPaymentOnly = true, PageSize = 20 });

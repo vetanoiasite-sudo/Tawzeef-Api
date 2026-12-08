@@ -505,7 +505,7 @@ public class AuthService(
             i => i.InviteToken == dto.InviteToken && i.AcceptedAt == null, ct: ct);
         if (invite is null) return ServiceResult<AuthResultDto>.NotFound("دعوة غير صالحة أو تم قبولها بالفعل.");
         if (invite.ExpiresAt < DateTime.UtcNow)
-            return ServiceResult<AuthResultDto>.Invalid("انتهت صلاحية رابط الدعوة — اطلب من مدير المكتب دعوة جديدة.");
+            return ServiceResult<AuthResultDto>.Invalid("انتهت صلاحية رابط الدعوة — اطلب من مدير الخدمة أو مسئول الصلاحيات دعوة جديدة.");
 
         // Re-check (InviteAsync already checked this when the invite was created, up to 7 days
         // ago — someone else could have registered with this email in the meantime).
@@ -537,13 +537,12 @@ public class AuthService(
         };
         await uow.Repository<UserOfficeMembership>().AddAsync(membership, ct);
 
-        var permissionCodes = invite.Role.IsFullAccess()
-            ? PermissionCatalogue.All.Select(p => p.Code).ToList()
-            : invite.PermissionCodesCsv.Split(',', StringSplitOptions.RemoveEmptyEntries).ToList();
+        var grantCodes = invite.PermissionCodesCsv.Split(',', StringSplitOptions.RemoveEmptyEntries).ToList();
+        var templateCodes = invite.TemplateCodesCsv.Split(',', StringSplitOptions.RemoveEmptyEntries).ToList();
 
         if (!invite.Role.IsFullAccess())
         {
-            foreach (var code in permissionCodes)
+            foreach (var code in grantCodes)
             {
                 await uow.Repository<StaffPermissionGrant>().AddAsync(new StaffPermissionGrant
                 {
@@ -552,7 +551,20 @@ public class AuthService(
                     PermissionCode = code,
                 }, ct);
             }
+            foreach (var code in templateCodes)
+            {
+                await uow.Repository<StaffRoleAssignment>().AddAsync(new StaffRoleAssignment
+                {
+                    Id = Guid.NewGuid(),
+                    UserOfficeMembershipId = membership.Id,
+                    TemplateCode = code,
+                }, ct);
+            }
         }
+
+        // Same rule as login (EffectivePermissions) — this used to leave out the universal codes,
+        // so a new staff member's first session had no dashboard until they signed in again.
+        var permissionCodes = EffectivePermissions.Compute(invite.Role, templateCodes, grantCodes).ToList();
 
         invite.AcceptedAt = DateTime.UtcNow;
         uow.Repository<OfficeStaffInvite>().Update(invite);
@@ -575,9 +587,9 @@ public class AuthService(
     public async Task<ServiceResult<AuthResultDto>> LoginAsync(LoginDto dto, CancellationToken ct = default)
     {
         var identifier = dto.Identifier.Trim();
-        // Email only — no phone/username fallback. Login is by email for every account type now
-        // (office staff included, since every invite carries one), per explicit product decision;
-        // phone-based login is deliberately out until OTP comes back (LoginDto's doc comment).
+        // Email (account, company or job-seeker email) — or, since 2026-12-08, a job seeker's
+        // national ID (office data-entry workers have no email). No phone login until OTP comes
+        // back (LoginDto's doc comment).
         var user = await userManager.FindByEmailAsync(identifier);
 
         if (user is null)
@@ -596,7 +608,17 @@ public class AuthService(
                 user = await userManager.FindByIdAsync(profile.UserId.ToString());
             }
         }
-        const string wrongCredentials = "البريد الإلكتروني/رقم الهاتف أو كلمة المرور غير صحيحة.";
+        if (user is null)
+        {
+            // Confirmed 2026-12-08: a worker registered by the office's data entry (no email of
+            // their own) signs in with their national ID — unique across all job seekers.
+            var profile = await uow.Repository<JobSeekerProfile>().FindAsync(p => p.NationalId == identifier, ct: ct);
+            if (profile is not null)
+            {
+                user = await userManager.FindByIdAsync(profile.UserId.ToString());
+            }
+        }
+        const string wrongCredentials = "البريد الإلكتروني/الرقم القومي أو كلمة المرور غير صحيحة.";
         if (user is null) return ServiceResult<AuthResultDto>.Invalid(wrongCredentials);
 
         // Confirmed 2026-12-03: lockout after 5 wrong passwords (InfrastructureDI's Lockout
@@ -685,21 +707,13 @@ public class AuthService(
     private async Task<List<string>> ResolvePermissionCodesAsync(Tawzeef.Domain.Entities.Offices.UserOfficeMembership? membership, CancellationToken ct)
     {
         if (membership is null) return [];
-        if (membership.Role.IsFullAccess())
-            return Tawzeef.Domain.Common.PermissionCatalogue.All.Select(p => p.Code).ToList();
 
         var grants = await uow.Repository<Tawzeef.Domain.Entities.Offices.StaffPermissionGrant>().ListAsync(
             g => g.UserOfficeMembershipId == membership.Id, ct: ct);
+        var templates = await uow.Repository<StaffRoleAssignment>().ListAsync(
+            a => a.UserOfficeMembershipId == membership.Id, ct: ct);
 
-        // Tawzeef.Domain.Common.PermissionCatalogue.UniversalOfficeMemberPermissions — codes
-        // OfficeStaff holds from active membership alone, with no StaffPermissionGrant row.
-        // Without this, the login response's permissionCodes (what the frontend's useAccess
-        // reads) would omit them for a zero-grant staff member even though
-        // PermissionChecker.HasOfficeMembershipPermissionAsync already allows the call.
-        return grants.Select(g => g.PermissionCode)
-            .Concat(Tawzeef.Domain.Common.PermissionCatalogue.UniversalOfficeMemberPermissions)
-            .Distinct()
-            .ToList();
+        return EffectivePermissions.Compute(membership.Role, templates.Select(t => t.TemplateCode), grants.Select(g => g.PermissionCode)).ToList();
     }
 
     private static string GenerateNumericCode(int length)

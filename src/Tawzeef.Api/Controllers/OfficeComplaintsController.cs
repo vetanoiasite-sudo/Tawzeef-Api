@@ -9,7 +9,7 @@ namespace Tawzeef.Api.Controllers;
 /// <summary>The office complaint-review queue — RBAC_PERMISSIONS.md §3's
 /// complaints.view/.triage/.resolve/.decide, office-scoped. API_DOCUMENTATION.md §3.10.</summary>
 [Route("api/office/complaints")]
-public class OfficeComplaintsController(IComplaintReviewService service, ICurrentUser currentUser) : ApiControllerBase
+public class OfficeComplaintsController(IComplaintReviewService service, ICurrentUser currentUser, IPermissionChecker permissionChecker) : ApiControllerBase
 {
     [HttpGet]
     public async Task<IActionResult> ListQueue([FromQuery] ComplaintQueryDto query, CancellationToken ct)
@@ -17,7 +17,8 @@ public class OfficeComplaintsController(IComplaintReviewService service, ICurren
 
     [HttpGet("{id:guid}")]
     public async Task<IActionResult> GetById(Guid id, CancellationToken ct)
-        => Respond(await service.GetByIdAsync(RequireOfficeId(), id, ct));
+        => Respond(await service.GetByIdAsync(RequireOfficeId(), id, ct,
+            startReview: await permissionChecker.HasPermissionAsync(currentUser, "complaints.triage", ct)));
 
     [HttpPost("{id:guid}/triage")]
     [RequiresPermission("complaints.triage")]

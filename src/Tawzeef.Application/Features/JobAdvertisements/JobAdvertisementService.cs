@@ -162,8 +162,8 @@ public class JobAdvertisementService(IUnitOfWork uow, INotificationService notif
         if (ad.Status == JobAdvertisementStatus.Published)
         {
             ad.Status = JobAdvertisementStatus.UnderReview;
-            await notificationService.CreateForAllOfficeStaffAsync(
-                ad.OfficeId, "JobAdvertisement.ReSubmitted",
+            await notificationService.CreateForOfficeMembersWithPermissionAsync(
+                ad.OfficeId, ["jobadvertisements.approve"], "JobAdvertisement.ReSubmitted",
                 $"تم تعديل إعلان منشور \"{ad.Title}\" — محتاج مراجعة تاني.", nameof(JobAdvertisement), ad.Id, ct);
         }
         else if (ad.Status == JobAdvertisementStatus.Rejected)
@@ -206,8 +206,8 @@ public class JobAdvertisementService(IUnitOfWork uow, INotificationService notif
         ad.SubmittedAt = DateTime.UtcNow;
         uow.Repository<JobAdvertisement>().Update(ad);
 
-        await notificationService.CreateForAllOfficeStaffAsync(
-            ad.OfficeId, "JobAdvertisement.Submitted",
+        await notificationService.CreateForOfficeMembersWithPermissionAsync(
+            ad.OfficeId, ["jobadvertisements.approve"], "JobAdvertisement.Submitted",
             $"إعلان وظيفي جديد قُدّم للمراجعة: \"{ad.Title}\".", nameof(JobAdvertisement), ad.Id, ct);
 
         await uow.SaveChangesAsync(ct);

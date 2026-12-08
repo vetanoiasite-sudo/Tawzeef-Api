@@ -23,6 +23,7 @@ public class UserOfficeMembership : IEntity
     public MembershipStatus MembershipStatus { get; set; } = MembershipStatus.Invited;
 
     public ICollection<StaffPermissionGrant> PermissionGrants { get; set; } = new List<StaffPermissionGrant>();
+    public ICollection<StaffRoleAssignment> RoleAssignments { get; set; } = new List<StaffRoleAssignment>();
 
     public Guid? CreatedBy { get; set; }
     public DateTime CreationDate { get; set; } = DateTime.UtcNow;

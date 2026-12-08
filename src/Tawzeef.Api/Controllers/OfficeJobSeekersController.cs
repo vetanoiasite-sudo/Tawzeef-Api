@@ -10,7 +10,7 @@ namespace Tawzeef.Api.Controllers;
 /// .approve/.reject codes, office-scoped. Not the self-service "...own" surface in
 /// JobSeekersController. API_DOCUMENTATION.md's /api/office/job-seekers routes.</summary>
 [Route("api/office/job-seekers")]
-public class OfficeJobSeekersController(IJobSeekerReviewService service, ICurrentUser currentUser) : ApiControllerBase
+public class OfficeJobSeekersController(IJobSeekerReviewService service, ICurrentUser currentUser, IPermissionChecker permissionChecker) : ApiControllerBase
 {
     [HttpGet]
     public async Task<IActionResult> ListQueue([FromQuery] JobSeekerReviewQueryDto query, CancellationToken ct)
@@ -18,7 +18,8 @@ public class OfficeJobSeekersController(IJobSeekerReviewService service, ICurren
 
     [HttpGet("{id:guid}")]
     public async Task<IActionResult> GetById(Guid id, CancellationToken ct)
-        => Respond(await service.GetByIdAsync(RequireOfficeId(), id, ct));
+        => Respond(await service.GetByIdAsync(RequireOfficeId(), id, ct,
+            startReview: await permissionChecker.HasPermissionAsync(currentUser, "jobseekers.review", ct)));
 
     /// <summary>This office's own record of job seekers who found a job — self-reported or
     /// office-recorded (peppy-greeting-lighthouse.md's plan).</summary>

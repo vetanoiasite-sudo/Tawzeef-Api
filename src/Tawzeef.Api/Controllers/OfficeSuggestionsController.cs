@@ -9,7 +9,7 @@ namespace Tawzeef.Api.Controllers;
 /// <summary>The office suggestion-review queue — RBAC_PERMISSIONS.md §3's
 /// suggestions.view/.respond, office-scoped. API_DOCUMENTATION.md §3.10.</summary>
 [Route("api/office/suggestions")]
-public class OfficeSuggestionsController(ISuggestionReviewService service, ICurrentUser currentUser) : ApiControllerBase
+public class OfficeSuggestionsController(ISuggestionReviewService service, ICurrentUser currentUser, IPermissionChecker permissionChecker) : ApiControllerBase
 {
     [HttpGet]
     public async Task<IActionResult> ListQueue([FromQuery] SuggestionQueryDto query, CancellationToken ct)
@@ -17,7 +17,8 @@ public class OfficeSuggestionsController(ISuggestionReviewService service, ICurr
 
     [HttpGet("{id:guid}")]
     public async Task<IActionResult> GetById(Guid id, CancellationToken ct)
-        => Respond(await service.GetByIdAsync(RequireOfficeId(), id, ct));
+        => Respond(await service.GetByIdAsync(RequireOfficeId(), id, ct,
+            startReview: await permissionChecker.HasPermissionAsync(currentUser, "suggestions.respond", ct)));
 
     [HttpPost("{id:guid}/respond")]
     [RequiresPermission("suggestions.respond")]

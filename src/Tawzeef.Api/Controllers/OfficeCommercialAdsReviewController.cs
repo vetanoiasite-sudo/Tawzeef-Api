@@ -2,7 +2,9 @@ using Microsoft.AspNetCore.Mvc;
 using Tawzeef.Api.Authorization;
 using Tawzeef.Api.Common;
 using Tawzeef.Application.Features.CommercialAds;
+using Tawzeef.Application.Features.Refunds;
 using Tawzeef.Domain.Contracts;
+using Tawzeef.Domain.Enums;
 
 namespace Tawzeef.Api.Controllers;
 
@@ -10,7 +12,8 @@ namespace Tawzeef.Api.Controllers;
 /// OfficeJobAdvertisementsController, minus the category-assignment action this feature doesn't
 /// have.</summary>
 [Route("api/office/commercial-ads")]
-public class OfficeCommercialAdsReviewController(ICommercialAdReviewService service, ICurrentUser currentUser) : ApiControllerBase
+public class OfficeCommercialAdsReviewController(ICommercialAdReviewService service, ICurrentUser currentUser, IPermissionChecker permissionChecker,
+    IAdvertisementRefundService refundService) : ApiControllerBase
 {
     [HttpGet]
     [RequiresPermission("commercialads.review")]
@@ -20,7 +23,8 @@ public class OfficeCommercialAdsReviewController(ICommercialAdReviewService serv
     [HttpGet("{id:guid}")]
     [RequiresPermission("commercialads.review")]
     public async Task<IActionResult> GetById(Guid id, CancellationToken ct)
-        => Respond(await service.GetByIdAsync(RequireOfficeId(), id, ct));
+        => Respond(await service.GetByIdAsync(RequireOfficeId(), id, ct,
+            startReview: await permissionChecker.HasPermissionAsync(currentUser, "commercialads.approve", ct)));
 
     [HttpPost("{id:guid}/approve")]
     [RequiresPermission("commercialads.approve")]
@@ -43,7 +47,7 @@ public class OfficeCommercialAdsReviewController(ICommercialAdReviewService serv
         => Respond(await service.ResumeAsync(RequireOfficeId(), id, ct));
 
     [HttpPost("{id:guid}/payment/confirm")]
-    [RequiresPermission("commercialads.publish")]
+    [RequiresPermission("advertisementpayments.record")]
     public async Task<IActionResult> ConfirmPayment(Guid id, [FromForm] ConfirmCommercialAdPaymentRequest request, CancellationToken ct)
     {
         if (request.File is null || request.File.Length == 0)
@@ -75,6 +79,32 @@ public class OfficeCommercialAdsReviewController(ICommercialAdReviewService serv
         var image = await service.GetImageAsync(RequireOfficeId(), id, ct);
         if (image is null) return NotFound();
         return File(image.Content, image.ContentType);
+    }
+
+    /// <summary>Refund all or part of this ad's payment with the transfer image; the ad closes
+    /// (confirmed 2026-12-08).</summary>
+    [HttpPost("{id:guid}/refund")]
+    [RequiresPermission("commercialads.refund")]
+    public async Task<IActionResult> Refund(Guid id, [FromForm] RefundAdvertisementRequest request, CancellationToken ct)
+    {
+        if (request.File is null || request.File.Length == 0)
+            return Respond(Tawzeef.Application.Common.ServiceResult.Invalid("صورة التحويل مطلوبة."));
+
+        await using var stream = request.File.OpenReadStream();
+        return Respond(await refundService.RefundCommercialAdAsync(
+            RequireOfficeId(), RequireUserId(), id, new RefundInputDto { Mode = request.Mode, Value = request.Value },
+            stream, request.File.FileName, request.File.ContentType, request.File.Length, ct));
+    }
+
+    [HttpGet("refunds/{refundId:guid}/receipt")]
+    [RequiresPermission("commercialads.review")]
+    public async Task<IActionResult> GetRefundReceipt(Guid refundId, CancellationToken ct)
+    {
+        var result = await refundService.GetReceiptAsync(RequireOfficeId(), refundId, AdvertisementKind.Commercial, ct);
+        if (!result.IsSuccess) return Respond(result);
+
+        var file = result.Data!;
+        return File(file.Content, string.IsNullOrWhiteSpace(file.ContentType) ? "application/octet-stream" : file.ContentType, file.FileName);
     }
 
     private Guid RequireUserId() => currentUser.Id ?? throw new UnauthorizedAccessException();

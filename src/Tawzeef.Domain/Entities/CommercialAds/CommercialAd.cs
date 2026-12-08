@@ -36,6 +36,9 @@ public class CommercialAd : IEntity
     public DateTime? PublishedAt { get; set; }
     public DateTime? ExpiresAt { get; set; }
 
+    /// <summary>Set when the office closes the ad after a refund (CommercialAdStatus.Closed).</summary>
+    public DateTime? ClosedAt { get; set; }
+
     /// <summary>Confirmed 2026-11-30: the advertiser picks this at creation time (CreateCommercialAdDto),
     /// not the office at payment-confirm time — reversed from the job-ad-packages flow per explicit
     /// product decision. Still just a reference for display/reporting (CommercialAdPackage's doc

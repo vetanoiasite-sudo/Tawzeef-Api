@@ -3,7 +3,9 @@ using Tawzeef.Api.Authorization;
 using Tawzeef.Api.Common;
 using Tawzeef.Application.Features.JobAdvertisements;
 using Tawzeef.Application.Features.JobApplications;
+using Tawzeef.Application.Features.Refunds;
 using Tawzeef.Domain.Contracts;
+using Tawzeef.Domain.Enums;
 
 namespace Tawzeef.Api.Controllers;
 
@@ -11,7 +13,8 @@ namespace Tawzeef.Api.Controllers;
 /// /api/office/job-advertisements routes.</summary>
 [Route("api/office/job-advertisements")]
 public class OfficeJobAdvertisementsController(
-    IJobAdvertisementReviewService service, IApplicantReviewService applicantReviewService, ICurrentUser currentUser) : ApiControllerBase
+    IJobAdvertisementReviewService service, IApplicantReviewService applicantReviewService, ICurrentUser currentUser, IPermissionChecker permissionChecker,
+    IAdvertisementRefundService refundService) : ApiControllerBase
 {
     [HttpGet]
     [RequiresPermission("jobadvertisements.review")]
@@ -21,7 +24,8 @@ public class OfficeJobAdvertisementsController(
     [HttpGet("{id:guid}")]
     [RequiresPermission("jobadvertisements.review")]
     public async Task<IActionResult> GetById(Guid id, CancellationToken ct)
-        => Respond(await service.GetByIdAsync(RequireOfficeId(), id, ct));
+        => Respond(await service.GetByIdAsync(RequireOfficeId(), id, ct,
+            startReview: await permissionChecker.HasPermissionAsync(currentUser, "jobadvertisements.approve", ct)));
 
     /// <summary>Office-side correction — fixes a typo the employer themselves got wrong, no
     /// re-approval needed (IJobAdvertisementReviewService.UpdateAsync's doc comment).</summary>
@@ -74,6 +78,32 @@ public class OfficeJobAdvertisementsController(
     [RequiresPermission("jobapplications.view")]
     public async Task<IActionResult> ListApplicants(Guid id, [FromQuery] JobApplicationQueryDto query, CancellationToken ct)
         => RespondPaged(await applicantReviewService.ListForOfficeAsync(RequireOfficeId(), id, query, ct));
+
+    /// <summary>Refund all or part of this ad's payment with the transfer image; the ad closes
+    /// (confirmed 2026-12-08).</summary>
+    [HttpPost("{id:guid}/refund")]
+    [RequiresPermission("jobadvertisements.refund")]
+    public async Task<IActionResult> Refund(Guid id, [FromForm] RefundAdvertisementRequest request, CancellationToken ct)
+    {
+        if (request.File is null || request.File.Length == 0)
+            return Respond(Tawzeef.Application.Common.ServiceResult.Invalid("صورة التحويل مطلوبة."));
+
+        await using var stream = request.File.OpenReadStream();
+        return Respond(await refundService.RefundJobAdAsync(
+            RequireOfficeId(), RequireUserId(), id, new RefundInputDto { Mode = request.Mode, Value = request.Value },
+            stream, request.File.FileName, request.File.ContentType, request.File.Length, ct));
+    }
+
+    [HttpGet("refunds/{refundId:guid}/receipt")]
+    [RequiresPermission("jobadvertisements.review")]
+    public async Task<IActionResult> GetRefundReceipt(Guid refundId, CancellationToken ct)
+    {
+        var result = await refundService.GetReceiptAsync(RequireOfficeId(), refundId, AdvertisementKind.Job, ct);
+        if (!result.IsSuccess) return Respond(result);
+
+        var file = result.Data!;
+        return File(file.Content, string.IsNullOrWhiteSpace(file.ContentType) ? "application/octet-stream" : file.ContentType, file.FileName);
+    }
 
     private Guid RequireUserId() => currentUser.Id ?? throw new UnauthorizedAccessException();
     private Guid RequireOfficeId() => currentUser.OfficeId ?? throw new UnauthorizedAccessException();

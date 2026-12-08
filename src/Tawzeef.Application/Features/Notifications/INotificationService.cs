@@ -20,9 +20,16 @@ public interface INotificationService
     /// included, since they may not even have been granted the relevant action.</summary>
     Task CreateForOfficeAdminsAsync(Guid officeId, string eventType, string message, string? relatedType = null, Guid? relatedId = null, CancellationToken ct = default);
 
-    /// <summary>One notification per active member of the office — OfficeAdmin and OfficeStaff
-    /// alike. Added 2026-11-26 for the new "something landed in the office's queue" notifications,
-    /// deliberately unfiltered by role for now (confirmed: role-based targeting, e.g. an "accounts"
-    /// role, is a later pass — don't narrow this on your own).</summary>
-    Task CreateForAllOfficeStaffAsync(Guid officeId, string eventType, string message, string? relatedType = null, Guid? relatedId = null, CancellationToken ct = default);
+    /// <summary>One notification per active office member holding any of the given permissions
+    /// (EffectivePermissions — مدير الخدمة always included). Replaced the unfiltered
+    /// "every member" helper on 2026-12-08, the role-based pass that one was waiting for.</summary>
+    Task CreateForOfficeMembersWithPermissionAsync(
+        Guid officeId, IReadOnlyCollection<string> anyOfPermissionCodes, string eventType, string message,
+        string? relatedType = null, Guid? relatedId = null, CancellationToken ct = default);
+
+    /// <summary>The user ids behind CreateForOfficeMembersWithPermissionAsync. includeFullAccess:
+    /// false leaves out مدير الخدمة (who holds every code) — for things meant only for the staff
+    /// actually assigned to the work, like a data-entry worker's mail.</summary>
+    Task<IReadOnlyList<Guid>> ListOfficeMembersWithPermissionAsync(
+        Guid officeId, IReadOnlyCollection<string> anyOfPermissionCodes, CancellationToken ct = default, bool includeFullAccess = true);
 }

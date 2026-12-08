@@ -32,7 +32,7 @@ public class TenantIsolationTests
 
         var service = new JobAdvertisementReviewService(
             uow, new RecordingNotificationService(),
-            new FakeFileStorage(), new ConfigurationBuilder().Build());
+            new FakeFileStorage(), new ConfigurationBuilder().Build(), new NoRefundsService());
 
         var result = await service.GetByIdAsync(officeA, adInOfficeB.Id);
 
@@ -60,7 +60,7 @@ public class TenantIsolationTests
 
         var service = new JobAdvertisementReviewService(
             uow, new RecordingNotificationService(),
-            new FakeFileStorage(), new ConfigurationBuilder().Build());
+            new FakeFileStorage(), new ConfigurationBuilder().Build(), new NoRefundsService());
 
         var result = await service.GetByIdAsync(officeA, ad.Id);
 

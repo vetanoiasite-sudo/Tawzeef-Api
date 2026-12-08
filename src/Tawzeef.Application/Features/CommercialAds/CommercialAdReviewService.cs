@@ -1,6 +1,7 @@
 using Microsoft.Extensions.Configuration;
 using Tawzeef.Application.Common;
 using Tawzeef.Application.Features.Notifications;
+using Tawzeef.Application.Features.Refunds;
 using Tawzeef.Domain.Common;
 using Tawzeef.Domain.Contracts;
 using Tawzeef.Domain.Entities.Advertisers;
@@ -11,7 +12,8 @@ using Tawzeef.Domain.Enums;
 namespace Tawzeef.Application.Features.CommercialAds;
 
 public class CommercialAdReviewService(
-    IUnitOfWork uow, INotificationService notificationService, IFileStorage fileStorage, IConfiguration configuration) : ICommercialAdReviewService
+    IUnitOfWork uow, INotificationService notificationService, IFileStorage fileStorage, IConfiguration configuration,
+    IAdvertisementRefundService refundService) : ICommercialAdReviewService
 {
     private static readonly string[] ReceiptAllowedMimeTypes = ["application/pdf", "image/jpeg", "image/png"];
     private const long DefaultMaxFileSizeBytes = 2 * 1024 * 1024;
@@ -41,34 +43,62 @@ public class CommercialAdReviewService(
             ? new Dictionary<Guid, CommercialAdPackage>()
             : (await uow.Repository<CommercialAdPackage>().ListAsync(p => packageIds.Contains(p.Id), ct: ct)).ToDictionary(p => p.Id);
 
+        var pageAdIds = page.Items.Select(a => a.Id).ToList();
+        var paidByAd = pageAdIds.Count == 0
+            ? []
+            : (await uow.Repository<CommercialAdPayment>().ListAsync(
+                p => pageAdIds.Contains(p.CommercialAdId) && p.PaymentStatus == PaymentStatus.Paid, ct: ct))
+                .ToDictionary(p => p.CommercialAdId);
+        var refundedIds = await refundService.LoadRefundedAdIdsAsync(AdvertisementKind.Commercial, pageAdIds, ct);
+
         return ServiceResult<PagedResult<CommercialAdListItemDto>>.Success(new PagedResult<CommercialAdListItemDto>
         {
-            Items = page.Items.Select(a => a.ToListItemDto(
-                namesByAdvertiser.GetValueOrDefault(a.AdvertiserId),
-                package: a.CommercialAdPackageId.HasValue ? packagesById.GetValueOrDefault(a.CommercialAdPackageId.Value) : null)).ToList(),
+            Items = page.Items.Select(a =>
+            {
+                var item = a.ToListItemDto(
+                    namesByAdvertiser.GetValueOrDefault(a.AdvertiserId),
+                    package: a.CommercialAdPackageId.HasValue ? packagesById.GetValueOrDefault(a.CommercialAdPackageId.Value) : null);
+                var paid = paidByAd.GetValueOrDefault(a.Id);
+                item.IsPaid = paid is not null;
+                item.PaidAmount = paid?.Amount;
+                item.PaidCurrency = paid?.Currency;
+                item.IsRefunded = refundedIds.Contains(a.Id);
+                return item;
+            }).ToList(),
             PageIndex = page.PageIndex,
             PageSize = page.PageSize,
             TotalCount = page.TotalCount,
         });
     }
 
-    public async Task<ServiceResult<CommercialAdDto>> GetByIdAsync(Guid officeId, Guid id, CancellationToken ct = default)
+    public async Task<ServiceResult<CommercialAdDto>> GetByIdAsync(Guid officeId, Guid id, CancellationToken ct = default, bool startReview = true)
     {
         var ad = await uow.Repository<CommercialAd>().FindAsync(a => a.Id == id && a.OfficeId == officeId, ct: ct);
         if (ad is null) return ServiceResult<CommercialAdDto>.NotFound("الإعلان ده مش موجود.");
 
         // Same implicit-transition convention as JobAdvertisementReviewService.GetByIdAsync.
-        if (ad.Status == CommercialAdStatus.SubmittedForReview)
+        if (startReview && ad.Status == CommercialAdStatus.SubmittedForReview)
         {
             ad.Status = CommercialAdStatus.UnderReview;
             uow.Repository<CommercialAd>().Update(ad);
             await uow.SaveChangesAsync(ct);
         }
 
+        return ServiceResult<CommercialAdDto>.Success(await BuildDetailDtoAsync(ad, ct));
+    }
+
+    /// <summary>The full office detail shape — advertiser, payment (+ its refund) and package —
+    /// returned by every office action, so a paid ad's payment/refund never drops out of the
+    /// response after approve/pause/resume (2026-12-08).</summary>
+    private async Task<CommercialAdDto> BuildDetailDtoAsync(CommercialAd ad, CancellationToken ct)
+    {
         var advertiser = await uow.Repository<Advertiser>().FindAsync(a => a.Id == ad.AdvertiserId, ct: ct);
         var payment = await uow.Repository<CommercialAdPayment>().FindAsync(p => p.CommercialAdId == ad.Id, ct: ct);
         var package = await LoadPackageAsync(ad.CommercialAdPackageId, ct);
-        return ServiceResult<CommercialAdDto>.Success(ad.ToDto(payment, advertiserDisplayName: advertiser?.DisplayName, package: package, forOffice: true));
+        var dto = ad.ToDto(payment, advertiserDisplayName: advertiser?.DisplayName, package: package, forOffice: true);
+        if (dto.Payment is not null && payment is not null)
+            dto.Payment.Refund = (await refundService.LoadForPaymentsAsync(AdvertisementKind.Commercial, [payment.Id], ct)).GetValueOrDefault(payment.Id);
+        return dto;
     }
 
     public async Task<ServiceResult<CommercialAdDto>> ApproveAsync(Guid officeId, Guid reviewerId, Guid id, CancellationToken ct = default)
@@ -98,7 +128,7 @@ public class CommercialAdReviewService(
 
         await uow.SaveChangesAsync(ct);
 
-        return ServiceResult<CommercialAdDto>.Success(ad.ToDto(package: await LoadPackageAsync(ad.CommercialAdPackageId, ct), forOffice: true));
+        return ServiceResult<CommercialAdDto>.Success(await BuildDetailDtoAsync(ad, ct));
     }
 
     public async Task<ServiceResult<CommercialAdDto>> RejectAsync(Guid officeId, Guid reviewerId, Guid id, string reason, CancellationToken ct = default)
@@ -116,7 +146,7 @@ public class CommercialAdReviewService(
 
         await uow.SaveChangesAsync(ct);
 
-        return ServiceResult<CommercialAdDto>.Success(ad.ToDto(package: await LoadPackageAsync(ad.CommercialAdPackageId, ct), forOffice: true));
+        return ServiceResult<CommercialAdDto>.Success(await BuildDetailDtoAsync(ad, ct));
     }
 
     public async Task<ServiceResult<CommercialAdDto>> PauseAsync(Guid officeId, Guid id, CancellationToken ct = default)
@@ -130,7 +160,7 @@ public class CommercialAdReviewService(
         uow.Repository<CommercialAd>().Update(ad);
         await uow.SaveChangesAsync(ct);
 
-        return ServiceResult<CommercialAdDto>.Success(ad.ToDto(package: await LoadPackageAsync(ad.CommercialAdPackageId, ct), forOffice: true));
+        return ServiceResult<CommercialAdDto>.Success(await BuildDetailDtoAsync(ad, ct));
     }
 
     public async Task<ServiceResult<CommercialAdDto>> ResumeAsync(Guid officeId, Guid id, CancellationToken ct = default)
@@ -146,7 +176,7 @@ public class CommercialAdReviewService(
         uow.Repository<CommercialAd>().Update(ad);
         await uow.SaveChangesAsync(ct);
 
-        return ServiceResult<CommercialAdDto>.Success(ad.ToDto(package: await LoadPackageAsync(ad.CommercialAdPackageId, ct), forOffice: true));
+        return ServiceResult<CommercialAdDto>.Success(await BuildDetailDtoAsync(ad, ct));
     }
 
     public async Task<ServiceResult<CommercialAdDto>> ConfirmPaymentAsync(
@@ -228,7 +258,7 @@ public class CommercialAdReviewService(
 
         await uow.SaveChangesAsync(ct);
 
-        return ServiceResult<CommercialAdDto>.Success(ad.ToDto(payment, package: package, forOffice: true));
+        return ServiceResult<CommercialAdDto>.Success(await BuildDetailDtoAsync(ad, ct));
     }
 
     private Task<CommercialAdPackage?> LoadPackageAsync(Guid? packageId, CancellationToken ct) =>

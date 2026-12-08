@@ -14,4 +14,8 @@ public enum CommercialAdStatus : byte
     Published = 5,
     Paused = 6,
     Expired = 7,
+
+    /// <summary>Closed by the office after refunding the advertiser (2026-12-08) — no longer shown
+    /// anywhere public, never re-opened.</summary>
+    Closed = 8,
 }

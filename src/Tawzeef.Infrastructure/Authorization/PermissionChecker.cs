@@ -120,13 +120,13 @@ public class PermissionChecker(AppDbContext context) : IPermissionChecker
         if (membership is null) return false;
         if (membership.Role.IsFullAccess()) return true;
         if (UniversalOfficeMemberPermissions.Contains(permissionCode)) return true;
-
-        // RBAC_PERMISSIONS.md §0 item 8 / footnote 5: a suspension/cooperation-stop decision is
-        // OfficeAdmin-only, period — never grantable to OfficeStaff, even with a StaffPermissionGrant
-        // row for it (PermissionCatalogue.OfficeAdminOnly was previously unenforced dead code).
         if (PermissionCatalogue.OfficeAdminOnly.Contains(permissionCode)) return false;
 
-        return await context.StaffPermissionGrants
-            .AnyAsync(g => g.UserOfficeMembershipId == membership.Id && g.PermissionCode == permissionCode, ct);
+        // 2026-12-08: role templates + individual grants — EffectivePermissions is the one rule.
+        var templateCodes = await context.StaffRoleAssignments
+            .Where(a => a.UserOfficeMembershipId == membership.Id).Select(a => a.TemplateCode).ToListAsync(ct);
+        var grantCodes = await context.StaffPermissionGrants
+            .Where(g => g.UserOfficeMembershipId == membership.Id).Select(g => g.PermissionCode).ToListAsync(ct);
+        return EffectivePermissions.Compute(membership.Role, templateCodes, grantCodes).Contains(permissionCode);
     }
 }

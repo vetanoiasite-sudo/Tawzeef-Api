@@ -14,6 +14,7 @@ public class OfficeStaffInviteConfiguration : IEntityTypeConfiguration<OfficeSta
         b.Property(x => x.Email).IsRequired().HasMaxLength(200);
         b.Property(x => x.FullName).IsRequired().HasMaxLength(200);
         b.Property(x => x.PermissionCodesCsv).HasMaxLength(2000);
+        b.Property(x => x.TemplateCodesCsv).IsRequired().HasMaxLength(500).HasDefaultValue(string.Empty);
         b.Property(x => x.InviteToken).IsRequired().HasMaxLength(100);
 
         b.HasIndex(x => x.Email);

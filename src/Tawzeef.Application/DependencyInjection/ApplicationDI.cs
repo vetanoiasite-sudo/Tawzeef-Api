@@ -8,6 +8,7 @@ using Tawzeef.Application.Features.CommercialAdPackages;
 using Tawzeef.Application.Features.CommercialAds;
 using Tawzeef.Application.Features.Cities;
 using Tawzeef.Application.Features.Complaints;
+using Tawzeef.Application.Features.DataEntry;
 using Tawzeef.Application.Features.Employers;
 using Tawzeef.Application.Features.Governorates;
 using Tawzeef.Application.Features.Interviews;
@@ -21,6 +22,7 @@ using Tawzeef.Application.Features.OfficeUsers;
 using Tawzeef.Application.Features.Offices;
 using Tawzeef.Application.Features.PlatformSettings;
 using Tawzeef.Application.Features.PublicJobs;
+using Tawzeef.Application.Features.Refunds;
 using Tawzeef.Application.Features.Suggestions;
 
 namespace Tawzeef.Application.DependencyInjection;
@@ -66,6 +68,8 @@ public static class ApplicationDI
         services.AddScoped<ICommercialAdPackageService, CommercialAdPackageService>();
         services.AddScoped<ICommercialAdService, CommercialAdService>();
         services.AddScoped<ICommercialAdReviewService, CommercialAdReviewService>();
+        services.AddScoped<IAdvertisementRefundService, AdvertisementRefundService>();
+        services.AddScoped<IDataEntryService, DataEntryService>();
         services.AddHostedService<FollowUpNotificationService>();
         return services;
     }

@@ -33,7 +33,7 @@ public class AgreedPackagePriceTests
         await uow.Repository<JobAdvertisement>().AddAsync(ad);
         await uow.SaveChangesAsync();
 
-        var service = new JobAdvertisementReviewService(uow, new FakeNotificationService(), new FakeFileStorage(), new ConfigurationBuilder().Build());
+        var service = new JobAdvertisementReviewService(uow, new FakeNotificationService(), new FakeFileStorage(), new ConfigurationBuilder().Build(), new NoRefundsService());
         var result = await service.ConfirmPaymentAsync(officeId, Guid.NewGuid(), ad.Id, new MemoryStream([1]), "r.pdf", "application/pdf", 1);
 
         Assert.True(result.IsSuccess);

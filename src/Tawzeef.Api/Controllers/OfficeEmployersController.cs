@@ -10,7 +10,7 @@ namespace Tawzeef.Api.Controllers;
 /// stop/resume-cooperation (WORKFLOWS_AND_STATE_MACHINES.md §4, independent of
 /// VerificationStatus). API_DOCUMENTATION.md §3.5's /api/office/employers routes.</summary>
 [Route("api/office/employers")]
-public class OfficeEmployersController(IEmployerReviewService service, ICurrentUser currentUser) : ApiControllerBase
+public class OfficeEmployersController(IEmployerReviewService service, ICurrentUser currentUser, IPermissionChecker permissionChecker) : ApiControllerBase
 {
     [HttpGet]
     public async Task<IActionResult> ListQueue([FromQuery] EmployerReviewQueryDto query, CancellationToken ct)
@@ -18,7 +18,8 @@ public class OfficeEmployersController(IEmployerReviewService service, ICurrentU
 
     [HttpGet("{id:guid}")]
     public async Task<IActionResult> GetById(Guid id, CancellationToken ct)
-        => Respond(await service.GetByIdAsync(RequireOfficeId(), id, ct));
+        => Respond(await service.GetByIdAsync(RequireOfficeId(), id, ct,
+            startReview: await permissionChecker.HasPermissionAsync(currentUser, "employers.review", ct)));
 
     /// <summary>Office-side correction — fixes a typo the employer themselves got wrong, no
     /// re-approval needed (IEmployerReviewService.UpdateAsync's doc comment).</summary>
@@ -66,12 +67,12 @@ public class OfficeEmployersController(IEmployerReviewService service, ICurrentU
     /// footnote 5), not employers.suspend — OfficeAdmin only, same PermissionCatalogue.OfficeAdminOnly
     /// enforcement as everything else under that footnote.</summary>
     [HttpPost("{id:guid}/stop-cooperation")]
-    [RequiresPermission("complaints.decide")]
+    [RequiresPermission("employers.suspend")]
     public async Task<IActionResult> StopCooperation(Guid id, [FromBody] EmployerReasonDto dto, CancellationToken ct)
         => Respond(await service.StopCooperationAsync(RequireOfficeId(), RequireUserId(), id, dto.Reason, ct));
 
     [HttpPost("{id:guid}/resume-cooperation")]
-    [RequiresPermission("complaints.decide")]
+    [RequiresPermission("employers.reinstate")]
     public async Task<IActionResult> ResumeCooperation(Guid id, [FromBody] EmployerReasonDto dto, CancellationToken ct)
         => Respond(await service.ResumeCooperationAsync(RequireOfficeId(), RequireUserId(), id, dto.Reason, ct));
 

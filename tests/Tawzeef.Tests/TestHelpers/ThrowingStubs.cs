@@ -13,7 +13,7 @@ public class ThrowingJobSeekerReviewServiceStub : IJobSeekerReviewService
 {
     public Task<ServiceResult<PagedResult<JobSeekerReviewListItemDto>>> ListQueueAsync(Guid officeId, JobSeekerReviewQueryDto query, CancellationToken ct = default) =>
         throw new NotImplementedException();
-    public Task<ServiceResult<JobSeekerProfileDto>> GetByIdAsync(Guid officeId, Guid id, CancellationToken ct = default) =>
+    public Task<ServiceResult<JobSeekerProfileDto>> GetByIdAsync(Guid officeId, Guid id, CancellationToken ct = default, bool startReview = true) =>
         throw new NotImplementedException();
     public Task<ServiceResult<JobSeekerDocumentFileDto>> GetDocumentFileAsync(Guid officeId, Guid profileId, Guid documentId, CancellationToken ct = default) =>
         throw new NotImplementedException();
@@ -39,7 +39,7 @@ public class ThrowingEmployerReviewServiceStub : IEmployerReviewService
 {
     public Task<ServiceResult<PagedResult<EmployerReviewListItemDto>>> ListQueueAsync(Guid officeId, EmployerReviewQueryDto query, CancellationToken ct = default) =>
         throw new NotImplementedException();
-    public Task<ServiceResult<EmployerProfileDto>> GetByIdAsync(Guid officeId, Guid id, CancellationToken ct = default) =>
+    public Task<ServiceResult<EmployerProfileDto>> GetByIdAsync(Guid officeId, Guid id, CancellationToken ct = default, bool startReview = true) =>
         throw new NotImplementedException();
     public Task<ServiceResult<EmployerProfileDto>> UpdateAsync(Guid officeId, Guid employerId, UpdateEmployerProfileDto dto, CancellationToken ct = default) =>
         throw new NotImplementedException();

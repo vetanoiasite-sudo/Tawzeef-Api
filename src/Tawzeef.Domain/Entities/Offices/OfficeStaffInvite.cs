@@ -34,6 +34,10 @@ public class OfficeStaffInvite : IEntity
     /// empty for OfficeAdmin, who holds every permission automatically.</summary>
     public string PermissionCodesCsv { get; set; } = string.Empty;
 
+    /// <summary>Comma-separated OfficeRoleTemplates codes (2026-12-08) — the role templates the
+    /// invitee gets on accept; PermissionCodesCsv holds only the individual extras.</summary>
+    public string TemplateCodesCsv { get; set; } = string.Empty;
+
     public Guid InvitedBy { get; set; }
     public DateTime? AcceptedAt { get; set; }
 

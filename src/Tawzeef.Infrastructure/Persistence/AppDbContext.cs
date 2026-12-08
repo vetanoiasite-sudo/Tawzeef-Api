@@ -29,10 +29,12 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : IdentityUser
     public DbSet<EmploymentOffice> EmploymentOffices => Set<EmploymentOffice>();
     public DbSet<UserOfficeMembership> UserOfficeMemberships => Set<UserOfficeMembership>();
     public DbSet<StaffPermissionGrant> StaffPermissionGrants => Set<StaffPermissionGrant>();
+    public DbSet<StaffRoleAssignment> StaffRoleAssignments => Set<StaffRoleAssignment>();
     public DbSet<PermissionDefinition> PermissionDefinitions => Set<PermissionDefinition>();
     public DbSet<OtpVerification> OtpVerifications => Set<OtpVerification>();
     public DbSet<JobSeekerProfile> JobSeekerProfiles => Set<JobSeekerProfile>();
     public DbSet<JobSeekerDocument> JobSeekerDocuments => Set<JobSeekerDocument>();
+    public DbSet<DataEntryActivity> DataEntryActivities => Set<DataEntryActivity>();
     public DbSet<JobSeekerOfficeApplication> JobSeekerOfficeApplications => Set<JobSeekerOfficeApplication>();
     public DbSet<Employer> Employers => Set<Employer>();
     public DbSet<EmployerDocument> EmployerDocuments => Set<EmployerDocument>();
@@ -45,6 +47,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : IdentityUser
     public DbSet<JobAdvertisementLanguageRequirement> JobAdvertisementLanguageRequirements => Set<JobAdvertisementLanguageRequirement>();
     public DbSet<JobCategory> JobCategories => Set<JobCategory>();
     public DbSet<AdvertisementPayment> AdvertisementPayments => Set<AdvertisementPayment>();
+    public DbSet<AdvertisementRefund> AdvertisementRefunds => Set<AdvertisementRefund>();
     public DbSet<JobApplication> JobApplications => Set<JobApplication>();
     public DbSet<ApplicationStatusHistory> ApplicationStatusHistories => Set<ApplicationStatusHistory>();
     public DbSet<Interview> Interviews => Set<Interview>();

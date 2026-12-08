@@ -6,7 +6,7 @@ namespace Tawzeef.Application.Features.CommercialAds;
 public interface ICommercialAdReviewService
 {
     Task<ServiceResult<PagedResult<CommercialAdListItemDto>>> ListQueueAsync(Guid officeId, CommercialAdQueryDto query, CancellationToken ct = default);
-    Task<ServiceResult<CommercialAdDto>> GetByIdAsync(Guid officeId, Guid id, CancellationToken ct = default);
+    Task<ServiceResult<CommercialAdDto>> GetByIdAsync(Guid officeId, Guid id, CancellationToken ct = default, bool startReview = true);
 
     Task<ServiceResult<CommercialAdDto>> ApproveAsync(Guid officeId, Guid reviewerId, Guid id, CancellationToken ct = default);
     Task<ServiceResult<CommercialAdDto>> RejectAsync(Guid officeId, Guid reviewerId, Guid id, string reason, CancellationToken ct = default);
