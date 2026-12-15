@@ -121,7 +121,7 @@ public class OfficeService(IUnitOfWork uow, IFileStorage fileStorage, IConfigura
 
         var maxSizeBytes = configuration.GetValue<long?>("Uploads:MaxFileSizeBytes") ?? DefaultMaxFileSizeBytes;
         if (fileSizeBytes <= 0 || fileSizeBytes > maxSizeBytes)
-            return ServiceResult<OfficeDto>.Invalid($"حجم الملف كبير جدًا — الحد الأقصى {maxSizeBytes / (1024 * 1024)} ميجابايت.");
+            return ServiceResult<OfficeDto>.Invalid($"حجم الملف كبير أوي — الحد الأقصى {maxSizeBytes / (1024 * 1024)} ميجابايت.");
 
         var previousStorageKey = office.LogoStorageKey;
 

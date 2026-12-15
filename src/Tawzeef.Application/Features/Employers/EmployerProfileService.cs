@@ -29,7 +29,7 @@ public class EmployerProfileService(
     public async Task<ServiceResult<EmployerProfileDto>> GetMyProfileAsync(Guid userId, CancellationToken ct = default)
     {
         var employer = await uow.Repository<Employer>().FindAsync(e => e.UserId == userId, ct: ct);
-        if (employer is null) return ServiceResult<EmployerProfileDto>.NotFound("لا يوجد حساب صاحب عمل لهذا المستخدم.");
+        if (employer is null) return ServiceResult<EmployerProfileDto>.NotFound("مفيش حساب صاحب عمل مربوط بالمستخدم ده.");
 
         var documents = await uow.Repository<EmployerDocument>().ListAsync(d => d.EmployerId == employer.Id && d.IsActive, ct: ct);
         return ServiceResult<EmployerProfileDto>.Success(employer.ToDto(documents));
@@ -38,7 +38,7 @@ public class EmployerProfileService(
     public async Task<ServiceResult<EmployerProfileDto>> UpdateMyProfileAsync(Guid userId, UpdateEmployerProfileDto dto, CancellationToken ct = default)
     {
         var employer = await uow.Repository<Employer>().FindAsync(e => e.UserId == userId, ct: ct);
-        if (employer is null) return ServiceResult<EmployerProfileDto>.NotFound("لا يوجد حساب صاحب عمل لهذا المستخدم.");
+        if (employer is null) return ServiceResult<EmployerProfileDto>.NotFound("مفيش حساب صاحب عمل مربوط بالمستخدم ده.");
 
         // 2026-12-03: the recruitment officer's name + phone are required from the employer
         // (employers registered before this have none — they fill it on their next profile save).
@@ -46,7 +46,7 @@ public class EmployerProfileService(
         var error = websiteError
             ?? EmployerContactRules.ValidateHiringContact(dto.HiringContactName, dto.HiringContactPhone)
             ?? EmployerContactRules.ValidatePhoneIfPresent(dto.HiringContactPhone);
-        if (dto.BusinessType is { } type && !Enum.IsDefined(type)) error ??= "نوع النشاط غير صالح.";
+        if (dto.BusinessType is { } type && !Enum.IsDefined(type)) error ??= "نوع النشاط مش صحيح.";
         if (error is not null) return ServiceResult<EmployerProfileDto>.Invalid(error);
 
         employer.BusinessActivity = dto.BusinessActivity?.Trim();
@@ -86,18 +86,18 @@ public class EmployerProfileService(
         CancellationToken ct = default)
     {
         var employer = await uow.Repository<Employer>().FindAsync(e => e.UserId == userId, ct: ct);
-        if (employer is null) return ServiceResult<EmployerDocumentDto>.NotFound("لا يوجد حساب صاحب عمل لهذا المستخدم.");
+        if (employer is null) return ServiceResult<EmployerDocumentDto>.NotFound("مفيش حساب صاحب عمل مربوط بالمستخدم ده.");
 
         var allowedMimeTypes = configuration.GetSection("Uploads:AllowedMimeTypes").Get<string[]>() ?? DefaultAllowedMimeTypes;
         if (!allowedMimeTypes.Contains(contentType, StringComparer.OrdinalIgnoreCase))
-            return ServiceResult<EmployerDocumentDto>.Invalid("نوع الملف غير مدعوم — يُسمح فقط بـ PDF وJPG وPNG.");
+            return ServiceResult<EmployerDocumentDto>.Invalid("نوع الملف ده مش مدعوم — مسموح بس بـ PDF وJPG وPNG.");
 
         var maxSizeBytes = configuration.GetValue<long?>("Uploads:MaxFileSizeBytes") ?? DefaultMaxFileSizeBytes;
         if (fileSizeBytes <= 0 || fileSizeBytes > maxSizeBytes)
-            return ServiceResult<EmployerDocumentDto>.Invalid($"حجم الملف كبير جدًا — الحد الأقصى {maxSizeBytes / (1024 * 1024)} ميجابايت.");
+            return ServiceResult<EmployerDocumentDto>.Invalid($"حجم الملف كبير أوي — الحد الأقصى {maxSizeBytes / (1024 * 1024)} ميجابايت.");
 
         if (!Enum.IsDefined(documentType))
-            return ServiceResult<EmployerDocumentDto>.Invalid("نوع المستند غير صالح.");
+            return ServiceResult<EmployerDocumentDto>.Invalid("نوع المستند مش صحيح.");
 
         var previousActive = await uow.Repository<EmployerDocument>().ListAsync(
             d => d.EmployerId == employer.Id && d.DocumentType == documentType && d.IsActive, ct: ct);
@@ -134,11 +134,11 @@ public class EmployerProfileService(
     public async Task<ServiceResult<EmployerDocumentFileDto>> GetDocumentFileAsync(Guid userId, Guid documentId, CancellationToken ct = default)
     {
         var employer = await uow.Repository<Employer>().FindAsync(e => e.UserId == userId, ct: ct);
-        if (employer is null) return ServiceResult<EmployerDocumentFileDto>.NotFound("لا يوجد حساب صاحب عمل لهذا المستخدم.");
+        if (employer is null) return ServiceResult<EmployerDocumentFileDto>.NotFound("مفيش حساب صاحب عمل مربوط بالمستخدم ده.");
 
         var document = await uow.Repository<EmployerDocument>().FindAsync(
             d => d.Id == documentId && d.EmployerId == employer.Id && d.IsActive, ct: ct);
-        if (document is null) return ServiceResult<EmployerDocumentFileDto>.NotFound("المستند غير موجود.");
+        if (document is null) return ServiceResult<EmployerDocumentFileDto>.NotFound("المستند ده مش موجود.");
 
         var stream = await fileStorage.OpenReadAsync(document.SecureFileReference, ct);
         return ServiceResult<EmployerDocumentFileDto>.Success(new EmployerDocumentFileDto
@@ -152,7 +152,7 @@ public class EmployerProfileService(
     public async Task<ServiceResult<EmployerProfileDto>> SubmitForReviewAsync(Guid userId, CancellationToken ct = default)
     {
         var employer = await uow.Repository<Employer>().FindAsync(e => e.UserId == userId, ct: ct);
-        if (employer is null) return ServiceResult<EmployerProfileDto>.NotFound("لا يوجد حساب صاحب عمل لهذا المستخدم.");
+        if (employer is null) return ServiceResult<EmployerProfileDto>.NotFound("مفيش حساب صاحب عمل مربوط بالمستخدم ده.");
 
         var activeDocuments = await uow.Repository<EmployerDocument>().ListAsync(d => d.EmployerId == employer.Id && d.IsActive, ct: ct);
         var presentTypes = activeDocuments.Select(d => d.DocumentType).ToHashSet();
@@ -160,7 +160,7 @@ public class EmployerProfileService(
         var missing = EmployerRequiredDocuments.For(employer.BusinessType).Where(t => !presentTypes.Contains(t)).ToList();
         if (missing.Count > 0)
             return ServiceResult<EmployerProfileDto>.Invalid(
-                $"ارفع كل المستندات المطلوبة أولًا — الناقص: {string.Join("، ", missing.Select(EmployerRequiredDocuments.Label))}.");
+                $"ارفع كل المستندات المطلوبة الأول — الناقص: {string.Join("، ", missing.Select(EmployerRequiredDocuments.Label))}.");
 
         // Confirmed 2026-11-24: documents are shared, so this one action pushes every office this
         // employer is still Draft/Rejected at into Submitted, instead of a single VerificationStatus
@@ -168,7 +168,7 @@ public class EmployerProfileService(
         var pending = await uow.Repository<EmployerOfficeApplication>().ListAsync(
             a => a.EmployerId == employer.Id && (a.VerificationStatus == EmployerVerificationStatus.Draft || a.VerificationStatus == EmployerVerificationStatus.Rejected), ct: ct);
         if (pending.Count == 0)
-            return ServiceResult<EmployerProfileDto>.Invalid("اختر مكتب التوظيف الذي ستتقدم إليه أولًا.");
+            return ServiceResult<EmployerProfileDto>.Invalid("اختار مكتب التوظيف اللي هتقدّم فيه الأول.");
 
         foreach (var application in pending)
         {
@@ -189,7 +189,7 @@ public class EmployerProfileService(
     public async Task<ServiceResult<List<EmployerOfficeStatusDto>>> GetMyOfficeApplicationsAsync(Guid userId, CancellationToken ct = default)
     {
         var employer = await EmployerAccounts.FindForUserAsync(uow, userId, ct);
-        if (employer is null) return ServiceResult<List<EmployerOfficeStatusDto>>.NotFound("لا يوجد حساب صاحب عمل لهذا المستخدم.");
+        if (employer is null) return ServiceResult<List<EmployerOfficeStatusDto>>.NotFound("مفيش حساب صاحب عمل مربوط بالمستخدم ده.");
 
         return ServiceResult<List<EmployerOfficeStatusDto>>.Success(await BuildOfficeStatusListAsync(employer.Id, ct));
     }
@@ -197,7 +197,7 @@ public class EmployerProfileService(
     public async Task<ServiceResult<List<EmployerOfficeStatusDto>>> SubmitToOfficesAsync(Guid userId, SubmitEmployerOfficesDto dto, CancellationToken ct = default)
     {
         var employer = await uow.Repository<Employer>().FindAsync(e => e.UserId == userId, ct: ct);
-        if (employer is null) return ServiceResult<List<EmployerOfficeStatusDto>>.NotFound("لا يوجد حساب صاحب عمل لهذا المستخدم.");
+        if (employer is null) return ServiceResult<List<EmployerOfficeStatusDto>>.NotFound("مفيش حساب صاحب عمل مربوط بالمستخدم ده.");
 
         var error = await AddOfficeApplicationsAsync(employer, dto.OfficeIds, dto.AllOffices, ct);
         if (error is not null) return ServiceResult<List<EmployerOfficeStatusDto>>.Invalid(error);
@@ -212,14 +212,14 @@ public class EmployerProfileService(
         Guid userId, Stream content, string originalFileName, string contentType, long fileSizeBytes, CancellationToken ct = default)
     {
         var employer = await uow.Repository<Employer>().FindAsync(e => e.UserId == userId, ct: ct);
-        if (employer is null) return ServiceResult<EmployerProfileDto>.NotFound("لا يوجد حساب صاحب عمل لهذا المستخدم.");
+        if (employer is null) return ServiceResult<EmployerProfileDto>.NotFound("مفيش حساب صاحب عمل مربوط بالمستخدم ده.");
 
         if (!LogoAllowedMimeTypes.Contains(contentType, StringComparer.OrdinalIgnoreCase))
-            return ServiceResult<EmployerProfileDto>.Invalid("نوع الملف غير مدعوم — يُسمح فقط بـ JPG وPNG.");
+            return ServiceResult<EmployerProfileDto>.Invalid("نوع الملف ده مش مدعوم — مسموح بس بـ JPG وPNG.");
 
         var maxSizeBytes = configuration.GetValue<long?>("Uploads:MaxFileSizeBytes") ?? DefaultMaxFileSizeBytes;
         if (fileSizeBytes <= 0 || fileSizeBytes > maxSizeBytes)
-            return ServiceResult<EmployerProfileDto>.Invalid($"حجم الملف كبير جدًا — الحد الأقصى {maxSizeBytes / (1024 * 1024)} ميجابايت.");
+            return ServiceResult<EmployerProfileDto>.Invalid($"حجم الملف كبير أوي — الحد الأقصى {maxSizeBytes / (1024 * 1024)} ميجابايت.");
 
         var previousStorageKey = employer.LogoStorageKey;
 
@@ -322,7 +322,7 @@ public class EmployerProfileService(
         var offices = allOffices
             ? await uow.Repository<EmploymentOffice>().ListAsync(o => o.Status == OfficeStatus.Active, ct: ct)
             : await uow.Repository<EmploymentOffice>().ListAsync(o => officeIds.Contains(o.Id) && o.Status == OfficeStatus.Active, ct: ct);
-        if (offices.Count == 0) return "اختر مكتب توظيف صالح واحدًا على الأقل.";
+        if (offices.Count == 0) return "اختار مكتب توظيف واحد على الأقل.";
 
         var existingOfficeIds = (await uow.Repository<EmployerOfficeApplication>().ListAsync(a => a.EmployerId == employerId, ct: ct))
             .Select(a => a.OfficeId).ToHashSet();

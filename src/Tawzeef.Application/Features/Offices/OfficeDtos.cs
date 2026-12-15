@@ -25,7 +25,7 @@ public class CreateOfficeDto
     [MaxLength(30, ErrorMessage = "رقم التليفون طويل أكتر من اللازم.")]
     public string? Phone { get; set; }
 
-    [MaxLength(200, ErrorMessage = "البريد الإلكتروني طويل أكتر من اللازم."), EmailAddress(ErrorMessage = "البريد الإلكتروني ده غير صالح.")]
+    [MaxLength(200, ErrorMessage = "البريد الإلكتروني طويل أكتر من اللازم."), EmailAddress(ErrorMessage = "البريد الإلكتروني ده مش صحيح.")]
     public string? Email { get; set; }
 }
 
@@ -91,7 +91,7 @@ public class UpdateOfficeDto
     [MaxLength(30, ErrorMessage = "رقم التليفون طويل أكتر من اللازم.")]
     public string? Phone { get; set; }
 
-    [MaxLength(200, ErrorMessage = "البريد الإلكتروني طويل أكتر من اللازم."), EmailAddress(ErrorMessage = "البريد الإلكتروني ده غير صالح.")]
+    [MaxLength(200, ErrorMessage = "البريد الإلكتروني طويل أكتر من اللازم."), EmailAddress(ErrorMessage = "البريد الإلكتروني ده مش صحيح.")]
     public string? Email { get; set; }
 
     /// <summary>EmploymentOffice.PaymentContactPhone's doc comment.</summary>

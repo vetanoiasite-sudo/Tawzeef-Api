@@ -29,7 +29,7 @@ public class JobSeekerProfileService(
     public async Task<ServiceResult<JobSeekerProfileDto>> GetMyProfileAsync(Guid userId, CancellationToken ct = default)
     {
         var profile = await uow.Repository<JobSeekerProfile>().FindAsync(p => p.UserId == userId, ct: ct);
-        if (profile is null) return ServiceResult<JobSeekerProfileDto>.NotFound("لا يوجد ملف باحث عن عمل لهذا المستخدم.");
+        if (profile is null) return ServiceResult<JobSeekerProfileDto>.NotFound("مفيش ملف باحث عن عمل مربوط بالمستخدم ده.");
 
         var documents = await uow.Repository<JobSeekerDocument>().ListAsync(d => d.JobSeekerId == profile.Id && d.IsActive, ct: ct);
         return ServiceResult<JobSeekerProfileDto>.Success(profile.ToDto(documents));
@@ -38,7 +38,7 @@ public class JobSeekerProfileService(
     public async Task<ServiceResult<JobSeekerProfileDto>> UpdateMyProfileAsync(Guid userId, UpdateJobSeekerProfileDto dto, CancellationToken ct = default)
     {
         var profile = await uow.Repository<JobSeekerProfile>().FindAsync(p => p.UserId == userId, ct: ct);
-        if (profile is null) return ServiceResult<JobSeekerProfileDto>.NotFound("لا يوجد ملف باحث عن عمل لهذا المستخدم.");
+        if (profile is null) return ServiceResult<JobSeekerProfileDto>.NotFound("مفيش ملف باحث عن عمل مربوط بالمستخدم ده.");
 
         var rangeError = DateRangeRules.ValidateYear(dto.GraduationYear, "سنة التخرج")
             ?? (dto.YearsOfExperience is > 40 ? "سنوات الخبرة لازم تكون من 0 لـ 40." : null);
@@ -107,7 +107,7 @@ public class JobSeekerProfileService(
     public async Task<ServiceResult<JobSeekerProfileDto>> UpdateDesiredCategoryAsync(Guid userId, UpdateDesiredCategoryDto dto, CancellationToken ct = default)
     {
         var profile = await uow.Repository<JobSeekerProfile>().FindAsync(p => p.UserId == userId, ct: ct);
-        if (profile is null) return ServiceResult<JobSeekerProfileDto>.NotFound("لا يوجد ملف باحث عن عمل لهذا المستخدم.");
+        if (profile is null) return ServiceResult<JobSeekerProfileDto>.NotFound("مفيش ملف باحث عن عمل مربوط بالمستخدم ده.");
 
         profile.DesiredCategoryId = dto.DesiredCategoryId;
         uow.Repository<JobSeekerProfile>().Update(profile);
@@ -127,15 +127,15 @@ public class JobSeekerProfileService(
         CancellationToken ct = default)
     {
         var profile = await uow.Repository<JobSeekerProfile>().FindAsync(p => p.UserId == userId, ct: ct);
-        if (profile is null) return ServiceResult<JobSeekerDocumentDto>.NotFound("لا يوجد ملف باحث عن عمل لهذا المستخدم.");
+        if (profile is null) return ServiceResult<JobSeekerDocumentDto>.NotFound("مفيش ملف باحث عن عمل مربوط بالمستخدم ده.");
 
         var allowedMimeTypes = configuration.GetSection("Uploads:AllowedMimeTypes").Get<string[]>() ?? DefaultAllowedMimeTypes;
         if (!allowedMimeTypes.Contains(contentType, StringComparer.OrdinalIgnoreCase))
-            return ServiceResult<JobSeekerDocumentDto>.Invalid("نوع الملف غير مدعوم — يُسمح فقط بـ PDF وJPG وPNG.");
+            return ServiceResult<JobSeekerDocumentDto>.Invalid("نوع الملف ده مش مدعوم — مسموح بس بـ PDF وJPG وPNG.");
 
         var maxSizeBytes = configuration.GetValue<long?>("Uploads:MaxFileSizeBytes") ?? DefaultMaxFileSizeBytes;
         if (fileSizeBytes <= 0 || fileSizeBytes > maxSizeBytes)
-            return ServiceResult<JobSeekerDocumentDto>.Invalid($"حجم الملف كبير جدًا — الحد الأقصى {maxSizeBytes / (1024 * 1024)} ميجابايت.");
+            return ServiceResult<JobSeekerDocumentDto>.Invalid($"حجم الملف كبير أوي — الحد الأقصى {maxSizeBytes / (1024 * 1024)} ميجابايت.");
 
         var previousActive = await uow.Repository<JobSeekerDocument>().ListAsync(
             d => d.JobSeekerId == profile.Id && d.DocumentType == documentType && d.IsActive, ct: ct);
@@ -186,13 +186,13 @@ public class JobSeekerProfileService(
     public async Task<ServiceResult<JobSeekerProfileDto>> SubmitForReviewAsync(Guid userId, CancellationToken ct = default)
     {
         var profile = await uow.Repository<JobSeekerProfile>().FindAsync(p => p.UserId == userId, ct: ct);
-        if (profile is null) return ServiceResult<JobSeekerProfileDto>.NotFound("لا يوجد ملف باحث عن عمل لهذا المستخدم.");
+        if (profile is null) return ServiceResult<JobSeekerProfileDto>.NotFound("مفيش ملف باحث عن عمل مربوط بالمستخدم ده.");
 
         var activeDocuments = await uow.Repository<JobSeekerDocument>().ListAsync(d => d.JobSeekerId == profile.Id && d.IsActive, ct: ct);
         var presentTypes = activeDocuments.Select(d => d.DocumentType).ToHashSet();
         var missing = JobSeekerRequiredDocuments.Types.Where(t => !presentTypes.Contains(t)).ToList();
         if (missing.Count > 0)
-            return ServiceResult<JobSeekerProfileDto>.Invalid($"ارفع كل المستندات المطلوبة أولًا — الناقص: {string.Join(", ", missing)}.");
+            return ServiceResult<JobSeekerProfileDto>.Invalid($"ارفع كل المستندات المطلوبة الأول — الناقص: {string.Join(", ", missing)}.");
 
         // 2026-12-08: the office only receives a complete profile (JobSeekerRequiredFields).
         var missingFields = await MissingRequiredFieldsAsync(profile, ct);
@@ -204,7 +204,7 @@ public class JobSeekerProfileService(
         var pending = await uow.Repository<JobSeekerOfficeApplication>().ListAsync(
             a => a.JobSeekerId == profile.Id && (a.ReviewStatus == JobSeekerReviewStatus.Draft || a.ReviewStatus == JobSeekerReviewStatus.Rejected), ct: ct);
         if (pending.Count == 0)
-            return ServiceResult<JobSeekerProfileDto>.Conflict("لا يوجد مكتب في انتظار التقديم حاليًا.");
+            return ServiceResult<JobSeekerProfileDto>.Conflict("مفيش مكتب مستني ملفك دلوقتي.");
 
         foreach (var application in pending)
         {
@@ -225,7 +225,7 @@ public class JobSeekerProfileService(
     public async Task<ServiceResult<List<JobSeekerOfficeStatusDto>>> GetMyOfficeApplicationsAsync(Guid userId, CancellationToken ct = default)
     {
         var profile = await uow.Repository<JobSeekerProfile>().FindAsync(p => p.UserId == userId, ct: ct);
-        if (profile is null) return ServiceResult<List<JobSeekerOfficeStatusDto>>.NotFound("لا يوجد ملف باحث عن عمل لهذا المستخدم.");
+        if (profile is null) return ServiceResult<List<JobSeekerOfficeStatusDto>>.NotFound("مفيش ملف باحث عن عمل مربوط بالمستخدم ده.");
 
         return ServiceResult<List<JobSeekerOfficeStatusDto>>.Success(await BuildOfficeStatusListAsync(profile.Id, ct));
     }
@@ -233,7 +233,7 @@ public class JobSeekerProfileService(
     public async Task<ServiceResult<List<JobSeekerOfficeStatusDto>>> SubmitToOfficesAsync(Guid userId, SubmitJobSeekerOfficesDto dto, CancellationToken ct = default)
     {
         var profile = await uow.Repository<JobSeekerProfile>().FindAsync(p => p.UserId == userId, ct: ct);
-        if (profile is null) return ServiceResult<List<JobSeekerOfficeStatusDto>>.NotFound("لا يوجد ملف باحث عن عمل لهذا المستخدم.");
+        if (profile is null) return ServiceResult<List<JobSeekerOfficeStatusDto>>.NotFound("مفيش ملف باحث عن عمل مربوط بالمستخدم ده.");
 
         var error = await AddOfficeApplicationsAsync(profile, dto.OfficeIds, dto.AllOffices, ct);
         if (error is not null) return ServiceResult<List<JobSeekerOfficeStatusDto>>.Invalid(error);
@@ -246,15 +246,15 @@ public class JobSeekerProfileService(
         Guid userId, Stream content, string originalFileName, string contentType, long fileSizeBytes, CancellationToken ct = default)
     {
         var profile = await uow.Repository<JobSeekerProfile>().FindAsync(p => p.UserId == userId, ct: ct);
-        if (profile is null) return ServiceResult<JobSeekerProfileDto>.NotFound("لا يوجد ملف باحث عن عمل لهذا المستخدم.");
+        if (profile is null) return ServiceResult<JobSeekerProfileDto>.NotFound("مفيش ملف باحث عن عمل مربوط بالمستخدم ده.");
 
         string[] allowedPhotoMimeTypes = ["image/jpeg", "image/png"];
         if (!allowedPhotoMimeTypes.Contains(contentType, StringComparer.OrdinalIgnoreCase))
-            return ServiceResult<JobSeekerProfileDto>.Invalid("نوع الملف غير مدعوم — يُسمح فقط بـ JPG وPNG للصورة الشخصية.");
+            return ServiceResult<JobSeekerProfileDto>.Invalid("نوع الملف ده مش مدعوم — الصورة الشخصية لازم تكون JPG أو PNG.");
 
         var maxSizeBytes = configuration.GetValue<long?>("Uploads:MaxFileSizeBytes") ?? DefaultMaxFileSizeBytes;
         if (fileSizeBytes <= 0 || fileSizeBytes > maxSizeBytes)
-            return ServiceResult<JobSeekerProfileDto>.Invalid($"حجم الملف كبير جدًا — الحد الأقصى {maxSizeBytes / (1024 * 1024)} ميجابايت.");
+            return ServiceResult<JobSeekerProfileDto>.Invalid($"حجم الملف كبير أوي — الحد الأقصى {maxSizeBytes / (1024 * 1024)} ميجابايت.");
 
         var previousStorageKey = profile.PhotoStorageKey;
 
@@ -277,11 +277,11 @@ public class JobSeekerProfileService(
     public async Task<ServiceResult<JobSeekerDocumentFileDto>> GetDocumentFileAsync(Guid userId, Guid documentId, CancellationToken ct = default)
     {
         var profile = await uow.Repository<JobSeekerProfile>().FindAsync(p => p.UserId == userId, ct: ct);
-        if (profile is null) return ServiceResult<JobSeekerDocumentFileDto>.NotFound("لا يوجد ملف باحث عن عمل لهذا المستخدم.");
+        if (profile is null) return ServiceResult<JobSeekerDocumentFileDto>.NotFound("مفيش ملف باحث عن عمل مربوط بالمستخدم ده.");
 
         var document = await uow.Repository<JobSeekerDocument>().FindAsync(
             d => d.Id == documentId && d.JobSeekerId == profile.Id && d.IsActive, ct: ct);
-        if (document is null) return ServiceResult<JobSeekerDocumentFileDto>.NotFound("المستند غير موجود.");
+        if (document is null) return ServiceResult<JobSeekerDocumentFileDto>.NotFound("المستند ده مش موجود.");
 
         var stream = await fileStorage.OpenReadAsync(document.SecureFileReference, ct);
         return ServiceResult<JobSeekerDocumentFileDto>.Success(new JobSeekerDocumentFileDto
@@ -295,8 +295,8 @@ public class JobSeekerProfileService(
     public async Task<ServiceResult<JobSeekerDocumentFileDto>> GetPhotoAsync(Guid userId, CancellationToken ct = default)
     {
         var profile = await uow.Repository<JobSeekerProfile>().FindAsync(p => p.UserId == userId, ct: ct);
-        if (profile is null) return ServiceResult<JobSeekerDocumentFileDto>.NotFound("لا يوجد ملف باحث عن عمل لهذا المستخدم.");
-        if (profile.PhotoStorageKey is null) return ServiceResult<JobSeekerDocumentFileDto>.NotFound("لا توجد صورة محفوظة.");
+        if (profile is null) return ServiceResult<JobSeekerDocumentFileDto>.NotFound("مفيش ملف باحث عن عمل مربوط بالمستخدم ده.");
+        if (profile.PhotoStorageKey is null) return ServiceResult<JobSeekerDocumentFileDto>.NotFound("مفيش صورة محفوظة.");
 
         var stream = await fileStorage.OpenReadAsync(profile.PhotoStorageKey, ct);
         return ServiceResult<JobSeekerDocumentFileDto>.Success(new JobSeekerDocumentFileDto
@@ -317,7 +317,7 @@ public class JobSeekerProfileService(
         var offices = allOffices
             ? await uow.Repository<EmploymentOffice>().ListAsync(o => o.Status == OfficeStatus.Active, ct: ct)
             : await uow.Repository<EmploymentOffice>().ListAsync(o => officeIds.Contains(o.Id) && o.Status == OfficeStatus.Active, ct: ct);
-        if (offices.Count == 0) return "اختر مكتب توظيف صالح واحدًا على الأقل.";
+        if (offices.Count == 0) return "اختار مكتب توظيف واحد على الأقل.";
 
         var existingOfficeIds = (await uow.Repository<JobSeekerOfficeApplication>().ListAsync(a => a.JobSeekerId == jobSeekerId, ct: ct))
             .Select(a => a.OfficeId).ToHashSet();

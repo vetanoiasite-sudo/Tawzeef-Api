@@ -51,7 +51,7 @@ public class AdvertiserProfileService(IUnitOfWork uow, IFileStorage fileStorage,
         var offices = dto.AllOffices
             ? await uow.Repository<EmploymentOffice>().ListAsync(o => o.Status == OfficeStatus.Active, ct: ct)
             : await uow.Repository<EmploymentOffice>().ListAsync(o => dto.OfficeIds.Contains(o.Id) && o.Status == OfficeStatus.Active, ct: ct);
-        if (offices.Count == 0) return ServiceResult<List<AdvertiserOfficeStatusDto>>.Invalid("اختر مكتب توظيف صالح واحدًا على الأقل.");
+        if (offices.Count == 0) return ServiceResult<List<AdvertiserOfficeStatusDto>>.Invalid("اختار مكتب توظيف واحد على الأقل.");
 
         var existingOfficeIds = (await uow.Repository<AdvertiserOfficeApplication>().ListAsync(a => a.AdvertiserId == advertiser.Id, ct: ct))
             .Select(a => a.OfficeId).ToHashSet();
@@ -80,11 +80,11 @@ public class AdvertiserProfileService(IUnitOfWork uow, IFileStorage fileStorage,
         if (advertiser is null) return ServiceResult<AdvertiserProfileDto>.NotFound("مفيش حساب معلن مربوط بالمستخدم ده.");
 
         if (!LogoAllowedMimeTypes.Contains(contentType, StringComparer.OrdinalIgnoreCase))
-            return ServiceResult<AdvertiserProfileDto>.Invalid("نوع الملف غير مدعوم — يُسمح فقط بـ JPG وPNG.");
+            return ServiceResult<AdvertiserProfileDto>.Invalid("نوع الملف ده مش مدعوم — مسموح بس بـ JPG وPNG.");
 
         var maxSizeBytes = configuration.GetValue<long?>("Uploads:MaxFileSizeBytes") ?? DefaultMaxFileSizeBytes;
         if (fileSizeBytes <= 0 || fileSizeBytes > maxSizeBytes)
-            return ServiceResult<AdvertiserProfileDto>.Invalid($"حجم الملف كبير جدًا — الحد الأقصى {maxSizeBytes / (1024 * 1024)} ميجابايت.");
+            return ServiceResult<AdvertiserProfileDto>.Invalid($"حجم الملف كبير أوي — الحد الأقصى {maxSizeBytes / (1024 * 1024)} ميجابايت.");
 
         var previousStorageKey = advertiser.LogoStorageKey;
 
